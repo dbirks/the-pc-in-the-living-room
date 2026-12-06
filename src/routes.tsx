@@ -1,44 +1,34 @@
-import { createBrowserRouter, useParams } from 'react-router';
+import { createBrowserRouter } from 'react-router';
+import Shelf from './child/Shelf';
+import PlayScreen from './child/PlayScreen';
+import Setup from './admin/Setup';
+import Login from './admin/Login';
+import AdminLayout from './admin/AdminLayout';
+import Library from './admin/Library';
+import AddGames from './admin/AddGames';
+import InstallProgress from './admin/InstallProgress';
+import Saves from './admin/Saves';
+import Storage from './admin/Storage';
+import Diagnostics from './admin/Diagnostics';
 
-// Placeholder screens. Each is replaced by the owning worker (child/ admin/ runtime/).
-
-function ChildHome() {
-  return (
-    <div data-testid="child-home">
-      <h1>Retro Learning</h1>
-      <p>Your game library will appear here.</p>
-    </div>
-  );
-}
-
-function PlayScreen() {
-  const { gameId } = useParams<{ gameId: string }>();
-  return (
-    <div data-testid="play-screen">
-      <h1>Playing: {gameId}</h1>
-    </div>
-  );
-}
-
-function SetupScreen() {
-  return (
-    <div data-testid="setup-screen">
-      <h1>Setup</h1>
-    </div>
-  );
-}
-
-function AdminScreen() {
-  return (
-    <div data-testid="admin-screen">
-      <h1>Admin</h1>
-    </div>
-  );
-}
-
+// Route table (owned by the orchestrator). Screens live in src/child and src/admin.
+// AdminLayout renders <Outlet/> for its children and handles the lock redirect.
 export const router = createBrowserRouter([
-  { path: '/', element: <ChildHome /> },
+  { path: '/', element: <Shelf /> },
   { path: '/play/:gameId', element: <PlayScreen /> },
-  { path: '/setup', element: <SetupScreen /> },
-  { path: '/admin/*', element: <AdminScreen /> },
+  { path: '/setup', element: <Setup /> },
+  { path: '/admin/login', element: <Login /> },
+  {
+    path: '/admin',
+    element: <AdminLayout />,
+    children: [
+      { index: true, element: <Library /> },
+      { path: 'library', element: <Library /> },
+      { path: 'add', element: <AddGames /> },
+      { path: 'install/:gameId', element: <InstallProgress /> },
+      { path: 'saves', element: <Saves /> },
+      { path: 'storage', element: <Storage /> },
+      { path: 'diagnostics', element: <Diagnostics /> },
+    ],
+  },
 ]);
