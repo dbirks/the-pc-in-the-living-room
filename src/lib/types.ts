@@ -2,6 +2,7 @@
  * Record shapes for the IndexedDB database. These mirror docs/ARCHITECTURE.md
  * ("Data") — that document is the contract; change both together.
  */
+import type { Recipe } from '../catalog/types';
 
 /** Runtimes we can launch a game with. */
 export type GameRuntime = 'jsdos' | 'scummvm' | 'v86';
@@ -80,6 +81,12 @@ export interface InstallRecord {
   files: InstallFileRecord[];
   error?: string;
   updatedAt: number;
+  /**
+   * The recipe this job runs, kept as plain JSON so an install survives a page
+   * reload (the in-memory recipe object is gone by then). Written by
+   * lib/installer.ts; a row without one can only be cancelled.
+   */
+  recipe?: Recipe;
 }
 
 /** Row of `saves` (`'++id, gameId, createdAt'`). */
