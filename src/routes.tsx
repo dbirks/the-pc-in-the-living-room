@@ -10,6 +10,7 @@ import InstallProgress from './admin/InstallProgress';
 import Saves from './admin/Saves';
 import Storage from './admin/Storage';
 import Diagnostics from './admin/Diagnostics';
+import Gallery from './ui/Gallery';
 
 // Route table (owned by the orchestrator). Screens live in src/child and src/admin.
 // AdminLayout renders <Outlet/> for its children and handles the lock redirect.
@@ -17,6 +18,7 @@ export const router = createBrowserRouter([
   { path: '/', element: <Shelf /> },
   { path: '/play/:gameId', element: <PlayScreen /> },
   { path: '/setup', element: <Setup /> },
+  { path: '/dev/ui', element: <Gallery /> },
   { path: '/admin/login', element: <Login /> },
   {
     path: '/admin',
