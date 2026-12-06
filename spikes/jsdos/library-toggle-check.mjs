@@ -1,0 +1,12 @@
+import { chromium } from '@playwright/test';
+const context = await chromium.launchPersistentContext(process.env.HOME + '/.cache/rl-busytown', { headless: true, args: ['--use-gl=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'] });
+const page = context.pages()[0] ?? await context.newPage();
+await page.goto('http://localhost:4173/admin/library');
+await page.waitForTimeout(2000);
+console.log('[rows]', await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^=library-row-]')).map(e => `${e.getAttribute('data-testid')}:${e.innerText.replace(/\s+/g,' ').slice(0,60)}`).join('\n')));
+console.log('[toggles]', await page.evaluate(() => Array.from(document.querySelectorAll('[id^=library-approve-],[data-testid^=library-approve-]')).map(e => `${e.id || e.getAttribute('data-testid')}=${e.checked}`).join(' ')));
+const t = page.locator('[data-testid^=library-approve-]').first();
+await t.click();
+await page.waitForTimeout(1500);
+console.log('[after click]', await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^=library-approve-]')).map(e => `${e.getAttribute('data-testid')}=${e.checked}`).join(' ')));
+await context.close();

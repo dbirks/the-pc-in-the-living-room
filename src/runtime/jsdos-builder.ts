@@ -1,0 +1,859 @@
+/**
+ * jsdos Builder — turns the verified source files of a recipe into one js-dos v8
+ * bundle (`.jsdos` = a ZIP) at `games/<gameId>/bundle/game.jsdos`.
+ *
+ * The reasoning, the measurements and the alternatives are in
+ * docs/adr/0007-jsdos-integration.md. Short version:
+ *
+ *  * one bundle per game, because js-dos only persists filesystem changes for a
+ *    bundle loaded by **URL** — `DosProps.save()` is a no-op for the
+ *    `dosboxConf` + `initFs` path (docs/adr/0001-runtime-jsdos.md);
+ *  * each source archive is placed under a folder named after its drive (`c/`,
+ *    `d/`) and the generated `.jsdos/dosbox.conf` mounts them with
+ *    `mount c c` / `mount d d`, the js-dos equivalent of Emularity's
+ *    `DosBoxLoader.mountZip(drive, zip)` (loader.js `build_dosbox_arguments`);
+ *  * source ZIPs are **transplanted**: the stored/deflated bytes of every entry
+ *    are copied verbatim and only the headers are rewritten (name gets the drive
+ *    prefix). A 354 MB game therefore needs one 2 MB slice at a time instead of
+ *    354 MB of RAM plus a second compression pass;
+ *  * the bundle is streamed straight into OPFS (`createWritable` under the
+ *    hood), so neither the sources nor the result are ever held whole.
+ *
+ * The `[autoexec]` block mirrors Emularity's `startExe` semantics: an optional
+ * leading drive (`d:\runapp SETUP.exe`), `cd <folder of the start file>`, then
+ * the program with its arguments.
+ *
+ * APIs relied on (read 2026-12-07):
+ *   https://js-dos.com/jsdos-bundle.html — bundle layout (.jsdos/dosbox.conf, .jsdos/jsdos.json)
+ *   node_modules/js-dos/dist/emulators/types/dos/bundle/dos-bundle.d.ts — the same two paths
+ *   https://github.com/db48x/emularity/blob/master/loader.js — DosBoxLoader.mountZip / startExe /
+ *     build_dosbox_arguments (mount, then drive, then cd, then run)
+ *   https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT — local/central headers,
+ *     data descriptors, zip64 extra field 0x0001
+ */
+import type { Builder, Recipe } from '../catalog/types';
+import { readFile, remove, writeFile } from '../lib/opfs';
+import type { LaunchConfig } from '../lib/types';
+
+/** Path of the built bundle below `games/<gameId>/`. */
+export const BUNDLE_FILE = 'bundle/game.jsdos';
+/** Our service worker serves OPFS below this prefix (see src/sw.ts). */
+export const BUNDLE_URL_PREFIX = '/opfs/';
+
+const MB = 1024 * 1024;
+/** ZIP bytes are copied in pieces of at most this many bytes. */
+const COPY_CHUNK = 2 * MB;
+/** Central directories bigger than this are not our kind of archive. */
+const MAX_CENTRAL_DIRECTORY = 64 * MB;
+
+// ---------------------------------------------------------------------------
+// recipe build spec
+// ---------------------------------------------------------------------------
+
+export interface JsdosMount {
+  /** Drive letter to mount, `C` … `Z`. */
+  drive: string;
+  /** Downloaded source file below `games/<gameId>/src/`. */
+  source: string;
+  /** DOSBox mount type; `hdd` (a folder) is the default. */
+  type?: 'hdd' | 'cdrom' | 'floppy';
+  /**
+   * Bundle-relative folder to mount *as* this drive, e.g. `c/Busytown`. The
+   * default is the drive's own folder (`c`), which is what a flat zip gives;
+   * Archive DOS zips usually wrap the game in one folder, and the game's own
+   * scripts then expect to be at the root of C:.
+   */
+  path?: string;
+  /**
+   * Bundle-relative CD image (`c/Busytown/CD/GAME.CUE`), mounted with
+   * `imgmount … -t cdrom` instead of a folder mount. Sierra-era CD games read
+   * their data off this drive, so without it they never get past the title.
+   */
+  iso?: string;
+}
+
+export interface JsdosBuildSpec {
+  mounts: JsdosMount[];
+  /** What to run, Archive `emulator_start` style: `"Busytown/IAFIX.BAT"`, `"d:\\runapp SETUP.exe"`. */
+  start?: string;
+  /** `[cpu] cycles=` (default `auto`). */
+  cycles?: string;
+  /** `[dosbox] memsize=` in MB (default 16). */
+  memsize?: number;
+  /** js-dos backend to launch with. */
+  backend?: 'dosbox' | 'dosboxX';
+  /** `[sdl] autolock=` — true lets the game grab the mouse (default false: the Home button stays clickable). */
+  autolock?: boolean;
+  /** Extra `[autoexec]` lines, appended after the generated ones. */
+  autoexec?: string[];
+}
+
+/** Recipe or source we cannot build; the installer shows the message to the parent. */
+export class JsdosBuildError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'JsdosBuildError';
+  }
+}
+
+/** Validate the `build` object of a recipe (it arrives as `Record<string, unknown>`). */
+export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec {
+  const rawMounts = build['mounts'];
+  if (!Array.isArray(rawMounts) || rawMounts.length === 0) {
+    throw new JsdosBuildError('jsdos recipe has no mounts');
+  }
+  const mounts: JsdosMount[] = [];
+  const seen = new Set<string>();
+  for (const raw of rawMounts) {
+    if (typeof raw !== 'object' || raw === null) throw new JsdosBuildError('jsdos mount is not an object');
+    const entry = raw as Record<string, unknown>;
+    const drive = typeof entry['drive'] === 'string' ? entry['drive'].toUpperCase() : '';
+    if (!/^[A-Z]$/.test(drive)) throw new JsdosBuildError(`jsdos mount drive ${String(entry['drive'])} is not one letter`);
+    if (seen.has(drive)) throw new JsdosBuildError(`jsdos mount drive ${drive} appears twice`);
+    seen.add(drive);
+    const source = entry['source'];
+    if (typeof source !== 'string' || source.length === 0) {
+      throw new JsdosBuildError(`jsdos mount ${drive} has no source file`);
+    }
+    const mount: JsdosMount = { drive, source };
+    const type = entry['type'];
+    if (type === 'hdd' || type === 'cdrom' || type === 'floppy') mount.type = type;
+    else if (type !== undefined) throw new JsdosBuildError(`jsdos mount ${drive} has unknown type ${String(type)}`);
+    for (const key of ['path', 'iso'] as const) {
+      const value = entry[key];
+      if (typeof value === 'string' && value.trim() !== '') {
+        if (!SAFE_BUNDLE_PATH.test(value.trim())) throw new JsdosBuildError(`jsdos mount ${drive} ${key} is not a safe bundle path`);
+        mount[key] = value.trim();
+      } else if (value !== undefined) {
+        throw new JsdosBuildError(`jsdos build.mounts[${drive}].${key} must be a string`);
+      }
+    }
+    mounts.push(mount);
+  }
+
+  const spec: JsdosBuildSpec = { mounts };
+  const start = build['start'];
+  if (typeof start === 'string' && start.trim() !== '') spec.start = start.trim();
+  else if (start !== undefined && start !== null && typeof start !== 'string') {
+    throw new JsdosBuildError('jsdos build.start must be a string');
+  }
+  const cycles = build['cycles'];
+  if (typeof cycles === 'string' && cycles.trim() !== '') spec.cycles = cycles.trim();
+  const memsize = build['memsize'];
+  if (typeof memsize === 'number' && Number.isFinite(memsize) && memsize > 0) {
+    spec.memsize = Math.min(64, Math.trunc(memsize));
+  }
+  const backend = build['backend'];
+  if (backend === 'dosbox' || backend === 'dosboxX') spec.backend = backend;
+  else if (backend !== undefined) throw new JsdosBuildError(`unknown jsdos backend ${String(backend)}`);
+  if (typeof build['autolock'] === 'boolean') spec.autolock = build['autolock'];
+  const autoexec = build['autoexec'];
+  if (Array.isArray(autoexec) && autoexec.every((line) => typeof line === 'string')) {
+    spec.autoexec = autoexec as string[];
+  } else if (autoexec !== undefined) {
+    throw new JsdosBuildError('jsdos build.autoexec must be an array of strings');
+  }
+  return spec;
+}
+
+// ---------------------------------------------------------------------------
+// dosbox.conf
+// ---------------------------------------------------------------------------
+
+/**
+ * `Busytown/IAFIX.BAT` → `['c:', 'cd Busytown', 'IAFIX.BAT']`
+ * `d:\runapp SETUP.exe` → `['d:', 'runapp SETUP.exe']`
+ * — the same split on `/` and `\` that Emularity does, keeping the last token as
+ * the command line so arguments survive. Exported for the unit tests.
+ */
+export function startLines(start: string): string[] {
+  const tokens = start.split(/[/\\]/).filter((token) => token !== '');
+  if (tokens.length === 0) return [];
+  const driveSwitch = /^[A-Za-z]:$/.test(tokens[0]) ? `${tokens.shift()!.charAt(0).toLowerCase()}:` : 'c:';
+  const program = tokens.length > 0 ? tokens.pop()! : '';
+  const folder = tokens.join('/');
+  const out = [driveSwitch];
+  if (folder !== '') out.push(`cd ${folder}`);
+  if (program !== '') out.push(program);
+  return out;
+}
+
+/**
+ * The `[autoexec]` block Emularity would have passed as `-c` arguments, for our
+ * `mount <drive> <folder>` layout. Exported for the unit tests.
+ */
+const SAFE_BUNDLE_PATH = /^[A-Za-z0-9][A-Za-z0-9 ._%+-]*(\/[A-Za-z0-9][A-Za-z0-9 ._%+-]*)*$/;
+
+export function autoexecLines(spec: JsdosBuildSpec): string[] {
+  const lines = ['echo off'];
+  for (const mount of spec.mounts) {
+    const drive = mount.drive.toLowerCase();
+    const type = mount.type === 'cdrom' ? ' -t cdrom' : mount.type === 'floppy' ? ' -t floppy' : '';
+    // A CD image inside the bundle is the only way to get the ISO 9660 layout
+    // the game expects; a folder mount cannot stand in for it.
+    if (mount.iso !== undefined) {
+      lines.push(`imgmount ${drive} ${mount.iso}${mount.type === 'floppy' ? '' : ' -t cdrom'}`);
+      continue;
+    }
+    lines.push(`mount ${drive} ${mount.path ?? drive}${type}`);
+  }
+  if (spec.autoexec?.length) lines.push(...spec.autoexec);
+  if (spec.start) lines.push(...startLines(spec.start));
+  return lines;
+}
+
+/** Full `.jsdos/dosbox.conf` text. Exported for the unit tests. */
+export function dosboxConf(spec: JsdosBuildSpec): string {
+  const memsize = spec.memsize ?? 16;
+  const cycles = spec.cycles ?? 'auto';
+  const autolock = spec.autolock === true ? 'true' : 'false';
+  return `[sdl]
+autolock=${autolock}
+fullscreen=false
+fulldouble=false
+fullresolution=original
+windowresolution=original
+output=surface
+sensitivity=100
+waitonerror=true
+priority=higher,normal
+mapperfile=mapper-jsdos.map
+usescancodes=true
+vsync=false
+
+[dosbox]
+machine=svga_s3
+memsize=${memsize}
+
+[cpu]
+core=auto
+cputype=auto
+cycles=${cycles}
+cycleup=10
+cycledown=20
+
+[mixer]
+nosound=false
+rate=44100
+blocksize=1024
+prebuffer=20
+
+[render]
+frameskip=0
+aspect=false
+scaler=none
+
+[sblaster]
+sbtype=sb16
+sbbase=220
+irq=7
+dma=1
+hdma=5
+sbmixer=true
+oplmode=auto
+oplemu=default
+oplrate=44100
+
+[gus]
+gus=false
+
+[joystick]
+joysticktype=auto
+timed=true
+autofire=false
+swap34=false
+buttonwrap=false
+
+[serial]
+serial1=dummy
+serial2=dummy
+serial3=disabled
+serial4=disabled
+
+[dos]
+xms=true
+ems=true
+umb=true
+keyboardlayout=auto
+
+[ipx]
+ipx=true
+
+[autoexec]
+${autoexecLines(spec).join('\n')}
+`;
+}
+
+const README = 'Retro Learning bundle, generated by src/runtime/jsdos-builder.ts.\n';
+const JSDOS_JSON = JSON.stringify({ version: '8' }, null, 2);
+
+// ---------------------------------------------------------------------------
+// CRC32
+// ---------------------------------------------------------------------------
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let bit = 0; bit < 8; bit += 1) c = (c & 1) === 0 ? c >>> 1 : 0xedb88320 ^ (c >>> 1);
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+class Crc32 {
+  private crc = 0xffffffff;
+  update(bytes: Uint8Array): void {
+    let { crc } = this;
+    for (let i = 0; i < bytes.length; i += 1) crc = CRC_TABLE[(crc ^ bytes[i]!) & 0xff] ^ (crc >>> 8);
+    this.crc = crc >>> 0;
+  }
+  get value(): number {
+    return (this.crc ^ 0xffffffff) >>> 0;
+  }
+}
+
+function crcOf(bytes: Uint8Array): number {
+  const crc = new Crc32();
+  crc.update(bytes);
+  return crc.value;
+}
+
+// ---------------------------------------------------------------------------
+// ZIP reading — headers only
+// ---------------------------------------------------------------------------
+
+interface ZipEntry {
+  name: string;
+  flags: number;
+  method: number;
+  crc: number;
+  compressedSize: number;
+  uncompressedSize: number;
+  localOffset: number;
+  isDirectory: boolean;
+}
+
+const SIG_LOCAL = 0x04034b50;
+const SIG_CENTRAL = 0x02014b50;
+const SIG_EOCD = 0x06054b50;
+const SIG_EOCD64 = 0x06064b50;
+const SIG_EOCD64_LOCATOR = 0x07064b50;
+const U32_MAX = 0xffffffff;
+
+/** Read `length` bytes at `offset` without ever holding more than that. */
+async function readSlice(file: File, offset: number, length: number): Promise<Uint8Array> {
+  const end = Math.min(offset + length, file.size);
+  if (end <= offset) return new Uint8Array(0);
+  return new Uint8Array(await file.slice(offset, end).arrayBuffer());
+}
+
+/**
+ * Parse a ZIP's central directory only: names, methods, CRCs, sizes and the
+ * offset of the entry data (resolved through zip64 where needed). The archive
+ * content is never loaded here.
+ */
+export async function readZipIndex(file: File): Promise<ZipEntry[]> {
+  if (file.size < 22) throw new JsdosBuildError(`not a zip (too small): ${file.name}`);
+  const tailLength = Math.min(file.size, 22 + 65535);
+  const tail = await readSlice(file, file.size - tailLength, tailLength);
+  const view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+  let eocd = -1;
+  for (let i = tail.length - 22; i >= 0; i -= 1) {
+    if (view.getUint32(i, true) === SIG_EOCD) {
+      const commentLength = view.getUint16(i + 20, true);
+      if (i + 22 + commentLength <= tail.length) {
+        eocd = i;
+        break;
+      }
+    }
+  }
+  if (eocd < 0) throw new JsdosBuildError(`not a zip (no end-of-central-directory): ${file.name}`);
+
+  let totalEntries = view.getUint16(eocd + 10, true);
+  let centralSize = view.getUint32(eocd + 12, true);
+  let centralOffset = view.getUint32(eocd + 16, true);
+
+  if (totalEntries === 0xffff || centralOffset === U32_MAX || centralSize === U32_MAX) {
+    const locator = eocd - 20;
+    if (locator < 0 || view.getUint32(locator, true) !== SIG_EOCD64_LOCATOR) {
+      throw new JsdosBuildError(`zip64 archive without an end-of-central-directory locator: ${file.name}`);
+    }
+    const record = await readSlice(file, Number(view.getBigUint64(locator + 8, true)), 56);
+    const recordView = new DataView(record.buffer, record.byteOffset, record.byteLength);
+    if (recordView.getUint32(0, true) !== SIG_EOCD64) {
+      throw new JsdosBuildError(`broken zip64 record: ${file.name}`);
+    }
+    totalEntries = Number(recordView.getBigUint64(32, true));
+    centralSize = Number(recordView.getBigUint64(40, true));
+    centralOffset = Number(recordView.getBigUint64(48, true));
+  }
+
+  if (centralSize > MAX_CENTRAL_DIRECTORY) {
+    throw new JsdosBuildError(`archive has an unreasonably large central directory: ${file.name}`);
+  }
+  const central = await readSlice(file, centralOffset, centralSize);
+  const centralView = new DataView(central.buffer, central.byteOffset, central.byteLength);
+  const entries: ZipEntry[] = [];
+  let cursor = 0;
+  while (cursor + 46 <= central.length && centralView.getUint32(cursor, true) === SIG_CENTRAL) {
+    const flags = centralView.getUint16(cursor + 8, true);
+    const method = centralView.getUint16(cursor + 10, true);
+    const crc = centralView.getUint32(cursor + 16, true);
+    let compressedSize = centralView.getUint32(cursor + 20, true);
+    let uncompressedSize = centralView.getUint32(cursor + 24, true);
+    const nameLength = centralView.getUint16(cursor + 28, true);
+    const extraLength = centralView.getUint16(cursor + 30, true);
+    const commentLength = centralView.getUint16(cursor + 32, true);
+    let localOffset = centralView.getUint32(cursor + 42, true);
+    const nameBytes = central.subarray(cursor + 46, cursor + 46 + nameLength);
+    const extraView = new DataView(
+      central.buffer,
+      central.byteOffset + cursor + 46 + nameLength,
+      Math.min(extraLength, central.length - cursor - 46 - nameLength),
+    );
+
+    if (uncompressedSize === U32_MAX || compressedSize === U32_MAX || localOffset === U32_MAX) {
+      const wide = readZip64Extra(extraView, uncompressedSize, compressedSize, localOffset);
+      uncompressedSize = wide.uncompressedSize;
+      compressedSize = wide.compressedSize;
+      localOffset = wide.localOffset;
+    }
+
+    const name = decodeEntryName(nameBytes, flags);
+    entries.push({
+      name,
+      flags,
+      method,
+      crc,
+      compressedSize,
+      uncompressedSize,
+      localOffset,
+      isDirectory: name.endsWith('/'),
+    });
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  if (entries.length !== totalEntries) {
+    throw new JsdosBuildError(`archive ${file.name}: read ${entries.length} of ${totalEntries} central entries`);
+  }
+  return entries;
+}
+
+/** zip64 extra field 0x0001: a field is present only when its original was 0xFFFFFFFF. */
+function readZip64Extra(
+  view: DataView,
+  uncompressedSize: number,
+  compressedSize: number,
+  localOffset: number,
+): { uncompressedSize: number; compressedSize: number; localOffset: number } {
+  const out = { uncompressedSize, compressedSize, localOffset };
+  let offset = 0;
+  while (offset + 4 <= view.byteLength) {
+    const headerId = view.getUint16(offset, true);
+    const dataSize = view.getUint16(offset + 2, true);
+    const body = offset + 4;
+    if (headerId === 0x0001) {
+      let field = body;
+      const next = (): number | null => {
+        if (field + 8 > body + dataSize || field + 8 > view.byteLength) return null;
+        const value = Number(view.getBigUint64(field, true));
+        field += 8;
+        return value;
+      };
+      if (out.uncompressedSize === U32_MAX) {
+        const value = next();
+        if (value === null) break;
+        out.uncompressedSize = value;
+      }
+      if (out.compressedSize === U32_MAX) {
+        const value = next();
+        if (value === null) break;
+        out.compressedSize = value;
+      }
+      if (out.localOffset === U32_MAX) {
+        const value = next();
+        if (value === null) break;
+        out.localOffset = value;
+      }
+      break;
+    }
+    offset = body + dataSize;
+  }
+  return out;
+}
+
+/** Entry names are CP437 unless bit 11 says UTF-8. */
+function decodeEntryName(bytes: Uint8Array, flags: number): string {
+  if (flags & 0x0800) return new TextDecoder('utf-8').decode(bytes);
+  const cp437 = new Map<number, string>([
+    [0x7f, ''], [0x80, 'Ç'], [0x81, 'ü'], [0x82, 'é'], [0x83, 'â'], [0x84, 'ä'], [0x85, 'à'],
+    [0x86, 'å'], [0x87, 'ç'], [0x88, 'ê'], [0x89, 'ë'], [0x8a, 'è'], [0x8b, 'ï'], [0x8c, 'î'],
+    [0x8d, 'ì'], [0x8e, 'Ä'], [0x8f, 'Å'], [0x90, 'É'], [0x91, 'æ'], [0x92, 'Æ'], [0x93, 'ô'],
+    [0x94, 'ö'], [0x95, 'ò'], [0x96, 'û'], [0x97, 'ù'], [0x98, 'ÿ'], [0x99, 'Ö'], [0x9a, 'Ü'],
+    [0x9b, '¢'], [0x9c, '£'], [0x9d, '¥'], [0x9e, '₣'], [0x9f, 'ƒ'], [0xa0, 'á'], [0xa1, 'í'],
+    [0xa2, 'ó'], [0xa3, 'ú'], [0xa4, 'ñ'], [0xa5, 'Ñ'],
+  ]);
+  let out = '';
+  for (const byte of bytes) out += cp437.get(byte) ?? String.fromCharCode(byte);
+  return out;
+}
+
+/** Where an entry's data starts, according to its own local header. */
+async function localDataOffset(file: File, entry: ZipEntry): Promise<number> {
+  const header = await readSlice(file, entry.localOffset, 30);
+  const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
+  if (header.length < 30 || view.getUint32(0, true) !== SIG_LOCAL) {
+    throw new JsdosBuildError(`broken local header for ${entry.name}`);
+  }
+  return entry.localOffset + 30 + view.getUint16(26, true) + view.getUint16(28, true);
+}
+
+/** Reject paths that would escape the drive folder or confuse DOSBox. */
+function safeEntryPath(name: string): string | null {
+  const unified = name.replace(/\\/g, '/');
+  if (unified.startsWith('/') || unified.includes('\0')) return null;
+  const parts = unified.split('/').filter((part) => part !== '' && part !== '.');
+  if (parts.length === 0) return null;
+  if (parts.some((part) => part === '..' || /^[A-Za-z]:$/.test(part) || part.includes(':'))) return null;
+  return parts.join('/');
+}
+
+// ---------------------------------------------------------------------------
+// streaming ZIP writer (store + verbatim deflate copy)
+// ---------------------------------------------------------------------------
+
+interface PendingEntry {
+  name: string;
+  /** Folder record (`wlibzip` does not create missing parents, see ADR 0007). */
+  directory?: boolean;
+  method: number;
+  crc: number;
+  compressedSize: number;
+  uncompressedSize: number;
+  /** Bytes already in memory (generated config files). */
+  data?: Uint8Array;
+  /** Where to copy from instead. */
+  copy?: { file: File; offset: number; size: number };
+}
+
+// 2024-01-01 00:00:00 — a fixed timestamp keeps rebuilt bundles byte-identical.
+const DOS_TIME = 0;
+const DOS_DATE = ((2024 - 1980) << 9) | (1 << 5) | 1;
+
+function localHeader(entry: PendingEntry, nameBytes: Uint8Array): Uint8Array {
+  const out = new Uint8Array(30 + nameBytes.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, SIG_LOCAL, true);
+  view.setUint16(4, 20, true); // version needed to extract
+  view.setUint16(6, utf8Flag(entry.name), true); // general purpose (bit 3 cleared: sizes are known)
+  view.setUint16(8, entry.method, true);
+  view.setUint16(10, DOS_TIME, true);
+  view.setUint16(12, DOS_DATE, true);
+  view.setUint32(14, entry.crc >>> 0, true);
+  view.setUint32(18, entry.compressedSize >>> 0, true);
+  view.setUint32(22, entry.uncompressedSize >>> 0, true);
+  view.setUint16(26, nameBytes.length, true);
+  view.setUint16(28, 0, true); // no extra field
+  out.set(nameBytes, 30);
+  return out;
+}
+
+function centralRecord(entry: PendingEntry, nameBytes: Uint8Array, localOffset: number): Uint8Array {
+  const out = new Uint8Array(46 + nameBytes.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, SIG_CENTRAL, true);
+  view.setUint16(4, 20, true); // version made by (MS-DOS, 2.0)
+  view.setUint16(6, 20, true); // version needed
+  view.setUint16(8, utf8Flag(entry.name), true);
+  view.setUint16(10, entry.method, true);
+  view.setUint16(12, DOS_TIME, true);
+  view.setUint16(14, DOS_DATE, true);
+  view.setUint32(16, entry.crc >>> 0, true);
+  view.setUint32(20, entry.compressedSize >>> 0, true);
+  view.setUint32(24, entry.uncompressedSize >>> 0, true);
+  view.setUint16(28, nameBytes.length, true);
+  view.setUint16(30, 0, true); // extra
+  view.setUint16(32, 0, true); // comment
+  view.setUint16(34, 0, true); // disk number start
+  view.setUint16(36, 0, true); // internal attributes
+  view.setUint32(38, entry.directory ? 0x10 : 0, true); // external attributes (MS-DOS directory bit)
+  view.setUint32(42, localOffset >>> 0, true);
+  out.set(nameBytes, 46);
+  return out;
+}
+
+/** Names are re-encoded as UTF-8, so flag bit 11 is set only when they need it. */
+function utf8Flag(name: string): number {
+  // Printable ASCII survives every codepage; anything else is written as UTF-8 and flagged.
+  return /^[\x20-\x7e]*$/.test(name) ? 0 : 0x0800;
+}
+
+/**
+ * The bundle as a stream: local headers and data as they are pulled, the
+ * central directory at the end. Memory stays at one `COPY_CHUNK` per entry.
+ */
+async function* zipChunks(entries: readonly PendingEntry[]): AsyncGenerator<Uint8Array, void, void> {
+  const written: Array<{ entry: PendingEntry; offset: number }> = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const nameBytes = new TextEncoder().encode(entry.name);
+    const header = localHeader(entry, nameBytes);
+    written.push({ entry, offset });
+    yield header;
+    offset += header.length;
+
+    if (entry.directory || entry.data !== undefined) {
+      if (entry.data !== undefined) {
+        yield entry.data;
+        offset += entry.data.length;
+      }
+    } else if (entry.copy) {
+      let done = 0;
+      while (done < entry.copy.size) {
+        const chunk = await readSlice(
+          entry.copy.file,
+          entry.copy.offset + done,
+          Math.min(COPY_CHUNK, entry.copy.size - done),
+        );
+        if (chunk.length === 0) throw new JsdosBuildError(`archive ended early while copying ${entry.name}`);
+        yield chunk;
+        done += chunk.length;
+        offset += chunk.length;
+        if (offset >= U32_MAX) throw new JsdosBuildError('bundle would be larger than 4 GB; not supported');
+      }
+    }
+  }
+
+  const centralStart = offset;
+  let centralSize = 0;
+  for (const { entry, offset: localOffset } of written) {
+    const record = centralRecord(entry, new TextEncoder().encode(entry.name), localOffset);
+    yield record;
+    centralSize += record.length;
+    offset += record.length;
+  }
+  if (offset >= U32_MAX || centralStart >= U32_MAX) {
+    throw new JsdosBuildError('bundle would be larger than 4 GB; not supported');
+  }
+  const eocd = new Uint8Array(22);
+  const view = new DataView(eocd.buffer);
+  view.setUint32(0, SIG_EOCD, true);
+  view.setUint16(8, written.length, true); // entries on this disk
+  view.setUint16(10, written.length, true); // entries in the archive
+  view.setUint32(12, centralSize >>> 0, true);
+  view.setUint32(16, centralStart >>> 0, true);
+  yield eocd;
+}
+
+function streamFrom(iterator: AsyncGenerator<Uint8Array>): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await iterator.next();
+      if (next.done) controller.close();
+      else controller.enqueue(next.value);
+    },
+    async cancel() {
+      await iterator.return(undefined);
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// the builder
+// ---------------------------------------------------------------------------
+
+/**
+ * Records for every folder above `path` (including `root` itself), which the
+ * bundle needs: `_zip_to_fs` in the dosbox worker logs *"unable to write file"*
+ * and exits when a parent directory is missing, and DOSBox cannot mount a
+ * folder that does not exist either.
+ */
+export function folderEntries(root: string, path: string, seen: Set<string>): PendingEntry[] {
+  const out: PendingEntry[] = [];
+  const add = (name: string): void => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    out.push({ name: `${name}/`, directory: true, method: 0, crc: 0, compressedSize: 0, uncompressedSize: 0 });
+  };
+  add(root);
+  let prefix = root;
+  for (const part of path.split('/').slice(0, -1)) {
+    prefix = `${prefix}/${part}`;
+    add(prefix);
+  }
+  return out;
+}
+
+/** A source file (zip or plain) planned into the drive folder of its mount. */
+async function planSource(file: File, drive: string, report: (done: number) => void): Promise<PendingEntry[]> {
+  if (!file.name.toLowerCase().endsWith('.zip')) {
+    // A plain file (an .exe, a .bin, an image) is stored as-is under the drive.
+    const crc = new Crc32();
+    let done = 0;
+    while (done < file.size) {
+      const chunk = await readSlice(file, done, Math.min(COPY_CHUNK, file.size - done));
+      if (chunk.length === 0) break;
+      crc.update(chunk);
+      done += chunk.length;
+      report(done);
+    }
+    const path = safeEntryPath(file.name);
+    if (path === null) throw new JsdosBuildError(`refusing to mount ${file.name} (unsafe name)`);
+    return [
+      ...folderEntries(drive, path, new Set<string>()),
+      {
+        name: `${drive}/${path}`,
+        method: 0,
+        crc: crc.value,
+        compressedSize: file.size,
+        uncompressedSize: file.size,
+        copy: { file, offset: 0, size: file.size },
+      },
+    ];
+  }
+
+  const entries = await readZipIndex(file);
+  const folders = new Set<string>();
+  const out: PendingEntry[] = folderEntries(drive, '', folders);
+  const seen = new Set<string>();
+  let done = 0;
+  for (const entry of entries) {
+    if (entry.flags & 0x0001) throw new JsdosBuildError(`encrypted entries are not supported (${entry.name})`);
+    done += entry.compressedSize;
+    report(done);
+    if (entry.isDirectory) continue;
+    const path = safeEntryPath(entry.name);
+    if (path === null) continue; // traversal / absolute / drive-relative: skipped, not mounted
+    const name = `${drive}/${path}`;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue; // a case-only duplicate would confuse DOSBox's local FS
+    seen.add(key);
+    out.push(...folderEntries(drive, path, folders));
+    if (entry.method !== 0 && entry.method !== 8) {
+      throw new JsdosBuildError(`unsupported compression method ${entry.method} in ${file.name}/${entry.name}`);
+    }
+    if (entry.compressedSize > U32_MAX || entry.uncompressedSize > U32_MAX) {
+      throw new JsdosBuildError(`${file.name}/${entry.name} is larger than 4 GB`);
+    }
+    out.push({
+      name,
+      // The stored/deflated stream is copied verbatim, so the method stays.
+      method: entry.method,
+      crc: entry.crc,
+      compressedSize: entry.compressedSize,
+      uncompressedSize: entry.uncompressedSize,
+      copy: { file, offset: await localDataOffset(file, entry), size: entry.compressedSize },
+    });
+  }
+  if (out.length === 0) throw new JsdosBuildError(`${file.name} has no files we can mount`);
+  return out;
+}
+
+/** The URL js-dos loads and persists under (its persistence key, ADR 0001). */
+export function bundleUrlFor(gameId: string): string {
+  return `${BUNDLE_URL_PREFIX}games/${gameId}/${BUNDLE_FILE}`;
+}
+
+/** How js-dos sanitises a key into an OPFS file name (src/host/opfs.ts `keyToDirectory`). */
+function jsdosKeyToFilename(key: string): string {
+  return key.replace(/^https?:\/\//, '').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 200);
+}
+
+/**
+ * Drop js-dos' own copy of a bundle after (re)building it: `bundleFromUrl`
+ * serves `<opfsRoot>/caches/bundles/<key>` before any fetch, so a rebuilt
+ * bundle at the same URL would stay invisible (ADR 0001, "version bundle
+ * URLs"). Game saves (`<opfsRoot>/saves/…`) are deliberately left untouched.
+ */
+export async function dropJsdosBundleCache(url: string, opfsRoot = 'jsdos'): Promise<void> {
+  try {
+    await remove(`${opfsRoot}/caches/bundles/${jsdosKeyToFilename(url)}`);
+  } catch {
+    /* nothing cached */
+  }
+}
+
+type ProgressFn = (fraction: number, label: string) => void;
+
+async function build(
+  gameId: string,
+  recipe: Recipe,
+  onProgress?: ProgressFn,
+): Promise<{ launch: LaunchConfig; sizeBytes: number }> {
+  const spec = parseJsdosBuild(recipe.build);
+  const sizeOf = (name: string): number => recipe.sources.find((source) => source.name === name)?.size ?? 0;
+
+  const planned: PendingEntry[] = [];
+  // Two mounts can share one download: a CD game's folder mount (C:) and its
+  // image mount (D:) both come from the same zip, and copying 371 MB twice into
+  // one bundle is how you get a 742 MB bundle that takes four minutes to boot.
+  const packedFrom = new Set<string>();
+  const packBytes = spec.mounts
+    .filter((mount) => mount.iso === undefined && !packedFrom.has(mount.source) && packedFrom.add(mount.source))
+    .reduce((sum, mount) => sum + sizeOf(mount.source), 0);
+  let doneBytes = 0;
+  let mountIndex = 0;
+  for (const mount of spec.mounts) {
+    if (mount.iso !== undefined) continue; // an image inside another mount
+    if (packedFrom.has(mount.source) && planned.some((entry) => entry.name.startsWith(`${mount.drive}/`))) {
+      continue; // same download, already planned under its own drive folder
+    }
+    mountIndex += 1;
+    const label = `packing ${mount.source} (${mountIndex} of ${spec.mounts.length})`;
+    const base = doneBytes;
+    const fileSize = sizeOf(mount.source);
+    const report = (done: number): void => {
+      const fraction = packBytes > 0 ? (base + done) / packBytes : 1;
+      onProgress?.(Math.min(0.95, fraction * 0.95), label);
+    };
+    let file: File;
+    try {
+      file = await readFile(`games/${gameId}/src/${mount.source}`);
+    } catch (err) {
+      throw new JsdosBuildError(`source file ${mount.source} is missing (${String(err)})`);
+    }
+    planned.push(...(await planSource(file, mount.drive.toLowerCase(), report)));
+    doneBytes += fileSize;
+  }
+  if (planned.length === 0) throw new JsdosBuildError('nothing to pack: every mount is an image inside another mount');
+
+  const configEntries: PendingEntry[] = [
+    { name: '.jsdos/', directory: true, method: 0, crc: 0, compressedSize: 0, uncompressedSize: 0 },
+    textEntry('.jsdos/dosbox.conf', dosboxConf(spec)),
+    textEntry('.jsdos/readme.txt', README),
+    textEntry('.jsdos/jsdos.json', JSDOS_JSON),
+  ];
+
+  onProgress?.(0.97, 'writing bundle');
+  const stream = streamFrom(zipChunks([...planned, ...configEntries]));
+  await writeFile(`games/${gameId}/${BUNDLE_FILE}`, stream);
+
+  const url = bundleUrlFor(gameId);
+  await dropJsdosBundleCache(url);
+  const bundle = await readFile(`games/${gameId}/${BUNDLE_FILE}`);
+  onProgress?.(1, 'ready');
+
+  const launch: LaunchConfig = {
+    bundlePath: `games/${gameId}/${BUNDLE_FILE}`,
+    bundleUrl: url,
+    backend: spec.backend ?? 'dosbox',
+  };
+  return { launch, sizeBytes: bundle.size };
+}
+
+function textEntry(name: string, text: string): PendingEntry {
+  const data = new TextEncoder().encode(text);
+  return {
+    name,
+    method: 0,
+    crc: crcOf(data),
+    compressedSize: data.length,
+    uncompressedSize: data.length,
+    data,
+  };
+}
+
+export const jsdosBuilder: Builder = {
+  kind: 'jsdos',
+  build,
+};

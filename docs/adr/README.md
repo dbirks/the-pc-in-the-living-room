@@ -34,7 +34,6 @@ Commands run, results, URLs.
 
 ## Index
 One row per file, in number order. Title and Status are quoted from each ADR's own heading and Status line.
-(0007 is not used: no such file exists.)
 
 | # | Title | Status |
 |---|---|---|
@@ -44,5 +43,6 @@ One row per file, in number order. Title and Status are quoted from each ADR's o
 | 0004 | ScummVM in the browser (WebAssembly) | accepted (spike complete, one open question about the artifact's provenance) |
 | 0005 | v86 as Windows 9x runtime candidate and as the exact-save-state runtime | Accepted |
 | 0006 | Serving the app and relaying acquisitions on the living-room box | Accepted |
+| 0007 | js-dos bundles: layout, packing, serving, persistence | Accepted |
 | 0008 | ScummVM in the app: host iframe, OPFS game data, save round trip | Accepted |
 | 0009 | Windows 9x runtime: v86 with state-slot persistence; js-dos/DOSBox-X excluded | Accepted (runtime + persistence model). Milestone-6 sub-step "installer runs in the browser" is **not** demonstrated — blocker and next step in "Blocked". |

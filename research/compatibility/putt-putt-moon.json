@@ -37,7 +37,7 @@
   "runtime": {
     "candidate": "scummvm",
     "guestOs": null,
-    "notes": "ScummVM id scumm:puttmoon, engine SCUMM (HE v2), support level 'Excellent' on the 2026.4.0 compatibility chart, supported since ScummVM 0.7.0. Requires PUTTMOON.BRS/DRV/HE0/HE1/TLK (DOS) or BRS/HE0-HE4 (Windows); official DOS demo uses moondemo.drv/he0/he1/tlk (demo ZIP 1,258,407 B from downloads.scummvm.org) - a freely redistributable C2 fixture."
+    "notes": "ScummVM id scumm:puttmoon, engine SCUMM (HE v2), support level 'Excellent' on the 2026.4.0 compatibility chart, supported since ScummVM 0.7.0. Requires PUTTMOON.BRS/DRV/HE0/HE1/TLK (DOS) or BRS/HE0-HE4 (Windows); official DOS demo uses moondemo.drv/he0/he1/tlk (demo ZIP 1,258,407 B from downloads.scummvm.org) - a freely redistributable C2 fixture. Verified in-app 2026-12-06 with the pinned 2026.4.1git build: direct launch by target with a self-seeded scummvm.ini, http-fs reading the bundle through /opfs/ with Range requests, IDBFS saves."
   },
   "install": {
     "steps": [
@@ -48,11 +48,11 @@
     "executable": null
   },
   "saves": {
-    "native": "unknown",
-    "location": null,
-    "notes": "ScummVM provides save/load for this game (its own save format; engines/scumm/saveload.cpp contains the note 'We (deliberately) broke HE savegame compatibility at some point', i.e. the engine does carry the Humongous native save format). Whether the unmodified 1993 DOS executable offered in-game slots needs a C5 test on real media; PCGamingWiki lists no save-game data location for this title."
+    "native": "native-fs",
+    "location": "/home/web_user/saves/ inside ScummVM's IDBFS home (IndexedDB database \"/home/web_user\"). A committed slot is the file pair puttmoon-puttmoon.sg<slot> (24,132 B for slot 4) + puttmoon-puttmoon.sg0 (36 B) beside ScummVM's own \"timestamps\"; puttmoon-temp.sgs exists only while the save panel is open. src/runtime/scummvm.ts mirrors every file whose name starts with the target into one kind=fs generation of our own saves table on Home, and writes them back into that directory before the engine starts when \"Keep going\" is chosen (docs/adr/0008-scummvm-integration.md).",
+    "notes": "Saving goes through the game's own panel, not ScummVM's menu: S opens it, a click puts a picture in the slot, and the disc button at the top right commits it (ADR 0004's menu-save refusal holds for the retail game too). Observed 2026-12-06 in the app: the commit created those files, Home turned them into a generation ('fs', 24 KB, listed on /admin/saves), and after the browser was closed and reopened, \"Keep going\" put them back — including a run where the engine's own save directory had been emptied first, so it was our generation that restored them. What does NOT happen: no auto-resume. The game replays its opening (26 shows the Humongous logo) and the child has to open the panel with L and pick the slot; clicking the slot did return Putt-Putt to the saved Fireworks Factory road with the dog in the car (27, 28)."
   },
-  "level": "C1",
+  "level": "C3",
   "evidence": [
     {
       "date": "2026-07-09",
@@ -68,12 +68,41 @@
       "date": "2026-07-09",
       "what": "HEAD request to the official ScummVM demo download for size confirmation.",
       "by": "research-editions"
+    },
+    {
+      "date": "2026-12-06",
+      "by": "runtime-scummvm-worker",
+      "what": "C2 through the app itself (node server/serve.mjs --port 9245 --dir dist, persistent Chromium profile on disk): /admin/add showed the curated recipe, Install ran the relay download of PUTTMOON.zip (11,636,885 B) past the installer's sha1 check against cfa8a37a11e05b15ed495dbe7cb1c17ee59b545b, and the job went downloading -> verifying -> building -> done in 17 s; the games row reached status ready with the scummvm launch config (02-admin-add-recommended.png, 03-install-done-ok.png, 04-install-approved.png, 05-library-approved.png, 06-shelf-with-tile.png)."
+    },
+    {
+      "date": "2026-12-06",
+      "by": "runtime-scummvm-worker",
+      "what": "C3, booted: the tile opened /play, the loading screen was replaced by the game 3.3 s after the engine frame appeared, ScummVM logged \"User picked target 'puttmoon' (engine ID 'scumm', game ID 'puttmoon')\", the window title became \"Putt-Putt Goes to the Moon\" and the canvas got a real video mode (07-play-loading.png, 08-game-started.png). The opening cutscene ran by itself (09..15-cutscene-*.png) and clicking through it reached interactive gameplay: Putt-Putt driving past the Fireworks Factory sign with the dashboard drawn (16-gameplay.png)."
+    },
+    {
+      "date": "2026-12-06",
+      "by": "runtime-scummvm-worker",
+      "what": "Input and graphics (the halves of C4 we measured): the scene changed under five clicks, the game's own Save Game panel opened on the S key (17-save-panel.png), a click filled a slot with a thumbnail and a name (18, 30-in-game-save-panel-with-slot.png), and the disc button committed it — the engine's save directory went from {puttmoon-temp.sgs, timestamps} to {puttmoon-puttmoon.sg4 24,132 B, puttmoon-puttmoon.sg0 36 B, timestamps}. Escape opened the app overlay instead of reaching the game (20), Keep playing resumed the same session (21), Home left the shelf with no iframe behind (22). Audio was deliberately not claimed: it was not measured in this session (ADR 0004 measured it for the demo on the same build), so the level stays C3 and the C4 audio check is the one thing standing between this and the save evidence below counting as C5."
+    },
+    {
+      "date": "2026-12-06",
+      "by": "runtime-scummvm-worker",
+      "what": "Save + restart, end to end: Home turned the game's save files into one generation, listed on /admin/saves as 'Saved 12/6/2026 … fs 24 KB Restore' (23-admin-saves-generation.png). The browser was then closed completely and reopened: the tile was on the shelf (24-reopened-shelf.png), /play offered Get Ready with 'Keep going' (25), and pressing it re-seeded the save files into the engine's IDBFS before ScummVM mounted it (26, log 'seeding 2 save file(s)'). In a separate pass the engine's save directory was first emptied through its own FS (all three files unlinked) and 'Keep going' restored the pair again, which is what proves the generation carries the save rather than the browser profile. L then listed the slot and clicking it returned the game to the saved road, dog riding in the back window (27-after-restore-gameplay.png, 28-after-in-game-load.png); Home ended the session (29-back-on-shelf-after-restart.png)."
+    },
+    {
+      "date": "2026-12-06",
+      "by": "runtime-scummvm-worker",
+      "what": "Pause behaviour, measured so nobody over-reads it: the host suspends its AudioContexts and calls the exported Engine::pauseEngineIntern through Module['_g_engine'], which pauses the mixer — it does not stop the game loop, so logic keeps advancing behind the overlay (docs/adr/0008 'Consequences'). A hard pause needs a build that exports a loop-stopping hook."
     }
   ],
   "knownIssues": [
     "Three different data-file sets exist (DOS 5 files, Windows 7 files, 3DO .DMU): a scan must not treat them as one edition.",
     "CD audio version needs a mixed-mode image; an ISO drops the audio tracks.",
-    "Floppy image (PUTTMOON.zip) contains no CD audio; verify speech/music expectations before certifying C4."
+    "Floppy image (PUTTMOON.zip) contains no CD audio; verify speech/music expectations before certifying C4.",
+    "Every game file is re-read from OPFS through the service worker on every boot (17 MB, ~1 s locally); no MEMFS reuse across reloads, per ADR 0004.",
+    "Level stops at C3: the graphics/input/save/restart evidence above is there, but C4's audio half was never measured for this edition in the browser, and the levels are cumulative. Re-running the spike's analyser tap (spikes/scummvm/prelude.js) against this recipe would settle C4 and then C5.",
+    "\"Keep going\" restores the save *files*, not the moment: the game plays its opening and the child picks the slot with L. Auto-resume is not implemented and would mean scripting the game's own panel (docs/adr/0008 Known gaps).",
+    "Every game file is re-fetched from OPFS through the service worker on each boot (17 MB unpacked, ~1 s on this box); ScummVM's read cache is a MEMFS /.cache that dies with the page."
   ],
   "references": [
     "https://www.scummvm.org/compatibility/2026.4.0/scumm:puttmoon/",

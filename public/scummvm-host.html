@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+  ScummVM host page — the page src/runtime/scummvm.ts loads in an iframe.
+
+  Derived from the pristine shell of the pinned build (spikes/scummvm/fetch.sh →
+  vendor/scummvm/scummvm.html, GPLv3) with the parent-controlled changes that
+  docs/adr/0008-scummvm-integration.md records: no launcher UI, no output
+  textarea, no Sentry, no alerts, the stock progress modal hidden behind our own
+  loading screen, and /scummvm-host.js mapping /data/** onto our own files.
+
+  Everything the build needs must be same-origin and below the URL root: the
+  build has DATA_PATH="/data" compiled in and resolves it against the page URL,
+  and scummvm-host.js answers that from /vendor/scummvm/data and /opfs/<gameDir>.
+-->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Game</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #000;
+      color: #fff;
+      overflow: hidden;
+    }
+
+    /* The iframe is created before the engine paints anything. */
+    html {
+      background: #000 !important;
+    }
+
+    /* The stage (src/child/child.css) is already 4:3 and letterboxed; the
+       canvas fills whatever the iframe gives it. Everything stays black:
+       before SDL has set the game's video mode the canvas still shows the
+       ScummVM splash, and a black page (plus object-fit: contain) keeps that
+       moment from turning into a full-screen orange rectangle. */
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      background: #000;
+    }
+
+    /* The build's own download modal: kept in the DOM because its loader
+       (custom_shell-pre.js, baked into scummvm.js) writes into these ids, but
+       the child only ever sees the app's loading screen. */
+    #download-modal {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+
+  <div id="download-modal">
+    <div id="download-modal-title">
+      <h3></h3>
+    </div>
+    <div id="download-modal-progress">
+      <div id="download-modal-progress-fill"></div>
+    </div>
+    <p id="download-modal-progress-text"></p>
+    <p id="download-modal-speed-text"></p>
+  </div>
+
+  <!-- Must run before scummvm.js: it hooks fetch (the build captures the global
+       fetch binding while it loads), the audio contexts and the canvas context.
+       Onload/onerror are handled inside scummvm-host.js, which finds this tag. -->
+  <script src="/scummvm-host.js"></script>
+  <script async type="text/javascript" src="/vendor/scummvm/scummvm.js"></script>
+</body>
+
+</html>

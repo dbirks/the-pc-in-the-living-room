@@ -1,0 +1,12 @@
+import { chromium } from '@playwright/test';
+const context = await chromium.launchPersistentContext(process.env.HOME + '/.cache/rl-busytown', { headless: true, args: ['--use-gl=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'] });
+const page = context.pages()[0] ?? await context.newPage();
+await page.goto('http://localhost:4173/');
+await page.waitForSelector('[data-testid=child-home]', {timeout: 20000});
+const games = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('retro-learning'); r.onsuccess = () => { const db = r.result; const a = db.transaction('games','readonly').objectStore('games').getAll(); a.onsuccess = () => res(a.result.map(g => `${g.id} | ${g.recipeId} | ${g.status} | approved=${g.approved} | ${JSON.stringify(g.launch).slice(0,140)}`)); }; }));
+console.log(games.join('\n'));
+const shelf = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^=shelf-tile-]')).map(e => e.getAttribute('data-testid')));
+console.log('[shelf]', shelf.join(', '));
+console.log('[quota]', await page.evaluate(async () => { const q = await navigator.storage.estimate(); return `usage=${(q.usage/1048576).toFixed(0)}MB quota=${(q.quota/1048576).toFixed(0)}MB`; }));
+console.log('[opfs]', await page.evaluate(async () => { const root = await navigator.storage.getDirectory(); const out = []; async function walk(d,p){ for await (const [n,h] of d.entries()){ if (h.kind==='file'){ const f=await h.getFile(); out.push(`${p}${n} ${(f.size/1048576).toFixed(1)}MB`);} else await walk(h, `${p}${n}/`); } } await walk(root,''); return out.filter(l => !l.startsWith('games/ia-msdos-richard-scarrys-busytown-1993/src')).join(' | '); }));
+await context.close();

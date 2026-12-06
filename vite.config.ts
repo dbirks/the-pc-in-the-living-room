@@ -36,13 +36,36 @@ export default defineConfig({
           },
         ],
       },
-      workbox: {
-        // App shell: js, css, html, icons, wasm.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm}'],
-        // Emulator wasm files are large.
+      // A custom worker (src/sw.ts) also serves OPFS as /opfs/<path>, which is
+      // how js-dos gets a stable URL for a bundle (docs/adr/0007-jsdos-integration.md).
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      // 'script' injects /registerSW.js, the one and only place this app
+      // registers a worker (it knows both the prod and the dev-sw URL). A
+      // second register() call with a different {type} makes the install
+      // 'redundant' and no worker ever activates — measured twice.
+      injectRegister: 'script',
+      injectManifest: {
+        // App shell + the self-hosted emulator. `vendor/**` is filled by
+        // scripts/copy-vendor.mjs (prebuild/predev) and must be offline-capable.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm,webmanifest}', 'vendor/**/*.{js,wasm,css}'],
+        // Emulator wasm files are large (wdosbox-x.wasm is 8 MB, the ScummVM
+        // build is 34 MB). Note: the whole precache has to fit in the browser's
+        // cache quota at install time — with a profile on tmpfs a 34 MB entry
+        // makes `Cache.put()` reject and the worker never installs, so browser
+        // tests run against a profile on disk (e2e/play-dos.spec.ts).
         maximumFileSizeToCacheInBytes: 50 * 1024 * 1024,
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/],
+      },
+      devOptions: {
+        // `pnpm dev` also runs the worker, so /opfs/ works while developing.
+        enabled: true,
+        type: 'module',
+        navigateFallback: 'index.html',
+        // `outDir` is left at its default (`dev-dist`): the plugin's dev middleware
+        // serves the worker from there whatever outDir says, so pointing it into
+        // dist/ makes `/dev-dist/sw.js` 404 and no game can load in `pnpm dev`
+        // (measured). `dev-dist/` is gitignored and eslint-ignored instead.
       },
     }),
   ],
