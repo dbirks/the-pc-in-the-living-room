@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>js-dos persistence spike</title>
+    <!-- everything below is served from this origin; no CDN, no node_modules at runtime -->
+    <link rel="stylesheet" href="/vendor/js-dos/js-dos.css" />
+    <script src="/vendor/js-dos/js-dos.js"></script>
+    <style>
+      html, body { margin: 0; padding: 0; height: 100%; background: #101010; color: #ddd;
+                   font: 12px/1.4 monospace; }
+      #status { padding: 4px 8px; }
+      #dos { width: 100%; height: calc(100% - 28px); }
+    </style>
+  </head>
+  <body>
+    <div id="status">booting…</div>
+    <div id="dos"></div>
+    <script src="/spike.js" type="module"></script>
+  </body>
+</html>

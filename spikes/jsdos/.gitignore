@@ -1,0 +1,6 @@
+node_modules/
+.profiles/
+bundles/
+shots/
+access.log
+vendor/
