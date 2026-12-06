@@ -7,6 +7,7 @@ test-results/
 *.log
 
 vendor/
+public/vendor/
 media/
 *.iso
 *.bin
@@ -30,3 +31,13 @@ saves/
 
 # Large third-party binaries and downloaded game media (see spikes/scummvm/fetch.sh)
 vendor/
+tsconfig.tsbuildinfo
+
+# Browser profiles used by spikes/tests (cookies, OPFS with installed games and saves) — never commit
+/spikes/**/.p*/
+/spikes/**/.userdata/
+**/.playwright-profile*/
+dev-dist/
+.playwright-cli/
+test-results/
+playwright-report/

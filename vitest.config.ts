@@ -9,7 +9,7 @@ export default defineConfig({
       jsdom: { url: 'https://localhost/' },
     },
     setupFiles: ['tests/unit/setup.ts'],
-    include: ['tests/unit/**/*.test.{ts,tsx}'],
+    include: ['tests/unit/**/*.test.{ts,tsx}', 'tests/security/**/*.test.{ts,tsx}'],
     globals: false,
   },
 });
