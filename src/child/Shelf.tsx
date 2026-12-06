@@ -5,31 +5,29 @@
  *  - Redirects to /setup when the parent has not finished first-run setup.
  *  - Entering the child area always locks the parent session (lib/auth.lock()).
  *  - Shows only games that are installed, ready and parent-approved, newest play first.
- *  - Every tile is one tap to the play screen; the grown-up door is the quiet gear.
+ *  - Every tile is one tap to the play screen; the grown-up door is a dull word.
+ *  - Speech (docs/research/design-review.md §3.4): a tile says its own name when the
+ *    pointer reaches it and again when it is pressed; an idle child gets a nudge.
+ *  - Nothing on this screen depends on reading.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router';
 import { getSetting, listApprovedReadyGames } from '../lib/db';
 import { lock } from '../lib/auth';
 import { fileUrl } from '../lib/opfs';
 import type { GameRecord } from '../lib/types';
-import { Tile, Twinkle, unlockAudio, useMashSafePress } from '../ui';
+import { Tile, Twinkle, initSpeech, say, unlockAudio, useCancelSpeechOnRouteChange, useMashSafePress } from '../ui';
 import './child.css';
 
-const GEAR_ICON = (
-  <svg viewBox="0 0 24 24" width="30" height="30" focusable="false" aria-hidden="true">
-    <path
-      fill="currentColor"
-      d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm0 5.2a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6Z"
-    />
-    <path
-      fill="currentColor"
-      d="M21.6 12.02c0-.5-.05-1-.13-1.47l1.7-1.33-1.7-2.94-2 .83c-.6-.5-1.3-.9-2.05-1.18L15.6 4.2H8.4l-.8 2.33c-.76.28-1.45.68-2.06 1.18l-2-.83L1.83 12.2l1.7 1.33c-.08.47-.13.97-.13 1.49s.05 1 .13 1.47l-1.7 1.33 1.71 2.94 2-.83c.6.5 1.3.9 2.06 1.18l.8 2.32h7.2l.8-2.32c.75-.28 1.45-.68 2.05-1.18l2 .83 1.7-2.94-1.7-1.33c.08-.47.13-.97.13-1.47Z"
-      opacity=".35"
-    />
-  </svg>
-);
+/** Say a tile's name this long after the pointer lands on it (not on every mousemove). */
+const PEEK_DEBOUNCE_MS = 300;
+/** Sesame/NN/g idle guidance (design-review §3.3): hint after ~10 s of no input. */
+const IDLE_SPEAK_MS = 10_000;
+/** ... and 30 s after that, point at the most recently played picture. */
+const IDLE_POINT_AFTER_SPEAK_MS = 30_000;
+/** A nudge never repeats more than twice per visit, and never gets louder. */
+const MAX_NUDGE_ROUNDS = 2;
 
 /** Object URLs for each game's cover picture, keyed by game id; revoked on unmount. */
 function useCoverUrls(games: GameRecord[]): Record<string, string> {
@@ -88,15 +86,78 @@ function revoke(url: string): void {
   }
 }
 
+/**
+ * Idle nudges for a child who is sitting in front of the shelf doing nothing.
+ * Tier 1 (10 s): Twinkle wiggles and says "Tap a picture to play!".
+ * Tier 2 (30 s later): the most recently played tile gets a pulsing sun ring.
+ * Any input restarts the clock; after MAX_NUDGE_ROUNDS rounds we leave the child alone.
+ */
+function useShelfIdle(enabled: boolean): { spoke: boolean; pointed: boolean } {
+  const [spoke, setSpoke] = useState(false);
+  const [pointed, setPointed] = useState(false);
+  const rounds = useRef(0);
+  const spokeRef = useRef(false);
+  const pointedRef = useRef(false);
+  const speakTimer = useRef<number | null>(null);
+  const pointTimer = useRef<number | null>(null);
+
+  const clearTimers = useCallback((): void => {
+    if (speakTimer.current !== null) window.clearTimeout(speakTimer.current);
+    if (pointTimer.current !== null) window.clearTimeout(pointTimer.current);
+    speakTimer.current = null;
+    pointTimer.current = null;
+  }, []);
+
+  const reset = useCallback((): void => {
+    clearTimers();
+    if (spokeRef.current || pointedRef.current) {
+      spokeRef.current = false;
+      pointedRef.current = false;
+      setSpoke(false);
+      setPointed(false);
+    }
+    if (rounds.current >= MAX_NUDGE_ROUNDS) return;
+    speakTimer.current = window.setTimeout(() => {
+      speakTimer.current = null;
+      rounds.current += 1;
+      spokeRef.current = true;
+      setSpoke(true);
+      say('Tap a picture to play!');
+      pointTimer.current = window.setTimeout(() => {
+        pointTimer.current = null;
+        pointedRef.current = true;
+        setPointed(true);
+      }, IDLE_POINT_AFTER_SPEAK_MS);
+    }, IDLE_SPEAK_MS);
+  }, [clearTimers]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    // Any input — mouse, key, touch — means somebody is there.
+    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
+    const onInput = (): void => reset();
+    for (const name of events) window.addEventListener(name, onInput, { passive: true, capture: true });
+    reset();
+    return () => {
+      clearTimers();
+      for (const name of events) window.removeEventListener(name, onInput, { capture: true });
+    };
+  }, [enabled, reset, clearTimers]);
+
+  return { spoke, pointed };
+}
+
 export default function Shelf() {
   const navigate = useNavigate();
   const press = useMashSafePress();
   const games = useLiveQuery(listApprovedReadyGames, []);
   const coverUrls = useCoverUrls(games ?? []);
+  useCancelSpeechOnRouteChange();
 
   // First run belongs to the parent; entering the shelf closes the admin window.
   useEffect(() => {
     lock();
+    void initSpeech(); // read settings['speech'] once, at app start
     let cancelled = false;
     void (async () => {
       let done: boolean | undefined;
@@ -112,17 +173,57 @@ export default function Shelf() {
     };
   }, [navigate]);
 
-  const openGame = (gameId: string) => {
-    unlockAudio(); // the tap that starts a game is the audio unlock gesture
-    navigate(`/play/${encodeURIComponent(gameId)}`);
-  };
-
   const isEmpty = games !== undefined && games.length === 0;
+  const hasTiles = games !== undefined && games.length > 0;
+
+  // A shelf with nothing on it is a dead end for a non-reader: say so, once.
+  const emptySaid = useRef(false);
+  useEffect(() => {
+    if (!isEmpty || emptySaid.current) return;
+    emptySaid.current = true;
+    say('No games yet! Ask a grown-up to add some.');
+  }, [isEmpty]);
+
+  // --- tile name on pointer-enter/focus, debounced so sweeping the mouse is quiet
+  const peekTimer = useRef<number | null>(null);
+  const peekTitle = useRef<string | null>(null);
+
+  const endPeek = useCallback((): void => {
+    if (peekTimer.current !== null) window.clearTimeout(peekTimer.current);
+    peekTimer.current = null;
+    peekTitle.current = null;
+  }, []);
+
+  const peek = useCallback(
+    (title: string): void => {
+      if (peekTitle.current === title && peekTimer.current !== null) return; // already waiting to say this one
+      endPeek();
+      peekTitle.current = title;
+      peekTimer.current = window.setTimeout(() => {
+        peekTimer.current = null;
+        say(title);
+      }, PEEK_DEBOUNCE_MS);
+    },
+    [endPeek],
+  );
+
+  useEffect(() => endPeek, [endPeek]);
+
+  const idle = useShelfIdle(hasTiles);
+  // games are newest-played first, so tile 0 is the one the child last enjoyed.
+  const recentGameId = hasTiles ? games[0].id : undefined;
+
+  const openGame = (game: GameRecord) => {
+    endPeek();
+    unlockAudio(); // the tap that starts a game is the audio unlock gesture
+    say(`${game.title}! Let's go!`);
+    navigate(`/play/${encodeURIComponent(game.id)}`);
+  };
 
   return (
     <main className="child-shelf" data-testid="child-home">
       <header className="child-shelf__header">
-        <Twinkle size={96} />
+        <Twinkle size={96} wiggle={idle.spoke} />
         <h1 className="child-shelf__title">My Games</h1>
       </header>
 
@@ -145,20 +246,28 @@ export default function Shelf() {
               title={game.title}
               imageUrl={coverUrls[game.id]}
               testId={`shelf-tile-${game.id}`}
-              onPress={() => openGame(game.id)}
+              className={idle.pointed && game.id === recentGameId ? 'child-shelf__tile--ring' : undefined}
+              nudged={idle.pointed && game.id === recentGameId}
+              onPeek={() => peek(game.title)}
+              onPeekEnd={endPeek}
+              onPress={() => openGame(game)}
             />
           ))}
         </div>
       )}
 
+      {/*
+        The grown-up door: a dull grey word, bottom-centre, no icon, no colour, no
+        shadow — see docs/research/design-review.md §3.2 (gears are high-interest
+        symbols a 7-year-old taps; boring text is what NN/g found keeps them away).
+      */}
       <button
         type="button"
-        className="child-gear"
-        aria-label="Grown-ups"
+        className="child-parent-entry"
         data-testid="parent-gear"
         onClick={() => press(() => navigate('/admin/login'))}
       >
-        {GEAR_ICON}
+        Grown-ups
       </button>
     </main>
   );

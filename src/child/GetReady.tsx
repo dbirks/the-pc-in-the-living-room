@@ -1,10 +1,14 @@
 /**
  * Get Ready — shown on /play/:gameId when the game has a saved spot.
- * Two picture cards, one obviously bigger: green "Keep going" with the snapshot
- * of where the child left off, calmer blue "Start over". Nothing else.
+ * Two picture cards: the big obvious one on the RIGHT ("Keep going", with the
+ * snapshot of where the child left off) and a smaller, plain "Start over" on the
+ * left. Right = continue matches the in-game overlay, so "the bright thing on the
+ * right keeps the game going" is learned once (docs/research/design-review.md §2, §3.1).
+ * Spoken aloud, because the child should never have to read a choice.
  */
+import { useEffect, useRef } from 'react';
 import type { GameRecord, SaveRecord } from '../lib/types';
-import { Twinkle, pop, unlockAudio, useMashSafePress } from '../ui';
+import { Twinkle, pop, say, unlockAudio, useMashSafePress } from '../ui';
 import './child.css';
 
 export interface GetReadyProps {
@@ -19,6 +23,13 @@ export interface GetReadyProps {
 
 export default function GetReady({ game, save, thumbUrl, onKeepGoing, onStartOver }: GetReadyProps) {
   const press = useMashSafePress();
+  const said = useRef(false);
+
+  useEffect(() => {
+    if (said.current) return;
+    said.current = true;
+    say('Keep going, or start over?');
+  }, []);
 
   const tap = (fn: () => void) => () =>
     press(() => {
@@ -35,6 +46,22 @@ export default function GetReady({ game, save, thumbUrl, onKeepGoing, onStartOve
       </div>
 
       <div className="child-ready__cards">
+        {/* Left, smaller, plain: the calm choice. The old save is kept as a backup. */}
+        <button
+          type="button"
+          className="child-ready__card child-ready__card--plain"
+          data-testid="ready-start-over"
+          onClick={tap(onStartOver)}
+        >
+          <span className="child-ready__pic">
+            <span className="child-ready__ph" aria-hidden="true">
+              ↻
+            </span>
+          </span>
+          <span className="child-ready__label">Start over</span>
+        </button>
+
+        {/* Right, biggest thing on the screen: carry on where the picture shows. */}
         <button
           type="button"
           className="child-ready__card child-ready__card--go"
@@ -52,20 +79,6 @@ export default function GetReady({ game, save, thumbUrl, onKeepGoing, onStartOve
           </span>
           <span className="child-ready__label">Keep going</span>
           <span className="child-ready__when">{whenText(save.createdAt)}</span>
-        </button>
-
-        <button
-          type="button"
-          className="child-ready__card child-ready__card--primary"
-          data-testid="ready-start-over"
-          onClick={tap(onStartOver)}
-        >
-          <span className="child-ready__pic">
-            <span className="child-ready__ph" aria-hidden="true">
-              ↻
-            </span>
-          </span>
-          <span className="child-ready__label">Start over</span>
         </button>
       </div>
     </div>

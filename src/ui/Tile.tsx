@@ -22,10 +22,26 @@ export interface TileProps {
   testId?: string;
   badge?: 'play';
   className?: string;
+  /** The pointer entered or the tile took keyboard focus: say the name (debounced by the caller). */
+  onPeek?: () => void;
+  /** The pointer left / focus went away: cancel a pending peek. */
+  onPeekEnd?: () => void;
+  /** Extra attribute for tests + the idle nudge ("on" while the tile is being pointed at). */
+  nudged?: boolean;
 }
 
 /** A game on the shelf: big picture, short name, green play badge. */
-export function Tile({ title, imageUrl, onPress, testId, badge = 'play', className }: TileProps) {
+export function Tile({
+  title,
+  imageUrl,
+  onPress,
+  testId,
+  badge = 'play',
+  className,
+  onPeek,
+  onPeekEnd,
+  nudged = false,
+}: TileProps) {
   const press = useMashSafePress();
   const placeholder = placeholderFor(title);
 
@@ -34,7 +50,12 @@ export function Tile({ title, imageUrl, onPress, testId, badge = 'play', classNa
       type="button"
       className={['ui-tile', className].filter(Boolean).join(' ')}
       data-testid={testId}
+      data-nudged={nudged ? 'on' : undefined}
       aria-label={title}
+      onPointerEnter={onPeek}
+      onPointerLeave={onPeekEnd}
+      onFocus={onPeek}
+      onBlur={onPeekEnd}
       onClick={() => press(() => {
         pop();
         onPress();

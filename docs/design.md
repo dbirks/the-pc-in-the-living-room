@@ -15,6 +15,12 @@ and a parent who sets things up now and then. The child can read a little but sh
 6. **Feedback for every tap.** Buttons squish (scale .96) and make a soft "pop" (generated with WebAudio,
    no audio files). Loading always shows motion so a wait never looks frozen.
 7. **Remember where I was.** Leaving a game saves automatically. Coming back offers "Keep going".
+8. **Every child-facing sentence is also spoken.** A 7-year-old who can barely read must never have to read a
+   sentence to use the app, so every screen says its own line out loud (`src/ui/speech.ts`,
+   `window.speechSynthesis`, English voice, rate 0.95, pitch 1.1). Speech is interruptible, never queues more than
+   one line, stops on route change, and a grown-up can switch it off (settings key `speech`, default on).
+   Evidence: NN/g's PBS Kids failure (audio alone is not remembered, but text-only is worse for non-readers),
+   Google "combine sound + visual + text for every action", Sesame "text-based Help is useless for non-readers".
 
 Visual language: warm cream background (#FFF7E8), chunky rounded cards (28 px radius) with a solid drop shadow
 (0 8px 0), saturated but friendly colours (blue #2B6CB0 primary, green #48BB78 for Go/Play, sun #F6C343
@@ -25,26 +31,39 @@ except each game's own cover art/screenshot as its tile picture.
 ## Child flow
 
 ```
-Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──Home/Esc──▶ "All done?" ──▶ Game Shelf
-                           │ (if saved)                               └─ Keep playing ─▶ Playing
+Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──Home/Esc/5 min idle──▶ "Stop playing?" ──▶ Game Shelf
+                           │ (if saved)                                        └─ Keep playing ────▶ Playing
                            └▶ Keep going / New game
 ```
 
 ### Game Shelf (`/`)
-- Top bar: Twinkle + "My Games" (decorative). Bottom-right: a small grey gear (48 px, 40 % opacity) for
-  grown-ups → parent lock screen.
+- Top bar: Twinkle + "My Games" (decorative). Bottom-centre: the grown-up door is a plain grey **word** —
+  "Grown-ups" — 16 px `#9CA3AF`, no icon, no shadow, inside a 44 px-tall tap area (`data-testid="parent-gear"`
+  for the tests). A gear is an abstract symbol a 7-year-old minesweeps and a 48 px round button is half the
+  child touch floor; boring text is what NN/g measured as actually keeping kids away from parent content, and
+  bottom-centre keeps it off the bottom-right corner where a child's hand lands (Sesame).
 - Grid of game tiles, 2–4 per row depending on width. Tile = cover picture (4:3, ≥ 280 px wide),
   name below in 26 px bold, max 2 lines. A small green ▶ badge on the picture. Tiles of games played recently
-  first. Tile hover/focus: lift + sun-coloured ring; optional: speak the name (speechSynthesis) on focus.
-- Empty shelf: big Twinkle with "No games yet!" and "Ask a grown-up to add some." (no button for the child
-  other than the gear).
+  first. Tile hover/focus: lift + sun-coloured ring.
+- **A tile says its own name**: 300 ms after the pointer enters or the tile takes focus (debounced, so sweeping
+  the mouse across the shelf is quiet, and cancelled if the pointer leaves first), and again on press as
+  "«Title»! Let's go!" before the screen changes.
+- **Idle nudges** (skippable, at most twice per visit, never louder; any pointer/key input restarts the clock):
+  - 10 s of no input: Twinkle wiggles and says "Tap a picture to play!".
+  - 30 s after that: the most recently played tile gets a pulsing sun ring (CSS box-shadow, `data-nudged="on"`).
+  - Inside a running game the shelf's timers do not apply; the only in-game idle rule is the 5-minute pause below.
+- Empty shelf: big sleepy Twinkle with "No games yet!" and "Ask a grown-up to add some.", spoken once when shown
+  ("No games yet! Ask a grown-up to add some.") — the child has no button here, so the screen must say what it is.
 
 ### Get Ready (`/play/:gameId`, before the game is visible)
-- If there is a saved spot: two choices. Big green **"Keep going"** card with the snapshot thumbnail of where
-  they left off, and a smaller blue **"Start over"** card. Start over asks nothing more but keeps the old
-  save as a backup generation (the parent can restore it).
+- If there is a saved spot: two choices, spoken as "Keep going, or start over?" when the screen appears.
+  The big green **"Keep going"** card (≥ 540 px wide) sits on the **right** with the snapshot thumbnail of where
+  they left off; a smaller **plain white** **"Start over"** card (300 px, grey glyph, no colour) sits on the left.
+  Continue on the right is the same rule as the pause overlay, so a child learns one gesture. Start over asks
+  nothing more but keeps the old save as a backup generation (the parent can restore it).
 - Otherwise go straight to loading: the game picture with Twinkle bouncing and a fat progress bar
-  ("Getting your game ready…"). Audio unlock happens on the tap that started the game.
+  ("Getting your game ready…"), spoken once as "Getting your game ready!". Audio unlock happens on the tap that
+  started the game.
 - If loading is slow (> 20 s), add a calm line: "Almost there!" Never a spinner alone.
 
 ### Playing
@@ -52,15 +71,22 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
 - Top-left corner outside the game picture: round Home button (88 px), semi-transparent until the mouse
   is near it. It never covers the game picture. Esc does the same.
 - The game gets keyboard/mouse; pointer capture is released when the menu opens.
+- **Nobody came back**: 5 minutes of no keyboard/mouse input on the play screen opens the pause overlay
+  (the game is paused, nothing is lost — Home has always saved on the way out). "Keep playing" resumes
+  instantly. This is the emulator-side counterpart of the shelf nudges; it never fires while the menu,
+  Get Ready or a loading screen is showing.
 
-### "All done?" overlay
-- Dims the game (paused). Two huge buttons far apart: left **🏠 Home** (blue), right **▶ Keep playing**
-  (green, focused by default so an accidental Enter/Space continues the game).
-- Choosing Home: shows "Saving…" with Twinkle for as long as the save takes, then returns to the shelf.
+### "Stop playing?" overlay (the in-game pause)
+- Not a question with two unlabelled answers: the title is a small grey "Stop playing?" and the two buttons say
+  what they do. Left: blue **"Back to my games"** with a house icon. Right, bigger (xl): green
+  **"Keep playing"** with ▶ **and the game's own cover picture**, so the button means "this game", not a symbol.
+- Opening it pauses the game, dims it, and speaks "Keep playing, or back to your games?". The right button keeps
+  default focus, so an accidental Enter/Space continues the game.
+- Choosing Back to my games: shows "Saving…" with Twinkle for as long as the save takes, then returns to the shelf.
 
 ### Trouble ("needs a grown-up")
-- Friendly Twinkle with a bandage, "Uh-oh! This game needs a grown-up.", one big Home button.
-  The technical detail goes to the parent Diagnostics log, never on this screen.
+- Friendly Twinkle with a bandage, "Uh-oh! This game needs a grown-up." spoken as "Uh-oh. This game needs a
+  grown-up.", one big Home button. The technical detail goes to the parent Diagnostics log, never on this screen.
 
 ## Parent side (plain and efficient, behind a password)
 
@@ -69,6 +95,8 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
 - **First-run setup** (`/setup`, only when no password exists): 1) welcome, 2) create password (twice, ≥ 4 chars),
   3) "Add your first game" → Add Games.
 - **Admin nav** (left sidebar): Library · Add games · Saves & backups · Storage · Diagnostics · Lock.
+- **Speech switch**: the child's voice is on by default; the parent area stores `settings['speech'] = false` to
+  silence it (`setSpeechEnabled()` in `src/ui/speech.ts` is the API; the toggle in the parent UI is a separate step).
 - **Library** (`/admin/library`): table of installed games: picture, name, status chip (Installing / Ready /
   Needs attention), "Show to kids" switch (approval), Test play, ⋯ (verify files, repair/reinstall, remove).
 - **Add games** (`/admin/search`):
@@ -90,3 +118,8 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
 - In the game, can I always see how to get home? Does Home ask me in a way I understand?
 - When I come back, does "Keep going" put me where I was (where supported)?
 - Is there any screen with no way out, any English-only sentence I must read, or a scary message?
+- With the sound on and my eyes shut, can I still get from the shelf into a game and back out? (Every child-facing
+  sentence has an audio equivalent; nothing on the child side is text-only.)
+- If I sit in front of the shelf for 40 s, does something small and skippable happen — and does it stop happening
+  after twice? If I walk away mid-game for 5 minutes, does it come back paused rather than corrupt?
+- Is the grown-up door boring? (A grey word, not a gear a child would tap out of curiosity.)

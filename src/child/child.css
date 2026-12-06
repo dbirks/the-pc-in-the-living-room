@@ -53,34 +53,56 @@
   color: var(--muted);
 }
 
-/* The grown-up door: deliberately quiet, so it never competes with a game. */
-.child-gear {
+/*
+  The grown-up door: a dull grey word, bottom-centre, no icon (see
+  docs/research/design-review.md §3.2). 16px text inside a 44px-tall tap area:
+  small enough to be boring to a child, big enough for a parent with a mouse.
+*/
+.child-parent-entry {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
-  width: 56px;
-  height: 56px;
-  display: flex;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12px;
+  min-height: 44px;
+  padding: 0 28px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
   border: none;
-  border-radius: 50%;
-  background: #fff;
-  color: var(--muted);
-  box-shadow: var(--shadow);
-  opacity: 0.4;
+  /* the shelf scrolls under the fixed door, so it sits on the page colour */
+  background: var(--bg);
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  color: #9ca3af;
   cursor: pointer;
-  transition: opacity 150ms ease, transform 70ms ease;
 }
 
-.child-gear:hover,
-.child-gear:focus-visible {
-  opacity: 1;
+.child-parent-entry:hover,
+.child-parent-entry:focus-visible {
+  text-decoration: underline;
+  outline-offset: 4px;
 }
 
-.child-gear:active {
-  transform: translateY(4px);
+/* Idle nudge tier 2: point at the tile the child played last. */
+.child-shelf__tile--ring {
+  animation: child-tile-ring 1400ms ease-in-out infinite;
+}
+
+@keyframes child-tile-ring {
+  0%,
+  100% {
+    box-shadow:
+      var(--shadow),
+      0 0 0 0 rgba(246, 195, 67, 0.9);
+  }
+  50% {
+    box-shadow:
+      var(--shadow),
+      0 0 0 16px rgba(246, 195, 67, 0.35);
+  }
 }
 
 /* ---------- PlayScreen shell ---------- */
@@ -230,15 +252,39 @@
   box-shadow: 0 2px 0 rgba(31, 41, 51, 0.18);
 }
 
-/* "Keep going" is the one obvious thing to do, so it is the bigger card. */
+/* "Keep going" is the one obvious thing to do: biggest card, on the right. */
 .child-ready__card--go {
   background: var(--grass);
-  min-width: min(460px, 82vw);
+  min-width: min(540px, 82vw);
+  order: 2;
 }
 
-.child-ready__card--primary {
-  background: var(--primary);
-  min-width: min(320px, 60vw);
+.child-ready__card--go .child-ready__label {
+  font-size: 40px;
+}
+
+/* "Start over" is the calm, plain alternative: no colour, smaller, on the left. */
+.child-ready__card--plain {
+  background: #fff;
+  color: var(--ink);
+  border: 3px solid #e5e7eb;
+  box-shadow: 0 6px 0 rgba(31, 41, 51, 0.12);
+  min-width: min(300px, 58vw);
+  order: 1;
+}
+
+.child-ready__card--plain .child-ready__pic {
+  background: #f1f3f5;
+}
+
+.child-ready__card--plain .child-ready__ph {
+  font-size: 60px;
+  color: var(--muted);
+}
+
+.child-ready__card--plain .child-ready__label {
+  font-size: 26px;
+  font-weight: 800;
 }
 
 .child-ready__pic {
@@ -265,18 +311,10 @@
   line-height: 1;
 }
 
-.child-ready__card--primary .child-ready__ph {
-  font-size: 72px;
-}
-
 .child-ready__label {
   font-size: 36px;
   font-weight: 900;
   line-height: 1.2;
-}
-
-.child-ready__card--primary .child-ready__label {
-  font-size: 28px;
 }
 
 .child-ready__when {
@@ -295,28 +333,51 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  max-width: min(1100px, 94vw);
-  padding: 40px 48px 48px;
+  max-width: min(1220px, 96vw);
+  padding: 36px 40px 44px;
   background: var(--card);
   border-radius: var(--radius-lg);
   box-shadow: 0 12px 0 rgba(31, 41, 51, 0.28);
   text-align: center;
 }
 
+/* The question is small: the two labelled buttons below carry the meaning. */
 .child-done__question {
   margin: 0;
-  font-size: 48px;
-  font-weight: 900;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--muted);
 }
 
-/* The two choices sit far apart: an accidental tap can't end the game. */
+/* The game's own cover picture inside "Keep playing" = "this game", not a symbol. */
+.child-done__thumb {
+  display: block;
+  margin-left: 10px;
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 3px 0 rgba(31, 41, 51, 0.25);
+}
+
+/* The two choices sit far apart, back to their usual sides: an accidental tap
+   can't end the game, and "the bright green thing on the right" is the same
+   gesture here and on Get Ready. */
 .child-done__row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 120px;
+  gap: clamp(40px, 5vw, 88px);
   flex-wrap: wrap;
   margin-top: 16px;
+}
+
+/* On a wide screen the two buttons must not stack: continue stays right. */
+@media (min-width: 1100px) {
+  .child-done__row {
+    flex-wrap: nowrap;
+  }
 }
 
 /* ---------- Trouble ---------- */
@@ -336,8 +397,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .child-gear,
   .child-ready__card {
     transition: none;
+  }
+
+  .child-shelf__tile--ring {
+    animation: none;
+    box-shadow:
+      var(--shadow),
+      0 0 0 8px var(--sun);
   }
 }

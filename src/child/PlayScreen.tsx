@@ -24,7 +24,7 @@ import { logEvent } from '../lib/log';
 import { fileUrl } from '../lib/opfs';
 import type { GameRecord, SaveRecord } from '../lib/types';
 import { getRuntime, type RunningGame } from '../runtime';
-import { HomeButton, ProgressBar, Twinkle } from '../ui';
+import { HomeButton, ProgressBar, Twinkle, say, useCancelSpeechOnRouteChange } from '../ui';
 import DoneOverlay from './DoneOverlay';
 import GetReady from './GetReady';
 import Trouble from './Trouble';
@@ -35,18 +35,32 @@ type Phase = 'choose' | 'loading' | 'playing' | 'menu' | 'saving' | 'trouble';
 /** After this many ms of loading we add a calm second line (docs/design.md). */
 const SLOW_MS = 20_000;
 
+/**
+ * No keyboard/mouse input on the play screen for this long pauses the game and
+ * shows the two familiar choices (docs/research/design-review.md §3.3): a child
+ * who walked away should not leave a half-finished game running, and the overlay
+ * is a pause, not a punishment — "Keep playing" resumes immediately.
+ */
+export const IDLE_MENU_MS = 5 * 60_000;
+
 const RUNTIME_LOCK = 'runtime';
 
-export default function PlayScreen() {
+export interface PlayScreenProps {
+  /** Test/dev override of the in-game idle timeout in ms; defaults to IDLE_MENU_MS. */
+  idleMenuMs?: number;
+}
+
+export default function PlayScreen({ idleMenuMs = IDLE_MENU_MS }: PlayScreenProps = {}) {
   const params = useParams<{ gameId: string }>();
   const gameId = params.gameId ?? '';
   // Keyed by gameId: moving to another game remounts the session, which resets
   // the state machine and stops the previous game in its unmount cleanup.
-  return <PlaySession key={gameId} gameId={gameId} />;
+  return <PlaySession key={gameId} gameId={gameId} idleMenuMs={idleMenuMs} />;
 }
 
-function PlaySession({ gameId }: { gameId: string }) {
+function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: number }) {
   const navigate = useNavigate();
+  useCancelSpeechOnRouteChange();
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [game, setGame] = useState<GameRecord | null>(null);
@@ -351,6 +365,39 @@ function PlaySession({ gameId }: { gameId: string }) {
   }, [stopAndRelease]);
 
   // -------------------------------------------------------------------------
+  // speech and idling
+  // -------------------------------------------------------------------------
+
+  // One spoken line per loading spell — the bar already shows the progress.
+  const loadingSaidRef = useRef(false);
+  useEffect(() => {
+    if (phase !== 'loading') {
+      loadingSaidRef.current = false;
+      return;
+    }
+    if (loadingSaidRef.current) return;
+    loadingSaidRef.current = true;
+    say('Getting your game ready!');
+  }, [phase]);
+
+  // Five minutes of silence in a running game pauses it behind the overlay.
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    let timer = window.setTimeout(() => undefined, 0);
+    const arm = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(openMenu, idleMenuMs);
+    };
+    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
+    for (const name of events) window.addEventListener(name, arm, { passive: true, capture: true });
+    arm();
+    return () => {
+      window.clearTimeout(timer);
+      for (const name of events) window.removeEventListener(name, arm, { capture: true });
+    };
+  }, [phase, idleMenuMs, openMenu]);
+
+  // -------------------------------------------------------------------------
   // render
   // -------------------------------------------------------------------------
 
@@ -394,7 +441,13 @@ function PlaySession({ gameId }: { gameId: string }) {
 
       {phase === 'playing' ? <HomeButton testId="play-home" onPress={openMenu} /> : null}
 
-      {phase === 'menu' ? <DoneOverlay onHome={() => void goHome()} onKeepPlaying={keepPlaying} /> : null}
+      {phase === 'menu' ? (
+        <DoneOverlay
+          onHome={() => void goHome()}
+          onKeepPlaying={keepPlaying}
+          coverUrl={coverUrl}
+        />
+      ) : null}
 
       {phase === 'saving' ? (
         <div className="child-saving" data-testid="play-saving">

@@ -6,7 +6,7 @@
  * registry, the adapters (jsdos/scummvm) are another worker's files.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { ReactElement } from 'react';
 import { clearAllTables, db, getSetting, setSetting } from '../../src/lib/db';
@@ -15,6 +15,70 @@ import type { GameRecord, SaveRecord } from '../../src/lib/types';
 import { clearRuntimes, registerRuntime, type Runtime, type RunningGame, type StartOptions } from '../../src/runtime';
 import Shelf from '../../src/child/Shelf';
 import PlayScreen from '../../src/child/PlayScreen';
+import { __resetSpeechForTests } from '../../src/ui/speech';
+
+/**
+ * jsdom implements neither SpeechSynthesis nor SpeechSynthesisUtterance, so
+ * say() is a silent no-op there — which is the graceful fallback we also want to
+ * prove. Tests that care about the words install this stub and read back the
+ * utterances handed to the platform.
+ */
+interface SpeechStub {
+  spoken: string[];
+  utterances: { text: string; rate: number; pitch: number; voice: unknown; lang: string }[];
+  cancels: number;
+}
+
+function installSpeechStub(): SpeechStub {
+  const stub: SpeechStub = { spoken: [], utterances: [], cancels: 0 };
+  class Utterance {
+    text: string;
+    voice: unknown = null;
+    lang = 'en-US';
+    rate = 1;
+    pitch = 1;
+    onend: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor(text: string) {
+      this.text = text;
+    }
+  }
+  const api = {
+    speak: (u: Utterance): void => {
+      stub.spoken.push(u.text);
+      stub.utterances.push(u);
+      api.speaking = true;
+    },
+    cancel: (): void => {
+      stub.cancels += 1;
+      api.speaking = false;
+    },
+    getVoices: () => [{ lang: 'en-US', name: 'Test Voice', localService: true }],
+    speaking: false,
+    pending: false,
+    addEventListener: (): void => undefined,
+  };
+  Object.defineProperty(window, 'speechSynthesis', { value: api, configurable: true, writable: true });
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+    value: Utterance,
+    configurable: true,
+    writable: true,
+  });
+  return stub;
+}
+
+function removeSpeechStub(): void {
+  Object.defineProperty(window, 'speechSynthesis', {
+    value: undefined,
+    configurable: true,
+    writable: true,
+  });
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+    value: undefined,
+    configurable: true,
+    writable: true,
+  });
+}
 
 function makeGame(overrides: Partial<GameRecord> & { id: string }): GameRecord {
   return {
@@ -70,6 +134,30 @@ function renderIn(ui: ReactElement, at: string) {
 const renderShelf = () => renderIn(<Shelf />, '/');
 const renderPlay = (gameId: string) => renderIn(<PlayScreen />, `/play/${gameId}`);
 
+/** The real shelf and the real play screen in one router: how a child moves. */
+function renderShelfAndPlay() {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route path="/" element={<Shelf />} />
+        <Route path="/play/:gameId" element={<PlayScreen />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+/** PlayScreen with a shortened in-game idle timeout (the idleMenuMs test hook). */
+function renderPlayIdle(gameId: string, idleMenuMs: number) {
+  return render(
+    <MemoryRouter initialEntries={[`/play/${gameId}`]}>
+      <Routes>
+        <Route path="/play/:gameId" element={<PlayScreen idleMenuMs={idleMenuMs} />} />
+        <Route path="/" element={<div data-testid="shelf-marker" />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 /** Route the play screen can navigate home to without mounting the real shelf. */
 function renderPlayWithHomeStub(gameId: string) {
   return render(
@@ -92,12 +180,17 @@ function wait(ms: number): Promise<void> {
 beforeEach(async () => {
   await clearAllTables();
   clearRuntimes();
+  removeSpeechStub();
+  __resetSpeechForTests();
   await setSetting('setupDone', true);
 });
 
 afterEach(() => {
   cleanup();
   clearRuntimes();
+  removeSpeechStub();
+  __resetSpeechForTests();
+  vi.useRealTimers();
 });
 
 describe('Shelf', () => {
@@ -132,10 +225,85 @@ describe('Shelf', () => {
     expect(await screen.findByTestId('setup-marker')).toBeTruthy();
   });
 
-  it('sends grown-ups from the quiet gear to the lock screen', async () => {
+  it('sends grown-ups from the plain "Grown-ups" word to the lock screen', async () => {
     renderShelf();
-    fireEvent.click(await screen.findByTestId('parent-gear'));
+    const door = await screen.findByTestId('parent-gear');
+    expect(door.textContent).toBe('Grown-ups');
+    expect(door.querySelector('svg')).toBeNull(); // no icon for a child to mine-sweep
+    fireEvent.click(door);
     expect(await screen.findByTestId('login-marker')).toBeTruthy();
+  });
+
+  it('says the empty shelf out loud', async () => {
+    const speech = installSpeechStub();
+    renderShelf();
+    await screen.findByTestId('shelf-empty');
+    await waitFor(() =>
+      expect(speech.spoken).toContain('No games yet! Ask a grown-up to add some.'),
+    );
+  });
+
+  it('says a tile name 300ms after the pointer reaches it, and again on press', async () => {
+    const speech = installSpeechStub();
+    await db.games.add(makeGame({ id: 'msb', title: 'Magic School Bus' }));
+    renderShelfAndPlay();
+
+    const tile = await screen.findByTestId('shelf-tile-msb');
+    fireEvent.pointerEnter(tile);
+    expect(speech.spoken).toEqual([]); // debounced, not on every mouse move
+    await wait(400);
+    expect(speech.spoken).toEqual(['Magic School Bus']);
+    expect(speech.utterances[0].rate).toBe(0.95);
+    expect(speech.utterances[0].pitch).toBe(1.1);
+    expect(speech.utterances[0].voice).toBeTruthy(); // an English voice was picked
+
+    fireEvent.click(tile);
+    expect(speech.spoken[1]).toBe(`Magic School Bus! Let's go!`);
+  });
+
+  it('stays quiet when the pointer leaves before the tile-name debounce', async () => {
+    const speech = installSpeechStub();
+    await db.games.add(makeGame({ id: 'msb', title: 'Magic School Bus' }));
+    renderShelfAndPlay();
+
+    const tile = await screen.findByTestId('shelf-tile-msb');
+    fireEvent.pointerEnter(tile);
+    fireEvent.pointerLeave(tile);
+    await wait(400);
+    expect(speech.spoken).toEqual([]);
+  });
+
+  it('nudges an idle child: Twinkle wiggles at 10s, the last-played tile glows 30s later', async () => {
+    const speech = installSpeechStub();
+    await db.games.bulkAdd([
+      makeGame({ id: 'older', title: 'Older', lastPlayedAt: 1_000 }),
+      makeGame({ id: 'newest', title: 'Newest', lastPlayedAt: 2_000 }),
+    ]);
+    renderShelfAndPlay();
+    await screen.findByTestId('shelf-tile-newest');
+
+    vi.useFakeTimers();
+    fireEvent.pointerMove(window); // any input restarts the idle clock
+    act(() => {
+      vi.advanceTimersByTime(9_000);
+    });
+    expect(speech.spoken).not.toContain('Tap a picture to play!');
+
+    act(() => {
+      vi.advanceTimersByTime(1_500);
+    });
+    expect(speech.spoken).toContain('Tap a picture to play!');
+    expect(document.querySelector('.ui-twinkle--wiggle')).toBeTruthy();
+    expect(screen.getByTestId('shelf-tile-newest').getAttribute('data-nudged')).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(31_000);
+    });
+    const ringed = screen.getByTestId('shelf-tile-newest'); // newest play gets the ring
+    expect(ringed.getAttribute('data-nudged')).toBe('on');
+    expect(ringed.className).toContain('child-shelf__tile--ring');
+    expect(screen.getByTestId('shelf-tile-older').getAttribute('data-nudged')).toBeNull();
+    vi.useRealTimers();
   });
 
   it('locks the parent session when the child shelf opens', async () => {
@@ -182,7 +350,9 @@ describe('PlayScreen', () => {
 
     expect(running.pause).toHaveBeenCalledTimes(1);
     const overlay = await screen.findByTestId('done-overlay');
-    expect(overlay.textContent).toContain('All done?');
+    expect(overlay.textContent).toContain('Stop playing?');
+    expect(overlay.textContent).toContain('Back to my games');
+    expect(overlay.textContent).toContain('Keep playing');
     expect(screen.queryByTestId('play-home')).toBeNull();
 
     fireEvent.click(screen.getByTestId('done-keep-playing'));
@@ -224,6 +394,99 @@ describe('PlayScreen', () => {
     expect(running.stop).toHaveBeenCalledTimes(1);
   });
 
+  it('speaks the two choices and puts the big "Keep going" card on the right', async () => {
+    const speech = installSpeechStub();
+    useFakeRuntime(makeRunning());
+    await db.saves.add({
+      gameId: 'msb',
+      createdAt: 1_700_000_000_000,
+      kind: 'snapshot',
+      opfsPath: 'saves/msb/x.bin',
+    });
+
+    renderPlay('msb');
+    await waitFor(() => expect(speech.spoken).toContain('Keep going, or start over?'));
+
+    const keepGoing = screen.getByTestId('ready-keep-going');
+    const startOver = screen.getByTestId('ready-start-over');
+    // continue is the right-hand choice here and in the overlay
+    expect(keepGoing.compareDocumentPosition(startOver) & Node.DOCUMENT_POSITION_PRECEDING).toBeGreaterThan(0);
+    expect(keepGoing.className).toContain('child-ready__card--go');
+    expect(startOver.className).toContain('child-ready__card--plain');
+  });
+
+  it('speaks the loading line exactly once per launch', async () => {
+    const speech = installSpeechStub();
+    useFakeRuntime(makeRunning());
+
+    renderPlay('msb');
+    expect(await screen.findByTestId('play-loading')).toBeTruthy();
+    await waitFor(() => expect(speech.spoken).toContain('Getting your game ready!'));
+    expect(speech.spoken.filter((line) => line === 'Getting your game ready!')).toHaveLength(1);
+  });
+
+  it('pauses to the overlay after 5 minutes of no input; Keep playing resumes', async () => {
+    const running = makeRunning();
+    useFakeRuntime(running);
+    renderPlayIdle('msb', 80);
+
+    await screen.findByTestId('play-home');
+    expect(screen.queryByTestId('done-overlay')).toBeNull();
+    await wait(200); // the child walked away: no keyboard, no mouse
+
+    expect(await screen.findByTestId('done-overlay')).toBeTruthy();
+    expect(running.pause).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('done-keep-playing'));
+    expect(screen.queryByTestId('done-overlay')).toBeNull();
+    expect(running.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('never starts two runtimes when the tile is hammered and Home pressed fast', async () => {
+    const running = makeRunning();
+    const { start } = useFakeRuntime(running);
+
+    renderShelfAndPlay(); // 'msb' was added by the describe-level fixture
+    const tile = await screen.findByTestId('shelf-tile-msb');
+    for (let i = 0; i < 10; i += 1) fireEvent.click(tile); // ten hammers, one navigation
+
+    await screen.findByTestId('play-home');
+    expect(start).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('play-home')); // Home asks first
+    fireEvent.click(await screen.findByTestId('done-home')); // then leaves
+
+    expect(await screen.findByTestId('child-home')).toBeTruthy();
+    await waitFor(() => expect(running.stop).toHaveBeenCalledTimes(1));
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(running.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes to Trouble when another window already holds the runtime Web Lock', async () => {
+    const real = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        // ifAvailable: a busy lock comes back as `null`, never queued
+        request: (_name: string, _opts: unknown, callback: (lock: { name: string } | null) => unknown) =>
+          Promise.resolve(callback(null)),
+      },
+    });
+
+    try {
+      const running = makeRunning();
+      const { start } = useFakeRuntime(running);
+      renderPlayWithHomeStub('msb');
+      expect(await screen.findByTestId('trouble-screen')).toBeTruthy();
+      expect(start).toHaveBeenCalledTimes(0);
+      const logs = await readLogs({ gameId: 'msb' });
+      expect(logs[0].message).toContain('already open');
+    } finally {
+      if (real) Object.defineProperty(navigator, 'locks', real);
+      else delete (navigator as unknown as { locks?: unknown }).locks;
+    }
+  });
+
   it('offers Keep going with the saved spot, and Start over without it', async () => {
     const running = makeRunning();
     const { start } = useFakeRuntime(running);
@@ -254,12 +517,14 @@ describe('PlayScreen', () => {
   });
 
   it('shows Trouble for a game that is missing, and logs the reason', async () => {
+    const speech = installSpeechStub();
     const running = makeRunning();
     const { start } = useFakeRuntime(running);
 
     renderPlayWithHomeStub('nope');
     const trouble = await screen.findByTestId('trouble-screen');
     expect(trouble.textContent).toContain('Uh-oh! This game needs a grown-up.');
+    await waitFor(() => expect(speech.spoken).toContain('Uh-oh. This game needs a grown-up.'));
     expect(start).toHaveBeenCalledTimes(0);
 
     const logs = await readLogs({ gameId: 'nope' });

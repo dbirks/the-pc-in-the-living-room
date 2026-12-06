@@ -6,6 +6,8 @@ export interface TwinkleProps {
   mood?: TwinkleMood;
   size?: number;
   bounce?: boolean;
+  /** The idle nudge: a small shake, so a child who is not reading looks up. */
+  wiggle?: boolean;
   className?: string;
 }
 
@@ -25,8 +27,8 @@ function starPoints(): string {
 const STAR_POINTS = starPoints();
 
 /** Twinkle — our star. happy = default, oops = needs a grown-up, sleepy = empty shelf. */
-export function Twinkle({ mood = 'happy', size = 160, bounce = false, className }: TwinkleProps) {
-  const classes = ['ui-twinkle', bounce ? 'ui-twinkle--bounce' : '', className]
+export function Twinkle({ mood = 'happy', size = 160, bounce = false, wiggle = false, className }: TwinkleProps) {
+  const classes = ['ui-twinkle', bounce ? 'ui-twinkle--bounce' : '', wiggle ? 'ui-twinkle--wiggle' : '', className]
     .filter(Boolean)
     .join(' ');
 

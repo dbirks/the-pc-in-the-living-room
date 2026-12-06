@@ -4,6 +4,7 @@ import { ProgressBar } from './ProgressBar';
 import { Tile } from './Tile';
 import { Twinkle } from './Twinkle';
 import { chime } from './sounds';
+import { say } from './speech';
 import './ui.css';
 
 const TILES = [
@@ -17,12 +18,14 @@ const TILES = [
 /** Dev-only page (/dev/ui) showing every kid UI component in every variant. */
 export default function Gallery() {
   const noop = () => undefined;
+  const sayHello = () => say('Hello!');
 
   return (
     <div className="ui-gallery" data-testid="ui-gallery">
       <h1 className="ui-gallery__h1">Kid UI kit</h1>
       <p className="ui-gallery__lede">
-        Every component and every variant. Buttons make a pop, tiles and buttons ignore mashing.
+        Every component and every variant. Buttons make a pop, tiles and buttons ignore mashing, and a tile says
+        its own name when the pointer reaches it.
       </p>
 
       <section className="ui-gallery__section">
@@ -39,6 +42,10 @@ export default function Gallery() {
           <div>
             <Twinkle mood="sleepy" />
             <p className="ui-gallery__caption">sleepy (empty shelf)</p>
+          </div>
+          <div>
+            <Twinkle wiggle />
+            <p className="ui-gallery__caption">wiggle (idle nudge)</p>
           </div>
         </div>
       </section>
@@ -74,6 +81,7 @@ export default function Gallery() {
               key={tile.title}
               title={tile.title}
               onPress={noop}
+              onPeek={sayHello}
               testId={`gallery-tile-${tile.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 12)}`}
             />
           ))}

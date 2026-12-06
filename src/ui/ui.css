@@ -52,6 +52,27 @@
   animation: ui-twinkle-bounce 900ms ease-in-out infinite;
 }
 
+/* Idle nudge: a small shake in place, not a jump — enough to catch the eye. */
+.ui-twinkle--wiggle {
+  animation: ui-twinkle-wiggle 700ms ease-in-out 3;
+}
+
+@keyframes ui-twinkle-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-9deg);
+  }
+  45% {
+    transform: rotate(8deg);
+  }
+  70% {
+    transform: rotate(-5deg);
+  }
+}
+
 @keyframes ui-twinkle-bounce {
   0%,
   100% {
@@ -369,6 +390,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ui-twinkle--bounce,
+  .ui-twinkle--wiggle,
   .ui-progress__fill,
   .ui-progress--indeterminate .ui-progress__fill {
     animation: none;

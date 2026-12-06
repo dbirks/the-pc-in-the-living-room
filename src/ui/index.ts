@@ -9,3 +9,15 @@ export type { TileProps } from './Tile';
 export { Twinkle } from './Twinkle';
 export type { TwinkleProps, TwinkleMood } from './Twinkle';
 export { pop, chime, unlockAudio, setSoundsEnabled, areSoundsEnabled } from './sounds';
+export {
+  say,
+  cancelSpeech,
+  initSpeech,
+  setSpeechEnabled,
+  isSpeechEnabled,
+  useCancelSpeechOnRouteChange,
+  SPEECH_SETTING_KEY,
+  SPEECH_RATE,
+  SPEECH_PITCH,
+} from './speech';
+export type { SayOptions } from './speech';
