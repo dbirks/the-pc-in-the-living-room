@@ -1,0 +1,12 @@
+# Chromium profiles (OPFS states inside are ~140 MB each) and screenshots.
+.p-*/
+.profile*/
+shots/*
+# keep the six key shots
+!shots/11-w98-desktop.png
+!shots/35-installer-00.png
+!shots/y1-cd-open.png
+!shots/ac1-cd-selected.png
+!shots/ah3-restored-after-restart.png
+!shots/bx-06.png
+node_modules/

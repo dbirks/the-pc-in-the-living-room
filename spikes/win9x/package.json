@@ -1,0 +1,14 @@
+{
+  "name": "win9x-spike",
+  "private": true,
+  "type": "module",
+  "description": "Standalone spike (milestone 6): boot Windows 98 in the browser from local files, mount a data-only game CD, and measure state-slot persistence. Media lives outside the repo in ~/retro-media. See docs/adr/0009-win9x.md.",
+  "scripts": {
+    "fetch-guest": "bash ./fetch-v86-win98.sh",
+    "serve": "node ./server.mjs",
+    "boot": "node ./drive.mjs scenarios/a-boot-cold.mjs --profile .p-v86",
+    "restore": "node ./drive.mjs scenarios/c-upstream-state.mjs --profile .p-v86",
+    "persist": "node ./drive.mjs scenarios/af-persist.mjs --profile .p-v86",
+    "dosboxx": "node ./drive.mjs scenarios/b-dosboxx-boot.mjs --profile .p-jsdos"
+  }
+}

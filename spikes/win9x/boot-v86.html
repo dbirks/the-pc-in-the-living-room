@@ -1,0 +1,211 @@
+<!doctype html>
+<title>win9x spike: Windows 98 SE guest in v86</title>
+<meta charset="utf-8">
+<style>
+  body { font: 13px/1.4 system-ui, sans-serif; background: #111; color: #ccc; margin: 0; }
+  h1 { font-size: 15px; margin: 6px 8px; }
+  #screen_container { width: 640px; height: 480px; background: #000; position: relative; }
+  #screen_container div { white-space: pre; font: 14px monospace; line-height: 14px; color: #aaa; }
+  #status { color: #6cf; margin: 4px 8px; }
+</style>
+<script type="module">
+import { V86 } from "/vendor/v86/libv86.mjs";
+const MB = 1024 * 1024;
+const V = "/vendor/v86";
+const status = (m) => { document.getElementById("status").textContent = m; };
+
+async function opfsDir(path, create = true) {
+  let dir = await navigator.storage.getDirectory();
+  for (const p of path.split("/").filter(Boolean).slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create });
+  return dir;
+}
+async function opfsWrite(path, data) {
+  const dir = await opfsDir(path); const fh = await dir.getFileHandle(path.split("/").pop(), { create: true });
+  const w = await fh.createWritable(); await w.write(data); await w.close();
+}
+async function opfsRead(path) {
+  const dir = await opfsDir(path, false); const f = await (await dir.getFileHandle(path.split("/").pop())).getFile();
+  return await f.arrayBuffer();
+}
+const withTimeout = (p, ms, msg) => Promise.race([
+  p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg + " timeout " + ms + "ms")), ms)),
+]);
+const loaded = (emu) => withTimeout(new Promise((res) => emu.add_listener("emulator-loaded", res)), 240_000, "emulator-loaded");
+
+function baseOptions(o) {
+  return {
+    wasm_path: `${V}/v86.wasm`,
+    memory_size: (o.mem ?? 128) * MB,
+    vga_memory_size: (o.vgaMem ?? 8) * MB,
+    screen_container: document.getElementById("screen_container"),
+    bios: { url: `${V}/seabios.bin` },
+    vga_bios: { url: `${V}/vgabios.bin` },
+    autostart: false,
+    disable_mouse: false,
+  };
+}
+function hdaParts() {
+  // v86 partfile scheme (src/buffer.js): <basename><offset>-<offset+chunk><ext>
+  return { url: "/media/v86-win98/parts/.img", size: 300 * MB,
+           async: true, use_parts: true, fixed_chunk_size: 256 * 1024 };
+}
+
+// Screen sampling: dominant colours + fraction of "teal" desktop pixels.
+function canvasStats() {
+  const cs = [...document.querySelectorAll("#screen_container canvas")]
+    .filter((c) => c.offsetParent !== null && c.width > 8);
+  const c = cs[cs.length - 1];
+  if (!c) return { mode: "text-or-none", canvases: cs.length };
+  const tmp = document.createElement("canvas");
+  tmp.width = Math.min(c.width, 640); tmp.height = Math.min(c.height, 480);
+  const ctx = tmp.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(c, 0, 0, tmp.width, tmp.height);
+  const d = ctx.getImageData(0, 0, tmp.width, tmp.height).data;
+  const n = tmp.width * tmp.height;
+  const hist = new Map(); let sum = 0, teal = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const [r, g, b] = [d[i], d[i + 1], d[i + 2]];
+    const key = `${r >> 4 << 4},${g >> 4 << 4},${b >> 4 << 4}`;
+    hist.set(key, (hist.get(key) || 0) + 1);
+    sum += (r + g + b) / 3;
+    // Win98's default desktop is teal #008080; Chromium hands back a
+    // display-p3-shifted value (~#50A0A0), so match by hue, not exactly.
+    if (Math.abs(g - b) < 28 && g > 105 && g < 195 && r < 120 && g - r > 35) teal++;
+  }
+  return {
+    mode: "graphical", w: c.width, h: c.height, cssW: c.clientWidth, cssH: c.clientHeight,
+    mean: +(sum / n).toFixed(1),
+    top: [...hist.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)
+      .map(([k, cnt]) => ({ rgb: k, pct: +(100 * cnt / n).toFixed(1) })),
+    tealPct: +(100 * teal / n).toFixed(1),
+  };
+}
+
+// Locate the drawn Windows arrow pointer (black outline + light core).
+function cursorHits() {
+  const cs = [...document.querySelectorAll("#screen_container canvas")]
+    .filter((c) => c.offsetParent !== null && c.width > 8);
+  const c = cs[cs.length - 1];
+  if (!c) return [];
+  const t = document.createElement("canvas"); t.width = c.width; t.height = c.height;
+  const x = t.getContext("2d", { willReadFrequently: true });
+  x.drawImage(c, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  const lum = (a, b) => { const i = (b * c.width + a) * 4; return (d[i] + d[i + 1] + d[i + 2]) / 3; };
+  const dark = (a, b) => lum(a, b) < 70;
+  const lite = (a, b) => lum(a, b) > 170;
+  const needD = [[0, 0], [0, 3], [0, 6], [0, 9], [0, 12], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7]];
+  const needL = [[2, 4], [2, 6], [3, 6], [2, 8], [4, 8]];
+  const hits = [];
+  for (let y = 0; y < c.height - 16; y++) for (let xx = 0; xx < c.width - 12; xx++) {
+    let bad = false;
+    for (const [a, b] of needD) if (!dark(xx + a, y + b)) { bad = true; break; }
+    if (bad) continue;
+    let l = 0;
+    for (const [a, b] of needL) if (lite(xx + a, y + b)) l++;
+    if (l >= 3) hits.push([xx, y, l]);
+    if (hits.length > 60) return hits;
+  }
+  return hits;
+}
+
+window.__spike = {
+  errors: [], timings: {},
+  opfs: { write: opfsWrite, read: opfsRead },
+  stats: canvasStats,
+  cursor: cursorHits,
+  text: () => { try { return window.emulator.screen_adapter.get_text_screen().join("\n"); } catch (e) { return "TEXT-ERR " + e; } },
+  keys: (codes, delay = 50) => window.emulator.keyboard_send_scancodes(codes, delay),
+  type: (s, delay = 60) => window.emulator.keyboard_send_text(s, delay),
+  async chord(mods, keyMake, delay = 35) {           // hold mods, tap keyMake, release
+    const emu = window.emulator;
+    const brk = (m) => m[0] === 0xE0 ? [0xE0, 0xF0, m[1]] : [0xF0, m[0]];
+    const send = async (arr) => { for (const c of arr) { emu.bus.send("keyboard-code", c); await new Promise(r => setTimeout(r, delay)); } };
+    for (const m of mods) await send(m);
+    await send(keyMake);
+    await send(brk(keyMake));
+    for (const m of mods.slice().reverse()) await send(brk(m));
+    return true;
+  },
+  memInfo: () => {
+    const out = {};
+    try {
+      const dev = window.emulator.v86.cpu.devices;
+      out.devices = Object.keys(dev);
+      const found = [];
+      const walk = (o, path, depth) => {
+        if (!o || depth > 4) return;
+        if (o.block_cache instanceof Map) {
+          found.push({ path, type: o.constructor?.name, bytes: o.byteLength,
+            dirty: o.block_cache_is_write?.size ?? -1, cached: o.block_cache.size,
+            chunk: o.fixed_chunk_size });
+          return;
+        }
+        if (typeof o === "object") for (const k of Object.keys(o)) walk(o[k], `${path}.${k}`, depth + 1);
+      };
+      walk(dev.ide, "ide", 0); walk(dev.cdrom, "cdrom", 0); walk(dev.fdc, "fdc", 0);
+      out.disks = found;
+    } catch (e) { out.diskErr = String(e); }
+    try { out.jsHeapMB = +(performance.memory.usedJSHeapSize / MB).toFixed(0); } catch {}
+    try { out.crossOriginIsolated = self.crossOriginIsolated; } catch {}
+    return out;
+  },
+
+  async boot(o = {}) {
+    const t0 = performance.now();
+    const opt = baseOptions(o);
+    if (o.hda !== "none") opt.hda = hdaParts();
+    if (o.cdrom) opt.cdrom = { url: o.cdrom, size: o.cdromSize };
+    if (o.stateUrl) opt.initial_state = { url: o.stateUrl };
+    if (o.stateOpfs) opt.initial_state = { buffer: await opfsRead(o.stateOpfs) };
+    const emu = window.emulator = new V86(opt);
+    await loaded(emu);
+    emu.mouse_set_enabled(true);
+    const tInit = performance.now();
+    emu.run();
+    window.__spike.timings = { initMs: Math.round(tInit - t0) };
+    status(`booted (hda=${o.hda ?? "parts"} cd=${o.cdrom ?? "none"} state=${o.stateUrl || o.stateOpfs || "none"})`);
+    return window.__spike.timings;
+  },
+
+  async restore(o = {}) {
+    const t0 = performance.now();
+    const state = o.stateUrl ? await (await fetch(o.stateUrl)).arrayBuffer() : await opfsRead(o.stateOpfs);
+    const tRead = performance.now();
+    const opt = baseOptions(o);
+    opt.hda = hdaParts();
+    if (o.cdrom) opt.cdrom = { url: o.cdrom, size: o.cdromSize };
+    opt.initial_state = { buffer: state };
+    const emu = window.emulator = new V86(opt);
+    await loaded(emu);
+    // restore_state does not restore the 8042 "mouse enabled" flag, so the
+    // adapter drops every DOM mouse event until the guest re-enables it.
+    // Without this call, clicks are silently ignored after a state restore.
+    emu.mouse_set_enabled(true);
+    const tInit = performance.now();
+    emu.run();
+    return { stateBytes: state.byteLength, readMs: Math.round(tRead - t0),
+             initMs: Math.round(tInit - tRead), totalMs: Math.round(performance.now() - t0) };
+  },
+
+  async snapshot(prefix = "w98") {
+    const t0 = performance.now();
+    const state = await window.emulator.save_state();
+    const tSave = performance.now();
+    await opfsWrite(`${prefix}/state.bin`, state);
+    const est = await navigator.storage.estimate();
+    return { stateBytes: state.byteLength, saveMs: Math.round(tSave - t0),
+      disks: window.__spike.memInfo().disks,
+      opfsUsageMB: +((est.usage ?? 0) / MB).toFixed(1),
+      opfsQuotaMB: +((est.quota ?? 0) / MB).toFixed(0) };
+  },
+
+  async destroy() { if (window.emulator) { await window.emulator.stop(); window.emulator.destroy(); window.emulator = null; } },
+};
+window.addEventListener("error", (e) => window.__spike.errors.push(String(e.message)));
+status("ready");
+window.__ready = true;
+</script>
+<h1>v86 / Windows 98 spike</h1>
+<div id="screen_container"></div>
+<pre id="status"></pre>

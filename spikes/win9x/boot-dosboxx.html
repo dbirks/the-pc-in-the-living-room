@@ -1,0 +1,91 @@
+<!doctype html>
+<title>win9x spike: DOSBox-X backend booting a raw Win98 hard-disk image</title>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/vendor/js-dos/js-dos.css">
+<script src="/vendor/js-dos/js-dos.js"></script>
+<style>
+  body { font: 13px/1.4 system-ui, sans-serif; background: #111; color: #ccc; margin: 0; }
+  h1 { font-size: 15px; margin: 6px 8px; }
+  #dos { width: 640px; height: 400px; }
+  #status { color: #6cf; margin: 4px 8px; white-space: pre; }
+</style>
+<div id="dos"></div>
+<pre id="status">loading…</pre>
+<script>
+// js-dos 8.5.4, backend dosboxX (ADR 0001/0002 API). The bundle is a ZIP whose
+// root holds a raw 300 MiB FAT32 image with Windows 98 installed for v86, and a
+// .jsdos/dosbox.conf that does `imgmount 2 windows98.img -t hdd -fs none` +
+// `boot c:` (the command shape from js-dos' own Win 9x docs).
+const params = new URLSearchParams(location.search);
+const URL_BUNDLE = params.get("url") ?? "/media/win9x/win98.jsdos";
+const status = (m) => { document.getElementById("status").textContent = m; };
+window.__log = [];
+window.__spike = {
+  ci: null, props: null, errors: [],
+  async tree() { return this.ci ? await this.ci.fsTree() : null; },
+  async shot() { return this.ci ? await this.ci.screenshot() : null; },
+  async save() {
+    if (!this.props) return { err: "no props" };
+    const t0 = performance.now();
+    const ok = await this.props.save();
+    const ms = Math.round(performance.now() - t0);
+    const blob = await this.props.getLocalChanges(URL_BUNDLE + ".changes");
+    let names = null, total = 0;
+    if (blob) {
+      // central directory of the stored ZIP -> entry names + sizes
+      const u = new Uint8Array(blob);
+      const dv = new DataView(blob);
+      let eocd = -1;
+      for (let i = u.length - 22; i >= Math.max(0, u.length - 66000); i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd >= 0) {
+        const count = dv.getUint16(eocd + 10, true);
+        const cdOff = dv.getUint32(eocd + 16, true);
+        names = []; let p = cdOff;
+        for (let k = 0; k < count; k++) {
+          const nlen = dv.getUint16(p + 28, true);
+          const size = dv.getUint32(p + 20, true);
+          const nm = new TextDecoder().decode(u.subarray(p + 46, p + 46 + nlen));
+          names.push({ name: nm, size }); total += size;
+          p += 46 + nlen + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+        }
+      }
+    }
+    return { ok, ms, bytes: blob ? blob.byteLength : null, entries: names, entryTotal: total };
+  },
+  async estimate() {
+    const e = await navigator.storage.estimate();
+    return { usageMB: +((e.usage ?? 0) / 1048576).toFixed(1), quotaMB: Math.round((e.quota ?? 0) / 1048576) };
+  },
+  mem: () => ({ jsHeapMB: +((performance.memory?.usedJSHeapSize ?? 0) / 1048576).toFixed(0),
+                coi: self.crossOriginIsolated }),
+};
+window.__ready = true;
+const props = window.Dos(document.getElementById("dos"), {
+  url: URL_BUNDLE,
+  pathPrefix: "/vendor/js-dos/emulators/",
+  pathSuffix: "",
+  backend: params.get("backend") ?? "dosboxX",
+  backendLocked: true,
+  workerThread: true,
+  renderBackend: "canvas",
+  autoStart: true,
+  kiosk: true,
+  volume: 0,
+  opfsRoot: params.get("opfs") ?? "win9xspike",
+  quickSave: false,
+  onEvent: (name, arg) => {
+    window.__log.push(`${Date.now()} ${name}`);
+    status(`event ${name}`);
+    if (name === "ci-ready") { window.__spike.ci = arg; status("ci-ready"); }
+  },
+});
+Promise.resolve(props).then((p) => { window.__spike.props = p; return p.getVersion(); })
+  .then((v) => window.__log.push(`version ${JSON.stringify(v)}`))
+  .catch((e) => window.__spike.errors.push("props: " + e));
+window.__spike.url = URL_BUNDLE;
+status("page ready");
+window.addEventListener("error", (e) => window.__spike.errors.push(String(e.message)));
+</script>
+<h1>js-dos dosboxX / Win98 raw image</h1>
