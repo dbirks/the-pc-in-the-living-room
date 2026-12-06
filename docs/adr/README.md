@@ -35,3 +35,4 @@ Commands run, results, URLs.
 ## Index
 | # | Title | Status |
 |---|---|---|
+| 0005 | v86 as Windows 9x runtime candidate and as the exact-save-state runtime | Accepted |

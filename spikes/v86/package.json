@@ -1,0 +1,11 @@
+{
+  "name": "v86-spike",
+  "private": true,
+  "type": "module",
+  "description": "Standalone spike: v86 save_state/restore_state round-trip persisted in OPFS across a full browser restart. Run from this directory; deps resolve from the pnpm workspace root.",
+  "scripts": {
+    "fetch": "bash ./fetch.sh",
+    "serve": "node ./server.mjs",
+    "test": "playwright test persist.spec.mjs"
+  }
+}

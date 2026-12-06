@@ -1,0 +1,140 @@
+<!doctype html>
+<title>v86 spike: save_state round-trip persisted in OPFS</title>
+<meta charset="utf-8">
+<style>
+  #screen_container { width: 736px; height: 416px; background: #000; }
+  #screen_container div { white-space: pre; font: 14px monospace; line-height: 14px; color: #aaa; }
+</style>
+<script type="module">
+"use strict";
+import { V86 } from "/vendor/v86/libv86.mjs";
+
+const KB = 1024, MB = 1024 * 1024;
+const URLS = {
+  wasm: "/vendor/v86/v86.wasm",
+  bios: "/vendor/v86/seabios.bin",
+  vga_bios: "/vendor/v86/vgabios.bin",
+  fda: "/vendor/v86/freedos722.img",
+};
+
+async function buf(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`fetch ${url}: HTTP ${res.status}`);
+  return await res.arrayBuffer();
+}
+
+async function opfsDir(path) {
+  let root = await navigator.storage.getDirectory();
+  const parts = path.split("/").filter(Boolean);
+  parts.pop();
+  for (const p of parts) root = await root.getDirectoryHandle(p, { create: true });
+  return { dir: root, name: parts.length ? path.split("/").pop() : path };
+}
+
+async function opfsWrite(path, data) {
+  const { dir, name } = await opfsDir(path);
+  const fh = await dir.getFileHandle(name, { create: true });
+  const w = await fh.createWritable();
+  await w.write(data);
+  await w.close();
+}
+
+async function opfsRead(path) {
+  const { dir, name } = await opfsDir(path);
+  const fh = await dir.getFileHandle(name);
+  const file = await fh.getFile();
+  return await file.arrayBuffer();
+}
+
+async function opfsRemove(path) {
+  const { dir, name } = await opfsDir(path);
+  try { await dir.removeEntry(name); } catch { /* missing is fine */ }
+}
+
+function loaded(emu) {
+  // The constructor kicks off async init; run()/state are only safe once
+  // the starter has emitted "emulator-loaded" (init() has completed).
+  return new Promise((res) => emu.add_listener("emulator-loaded", res));
+}
+
+function baseOptions() {
+  return {
+    wasm_path: URLS.wasm,
+    memory_size: 32 * MB,       // FreeDOS real-mode guest: 32 MiB is plenty
+    vga_memory_size: 2 * MB,
+    screen_container: document.getElementById("screen_container"),
+    bios: { url: URLS.bios },
+    vga_bios: { url: URLS.vga_bios },
+    autostart: false,
+  };
+}
+
+window.__spike = {
+  opfs: { write: opfsWrite, read: opfsRead, remove: opfsRemove },
+
+  // Phase 1: cold boot FreeDOS from a fresh fda buffer (no state).
+  async bootFresh() {
+    const fdaBuffer = await buf(URLS.fda);
+    window.emulator = new V86({ ...baseOptions(), fda: { buffer: fdaBuffer } });
+    await loaded(window.emulator);
+    window.emulator.run();
+    return true;
+  },
+
+  // Phase 2: after guest commands, capture screen text, disk image, and
+  // save_state(); persist both to OPFS under `prefix`. Returns sizes.
+  async snapshot(prefix, screenProbe) {
+    const emu = window.emulator;
+    const screenBefore = screenProbe
+      ? screenProbe(emu.screen_adapter.get_text_screen()) : null;
+    const state = await emu.save_state();
+    const disk = emu.get_disk_fda();            // live (mutated) floppy image
+    const fdaCopy = new Uint8Array(emu.get_disk_fda().buffer.slice(0));
+    await opfsWrite(`${prefix}/state.bin`, state);
+    await opfsWrite(`${prefix}/fda.img`, fdaCopy);
+    await emu.destroy();
+    return {
+      stateBytes: state.byteLength,
+      fdaBytes: fdaCopy.byteLength,
+      screenBefore,
+      // sanity: HELLO.TXT now present in the FAT directory of the image?
+      diskHasHello: /HELLO\s+TXT/.test(new TextDecoder('latin1', { fatal: false })
+        .decode(new Uint8Array(fdaCopy))),
+    };
+  },
+
+  // Phase 3 (fresh page, after full browser restart): restore the saved
+  // state from OPFS using the OPFS-persisted fda image, then run.
+  // Phase 4: cold boot from the disk image persisted in OPFS (no state) —
+  // proves the guest's disk writes survived the browser restart.
+  async bootFromOpfsDisk(prefix) {
+    const fda = await opfsRead(`${prefix}/fda.img`);
+    window.emulator = new V86({ ...baseOptions(), fda: { buffer: fda } });
+    await loaded(window.emulator);
+    window.emulator.run();
+    return { fdaBytes: fda.byteLength };
+  },
+
+  async restoreFromOpfs(prefix) {
+    const state = await opfsRead(`${prefix}/state.bin`);
+    const fda = await opfsRead(`${prefix}/fda.img`);
+    const t0 = performance.now();
+    window.emulator = new V86({
+      ...baseOptions(),
+      fda: { buffer: fda },
+      initial_state: { buffer: state },
+      autostart: false,
+    });
+    await loaded(window.emulator);          // restore_state happens inside init
+    window.emulator.run();
+    return { stateBytes: state.byteLength, fdaBytes: fda.byteLength,
+             initMs: performance.now() - t0 };
+  },
+};
+</script>
+<h1>v86 save_state spike</h1>
+<div id="screen_container">
+  <div></div>
+  <canvas style="display: none"></canvas>
+</div>
+<pre id="status"></pre>
