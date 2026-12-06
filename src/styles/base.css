@@ -1,0 +1,33 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+button {
+  font: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+a {
+  color: var(--primary);
+}
+
+:focus-visible {
+  outline: 5px solid var(--sun);
+  outline-offset: 3px;
+}

@@ -1,0 +1,89 @@
+# Architecture contract
+
+The working contract between modules. Background: docs/retro-learning/03-architecture-implementation.md.
+Decisions with evidence live in docs/adr/. UI behaviour: docs/design.md.
+
+## Layout
+
+```
+src/
+  main.tsx, App.tsx, routes.tsx        app shell + router (react-router v7 data router)
+  styles/tokens.css, base.css          design tokens (see design.md)
+  ui/                                  shared kid-UI primitives: BigButton, Tile, Twinkle (SVG mascot), sounds.ts
+  child/                               Shelf.tsx, PlayScreen.tsx, DoneOverlay.tsx, Trouble.tsx
+  admin/                               AdminLayout.tsx, Login.tsx, Setup.tsx, Library.tsx, AddGames.tsx,
+                                       InstallProgress.tsx, Saves.tsx, Storage.tsx, Diagnostics.tsx
+  lib/db.ts                            Dexie schema (below) — the single source of truth for app state
+  lib/opfs.ts                          OPFS helpers (paths below)
+  lib/auth.ts                          parent password (PBKDF2 via WebCrypto) + session unlock
+  lib/acquire.ts                       downloads (Range-resumable) into OPFS, sha1 verification
+  lib/installer.ts                     runs a recipe: acquire → verify → build runtime bundle → ready
+  lib/saves.ts                         save generations (keep 3), export/import
+  lib/log.ts                           diagnostics log (db.logs)
+  catalog/recipes.ts                   curated, typed recipes for target games (data only)
+  catalog/types.ts                     Recipe types
+  runtime/types.ts                     Runtime interface (below)
+  runtime/jsdos.ts, runtime/scummvm.ts runtime adapters
+  runtime/index.ts                     getRuntime(kind)
+public/                                self-hosted emulator assets (js-dos, scummvm), icons
+e2e/                                   @playwright/test specs     tests/unit/  vitest specs
+fixtures/                              tiny redistributable test programs (our own) + licence notes
+research/compatibility/<game>.json     evidence ledger (C0–C7)
+```
+
+## Data (Dexie, database name `retro-learning`, version 1)
+
+```ts
+settings: '&key'              // {key, value}  keys: 'auth' {saltB64, hashB64, iterations}, 'setupDone' true
+games:    '&id, status, approved, lastPlayedAt'
+  // {id, recipeId, title, runtime: 'jsdos'|'scummvm', status: 'installing'|'ready'|'broken',
+  //  approved: boolean, coverPath?: string /* OPFS path */, sizeBytes: number,
+  //  installedAt: number, lastPlayedAt?: number, launch: LaunchConfig /* from recipe, resolved */ }
+installs: '&gameId, state'
+  // {gameId, state: 'downloading'|'verifying'|'building'|'done'|'error'|'paused',
+  //  files: [{name, url, size, sha1?, bytesDone, done}], error?: string, updatedAt}
+saves:    '++id, gameId, createdAt'
+  // {id, gameId, createdAt, kind: 'fs'|'snapshot', opfsPath, thumbPath?, label?}
+logs:     '++id, at, gameId'
+  // {id, at, level: 'info'|'warn'|'error', gameId?, message, detail?}
+```
+
+## OPFS paths
+
+```
+games/<gameId>/src/<original file names>     downloaded source media (as fetched)
+games/<gameId>/bundle/...                     runtime-ready files (e.g. game.jsdos, or scummvm game dir)
+games/<gameId>/cover.jpg                      tile picture (Archive thumbnail or first screenshot)
+saves/<gameId>/<createdAt>.bin (+ .png thumb) save generations
+```
+
+## Runtime interface (src/runtime/types.ts)
+
+```ts
+export interface StartOptions {
+  container: HTMLElement;          // element the runtime renders into (fills it, 4:3 letterbox is CSS)
+  game: GameRecord;                // from db.games
+  restore?: SaveRecord;            // save to restore, if "Keep going"
+  onProgress?(fraction: number): void;
+  onTrouble?(err: Error): void;    // fatal runtime error → child Trouble screen + db.logs
+}
+export interface RunningGame {
+  pause(): void; resume(): void;
+  save(): Promise<SaveRecord | null>;  // persist state (fs changes or snapshot); null if unsupported
+  screenshot(): Promise<Blob | null>;
+  stop(): Promise<void>;               // release audio, pointer lock, workers; idempotent
+}
+export interface Runtime { kind: string; start(o: StartOptions): Promise<RunningGame>; }
+```
+
+Only one game runs at a time (Web Locks `navigator.locks.request('runtime', ...)`).
+
+## Routes
+`/` Shelf · `/play/:gameId` PlayScreen · `/setup` · `/admin/login` · `/admin/{library,add,install/:gameId,saves,storage,diagnostics}`.
+`/` redirects to `/setup` when `setupDone` is missing. `/admin/*` (except login) redirects to `/admin/login` when locked.
+
+## Test ids (stable, used by e2e)
+shelf-tile-<gameId>, shelf-empty, parent-gear, play-home, done-home, done-keep-playing, ready-keep-going,
+ready-start-over, trouble-home, setup-password, setup-password2, setup-submit, login-password, login-submit,
+admin-nav-<section>, library-row-<gameId>, library-approve-<gameId>, add-recommended-<recipeId>,
+add-search-input, add-search-result-<identifier>, install-state, install-resume.
