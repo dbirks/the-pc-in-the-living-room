@@ -243,6 +243,23 @@ describe('speech', () => {
     expect(empty.spoken[0].lang).toBe('en-US');
   });
 
+  it('never uses a remote (online) voice', () => {
+    const remoteOnly = installSpeech({ voices: [{ lang: 'en-US', name: 'Google US English', localService: false }] });
+    __resetSpeechForTests();
+    say('Hey');
+    expect(remoteOnly.spoken).toHaveLength(0);
+
+    const mixed = installSpeech({
+      voices: [
+        { lang: 'en-US', name: 'Google US English', localService: false },
+        { lang: 'en-GB', name: 'espeak', localService: true },
+      ],
+    });
+    __resetSpeechForTests();
+    say('Hey');
+    expect((mixed.spoken[0].voice as { name: string }).name).toBe('espeak');
+  });
+
   it('never has two utterances in flight', () => {
     const { spoken, state } = installSpeech();
     say('one');

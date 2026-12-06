@@ -10,6 +10,7 @@ import InstallProgress from './admin/InstallProgress';
 import Saves from './admin/Saves';
 import Storage from './admin/Storage';
 import Diagnostics from './admin/Diagnostics';
+import Settings from './admin/Settings';
 import Gallery from './ui/Gallery';
 
 // Route table (owned by the orchestrator). Screens live in src/child and src/admin.
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
       { path: 'saves', element: <Saves /> },
       { path: 'storage', element: <Storage /> },
       { path: 'diagnostics', element: <Diagnostics /> },
+      { path: 'settings', element: <Settings /> },
     ],
   },
 ]);

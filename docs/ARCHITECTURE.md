@@ -79,14 +79,16 @@ export interface Runtime { kind: string; start(o: StartOptions): Promise<Running
 Only one game runs at a time (Web Locks `navigator.locks.request('runtime', ...)`).
 
 ## Routes
-`/` Shelf · `/play/:gameId` PlayScreen · `/setup` · `/admin/login` · `/admin/{library,add,install/:gameId,saves,storage,diagnostics}`.
+`/` Shelf · `/play/:gameId` PlayScreen · `/setup` · `/admin/login` · `/admin/{library,add,install/:gameId,saves,storage,diagnostics,settings}`.
 `/` redirects to `/setup` when `setupDone` is missing. `/admin/*` (except login) redirects to `/admin/login` when locked.
 
 ## Test ids (stable, used by e2e)
 shelf-tile-<gameId>, shelf-empty, parent-gear, play-home, done-home, done-keep-playing, ready-keep-going,
 ready-start-over, trouble-home, setup-password, setup-password2, setup-submit, login-password, login-submit,
 admin-nav-<section>, library-row-<gameId>, library-approve-<gameId>, add-recommended-<recipeId>,
-add-search-input, add-search-result-<identifier>, install-state, install-resume.
+add-search-input, add-search-result-<identifier>, install-state, install-resume, settings-speech,
+settings-speech-test, settings-pw-current, settings-pw-new, settings-pw-new2, settings-pw-submit,
+settings-pw-result, settings-lock.
 
 ## Install pipeline (src/lib/installer.ts)
 

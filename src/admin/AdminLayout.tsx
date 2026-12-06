@@ -18,6 +18,7 @@ const NAV = [
   { section: 'saves', label: 'Saves & backups', to: '/admin/saves' },
   { section: 'storage', label: 'Storage', to: '/admin/storage' },
   { section: 'diagnostics', label: 'Diagnostics', to: '/admin/diagnostics' },
+  { section: 'settings', label: 'Settings', to: '/admin/settings' },
 ];
 
 export default function AdminLayout() {

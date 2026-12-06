@@ -47,11 +47,13 @@ function utteranceCtor(): typeof SpeechSynthesisUtterance | undefined {
 function englishScore(candidate: SpeechSynthesisVoice): number {
   const lang = (candidate.lang ?? '').toLowerCase().replace('_', '-');
   if (!lang.startsWith('en')) return -1;
+  // Privacy: a voice with localService === false (e.g. Chrome's "Google US English") sends the text to a
+  // server. The parent page promises nothing leaves this computer, so remote voices are never used.
+  if (candidate.localService === false) return -1;
   let score = 0;
   if (lang === 'en-us' || lang === 'en-gb') score += 4;
   else if (lang.startsWith('en-us') || lang.startsWith('en-gb')) score += 3;
   else score += 2;
-  if (candidate.localService === true) score += 1; // offline: this app has no network
   return score;
 }
 
@@ -121,6 +123,15 @@ export function say(text: string, options: SayOptions = {}): void {
     utterance.voice = voice;
     utterance.lang = voice.lang;
   } else {
+    // No local English voice. Letting the platform pick is only safe when it lists no remote voice
+    // (it could otherwise choose an online one); in that case stay silent.
+    let voices: SpeechSynthesisVoice[];
+    try {
+      voices = api.getVoices() ?? [];
+    } catch {
+      voices = [];
+    }
+    if (voices.some((v) => v.localService === false)) return;
     utterance.lang = 'en-US'; // let the platform pick an English default
   }
   utterance.rate = SPEECH_RATE;

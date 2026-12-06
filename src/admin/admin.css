@@ -592,3 +592,28 @@
   font-size: 15px;
   margin: 0 0 8px;
 }
+
+/* ---------- settings ---------- */
+
+.admin__card {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 4px 20px 20px;
+  margin: 0 0 20px;
+  max-width: 560px;
+}
+
+.admin__card > .admin__h2:first-child {
+  margin-top: 16px;
+}
+
+.settings__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.settings__form {
+  max-width: 360px;
+}

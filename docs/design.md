@@ -94,9 +94,9 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
   shake, no lockout drama. Session unlock lasts 15 minutes or until "Lock" is pressed / the child shelf is opened.
 - **First-run setup** (`/setup`, only when no password exists): 1) welcome, 2) create password (twice, ≥ 4 chars),
   3) "Add your first game" → Add Games.
-- **Admin nav** (left sidebar): Library · Add games · Saves & backups · Storage · Diagnostics · Lock.
+- **Admin nav** (left sidebar): Library · Add games · Saves & backups · Storage · Diagnostics · Settings · Lock.
 - **Speech switch**: the child's voice is on by default; the parent area stores `settings['speech'] = false` to
-  silence it (`setSpeechEnabled()` in `src/ui/speech.ts` is the API; the toggle in the parent UI is a separate step).
+  silence it (`setSpeechEnabled()` in `src/ui/speech.ts` is the API; the toggle lives on the Settings page).
 - **Library** (`/admin/library`): table of installed games: picture, name, status chip (Installing / Ready /
   Needs attention), "Show to kids" switch (approval), Test play, ⋯ (verify files, repair/reinstall, remove).
 - **Add games** (`/admin/search`):
@@ -111,6 +111,10 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
 - **Saves & backups**: per game save generations (last 3), restore, export all saves to a file, import.
 - **Storage**: used/available, per game size, request persistent storage.
 - **Diagnostics**: runtime versions, recent errors with details, copy-to-clipboard.
+- **Settings** (`/admin/settings`): Child's voice switch (`settings['speech']` via `setSpeechEnabled()`, with a
+  "Test voice" button), change password (verify current → set new, inline result, never logged), and
+  "Lock the grown-up area now". Speech only ever uses voices that run on this computer (`localService`); if the
+  platform offers only online voices the child side stays silent rather than send text away.
 
 ## Acceptance walk (what I check in the browser, as a 7-year-old)
 - From a cold start can I find and start my game in ≤ 2 taps without reading?
