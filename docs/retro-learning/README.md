@@ -1,9 +1,10 @@
 # Retro Learning — engineering handoff
 
-Research checkpoint: 2026-12-05. This package reconstructs the Deep Research handoff from its completed report and the preceding research rounds. The original downloadable document bytes were not accessible in the GitHub publishing session; this is a consolidated reconstruction, not a byte-for-byte copy. No commercial game was executed or Raspberry Pi benchmark performed during research.
+Research checkpoint: 2026-12-05. The [original Deep Research report](deep-research-report.md) is preserved exactly as supplied. The six companion documents consolidate and reconstruct the detailed handoff from the available report and earlier research; their original separate attachment files were not supplied. The report retains its original ChatGPT-local citation markers and sandbox links; use the repository links below for the reconstructed companion documents. No commercial game was executed or Raspberry Pi benchmark performed during research.
 
 ## Read in order
 
+0. [Original Deep Research report](deep-research-report.md)
 1. [Background and evidence](01-background-evidence.md)
 2. [Game catalog and recipes](02-game-catalog-recipes.md)
 3. [Architecture and implementation](03-architecture-implementation.md)
