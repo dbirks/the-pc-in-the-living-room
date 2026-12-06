@@ -1,0 +1,594 @@
+/*
+ * Parent side. Deliberately plain: white surface, normal type, dense tables.
+ * The kid design tokens (cream background, 20 px font, chunky cards) must not
+ * leak in here, so `.admin` overrides the body styles on its own subtree.
+ * Assumes src/styles/tokens.css is loaded for the colour variables.
+ */
+
+.admin {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #1f2933;
+  background: #ffffff;
+  min-height: 100vh;
+}
+
+.admin *,
+.admin *::before,
+.admin *::after {
+  box-sizing: border-box;
+}
+
+.admin a {
+  color: #2b6cb0;
+}
+
+.admin button,
+.admin input,
+.admin select {
+  font: inherit;
+  color: inherit;
+}
+
+.admin :focus-visible,
+.setup :focus-visible {
+  outline: 2px solid #2b6cb0;
+  outline-offset: 2px;
+}
+
+/* ---------- shell ---------- */
+
+.admin__shell {
+  display: flex;
+  gap: 32px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+  align-items: flex-start;
+}
+
+.admin__nav {
+  flex: 0 0 220px;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: sticky;
+  top: 24px;
+}
+
+.admin__brand {
+  font-weight: 650;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #6b7280;
+  margin: 0 0 12px;
+}
+
+.admin__nav-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin__nav-link {
+  display: block;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: #1f2933;
+}
+
+.admin__nav-link:hover {
+  background: #f3f4f6;
+}
+
+.admin__nav-link[aria-current='page'] {
+  background: #eef4fb;
+  color: #2b6cb0;
+  font-weight: 600;
+}
+
+.admin__nav-actions {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.admin__back {
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.admin__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin__page {
+  max-width: 1100px;
+}
+
+.admin__h1 {
+  font-size: 22px;
+  font-weight: 650;
+  margin: 0 0 4px;
+}
+
+.admin__h2 {
+  font-size: 17px;
+  font-weight: 650;
+  margin: 28px 0 8px;
+}
+
+.admin__lede {
+  color: #6b7280;
+  margin: 0 0 24px;
+}
+
+.admin__error {
+  color: #b3243b;
+  background: #fdecef;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin: 12px 0;
+}
+
+/* ---------- buttons ---------- */
+/* Setup reuses these, and its root is .setup, so both containers qualify. */
+
+.admin button,
+.setup button,
+.admin .admin__button,
+.setup .admin__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  padding: 0 16px;
+  cursor: pointer;
+  text-decoration: none;
+  color: #1f2933;
+}
+
+.admin button:hover:not(:disabled),
+.setup button:hover:not(:disabled),
+.admin .admin__button:hover,
+.setup .admin__button:hover {
+  background: #f3f4f6;
+}
+
+.admin button:disabled,
+.setup button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.admin .admin__button--primary,
+.setup .admin__button--primary {
+  background: #2b6cb0;
+  border-color: #2b6cb0;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.admin .admin__button--primary:hover,
+.setup .admin__button--primary:hover {
+  background: #24598f;
+}
+
+.admin__button--danger {
+  color: #b3243b;
+  border-color: #f1b6c0;
+}
+
+.admin__button--sm {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.admin__link-button {
+  text-decoration: none;
+}
+
+/* Links used as buttons must not pick up the plain link colour (.admin a). */
+.admin a.admin__button {
+  color: #1f2933;
+  text-decoration: none;
+}
+
+.admin a.admin__button--primary {
+  color: #ffffff;
+}
+
+/* ---------- misc layout bits ---------- */
+
+.admin__section {
+  display: block;
+}
+
+.admin__group {
+  margin: 0 0 8px;
+}
+
+.admin__group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin__group-head .admin__h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.admin__notice {
+  background: #e3f6ea;
+  color: #276b3f;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin: 12px 0;
+}
+
+.admin__row-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin__wrap {
+  overflow-wrap: anywhere;
+}
+
+.admin__storage-line {
+  margin: 0 0 8px;
+}
+
+.admin__input {
+  display: block;
+}
+
+.setup .admin__field input,
+.setup input[type='password'] {
+  max-width: none;
+}
+
+/* ---------- inputs ---------- */
+
+.admin input[type='text'],
+.setup input[type='text'],
+.admin input[type='password'],
+.setup input[type='password'],
+.admin input[type='file'],
+.setup input[type='file'] {
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  padding: 8px 12px;
+  min-height: 40px;
+  background: #ffffff;
+  width: 100%;
+  max-width: 360px;
+}
+
+.admin__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.admin__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.admin__hint {
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.admin__inline-error {
+  font-size: 14px;
+  color: #b3243b;
+}
+
+/* ---------- tables ---------- */
+
+.admin__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin__table th {
+  text-align: left;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+  padding: 8px 12px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.admin__table td {
+  padding: 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid #f1f2f4;
+}
+
+.admin__table tbody tr:nth-child(even) {
+  background: #fafafa;
+}
+
+.admin__num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin__cover {
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #e5e7eb;
+  display: block;
+}
+
+.admin__cover-ph {
+  width: 64px;
+  height: 48px;
+  border-radius: 6px;
+  background: #eef2f7;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.admin__title {
+  font-weight: 600;
+}
+
+.admin__sub {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.admin__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+/* keep the narrow columns from being squeezed by the long title cell */
+.admin__table th:last-child,
+.admin__table td:last-child {
+  width: 1%;
+}
+
+.admin__empty {
+  color: #6b7280;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 24px 0;
+}
+
+/* ---------- chips ---------- */
+
+.admin__chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin__chip--installing {
+  background: #e3eefb;
+  color: #2b6cb0;
+}
+
+.admin__chip--ready {
+  background: #e3f6ea;
+  color: #276b3f;
+}
+
+.admin__chip--broken {
+  background: #fce4e8;
+  color: #b3243b;
+}
+
+/* ---------- switches ---------- */
+
+.admin__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.admin__switch input {
+  width: 18px;
+  height: 18px;
+  accent-color: #2b6cb0;
+}
+
+.admin__switch--off {
+  color: #94a3b8;
+  cursor: default;
+}
+
+/* ---------- storage bar ---------- */
+
+.admin__bar {
+  height: 12px;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
+  max-width: 520px;
+}
+
+.admin__bar-fill {
+  height: 100%;
+  background: #2b6cb0;
+}
+
+/* ---------- diagnostics ---------- */
+
+.admin__kv {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 4px 16px;
+  margin-bottom: 24px;
+}
+
+.admin__kv dt {
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.admin__kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* expandable log detail inside the table */
+.admin__table details summary {
+  cursor: pointer;
+  color: #2b6cb0;
+}
+
+.admin__table details pre {
+  margin: 8px 0 0;
+  padding: 8px;
+  background: #f9fafb;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-size: 13px;
+}
+
+.admin__log-level {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.admin__log-level--info {
+  color: #2b6cb0;
+}
+
+.admin__log-level--warn {
+  color: #975a16;
+}
+
+.admin__log-level--error {
+  color: #b3243b;
+}
+
+/* ---------- login ---------- */
+
+.admin__narrow {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 15vh 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin__shake {
+  animation: admin-shake 320ms ease-in-out;
+}
+
+.admin__back-link {
+  font-size: 14px;
+  color: #6b7280;
+}
+
+@keyframes admin-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-8px);
+  }
+  40% {
+    transform: translateX(8px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+/* ---------- setup ---------- */
+
+.setup {
+  min-height: 100vh;
+  background: var(--bg, #fff7e8);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #1f2933;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.setup__card {
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 8px 0 rgba(31, 41, 51, 0.18);
+  padding: 40px;
+  max-width: 560px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  text-align: center;
+}
+
+.setup__title {
+  font-size: 26px;
+  font-weight: 650;
+  margin: 0;
+}
+
+.setup__fields {
+  width: 100%;
+  max-width: 360px;
+  text-align: left;
+}
+
+.setup__error {
+  color: #b3243b;
+  font-size: 15px;
+  margin: 0 0 8px;
+}
