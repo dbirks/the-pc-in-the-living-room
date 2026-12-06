@@ -87,3 +87,19 @@ shelf-tile-<gameId>, shelf-empty, parent-gear, play-home, done-home, done-keep-p
 ready-start-over, trouble-home, setup-password, setup-password2, setup-submit, login-password, login-submit,
 admin-nav-<section>, library-row-<gameId>, library-approve-<gameId>, add-recommended-<recipeId>,
 add-search-input, add-search-result-<identifier>, install-state, install-resume.
+
+## Install pipeline (src/lib/installer.ts)
+
+```ts
+startInstall(recipe: Recipe): Promise<string>        // gameId (= recipe.id); creates games(status installing) + installs rows,
+                                                     // runs in background; idempotent if already installing/ready
+pauseInstall(gameId), resumeInstall(gameId), cancelInstall(gameId /* removes files+rows */)
+resumeInterruptedInstalls(): Promise<void>            // on app start: installs in downloading/verifying/building → resume
+subscribeInstall(gameId, cb: (rec: InstallRecord) => void): () => void   // or useLiveQuery on db.installs
+registerBuilder(b: Builder), getBuilder(kind)
+```
+Steps: for each recipe.sources → `downloadToOpfs` (relay URL) into `games/<id>/src/<name>` with size+sha1/md5
+verification (state downloading/verifying, bytesDone updated ≤ 4/s) → cover (`__ia_thumb.jpg` via relay, best effort)
+→ `getBuilder(runtime).build()` (state building) → games.status ready, launch + sizeBytes set, installs.state done.
+Any error → installs.state error + error message, games.status broken, logEvent. A Web Lock `install:<id>` prevents
+two tabs installing the same game. Recipes and builders: src/catalog/types.ts.

@@ -4,7 +4,7 @@
  */
 
 /** Runtimes we can launch a game with. */
-export type GameRuntime = 'jsdos' | 'scummvm';
+export type GameRuntime = 'jsdos' | 'scummvm' | 'v86';
 
 /** Lifecycle of a game row; only `ready` + `approved` games show on the shelf. */
 export type GameStatus = 'installing' | 'ready' | 'broken';
