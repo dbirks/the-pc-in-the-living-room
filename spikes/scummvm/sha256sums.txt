@@ -1,0 +1,12 @@
+# sha256 of every file fetch.sh downloads into vendor/ (paths relative to vendor/).
+# Regenerate with: ./spikes/scummvm/fetch.sh --force
+910962f16843fff5053bd4c0dab6ec7edbe844a82b6f9e9bd04a1aa7818bd89c  demos/puttmoon-dos-demo-us.zip
+c108b691e81f8b9ac54feac3538ad7f26ab32b49777a34b47ee477aa464f0b30  scummvm/data/access.dat
+175689478e2acfe66a106e2df53c5707c49271183cfc7b5e65cd05c6b65c57f8  scummvm/data/encoding.dat
+f38eca5a71b33c267cfd909ddda2a859e0e5d4a70976e2cbba03cf9fcb0509d2  scummvm/data/fonts-imgui.dat
+e772a8bb64ad3d7a807e859ad55c6b41269e66e32dfc78cdb4e583e183b5d828  scummvm/data/gui-icons.dat
+8e6abdb84eb7cbc6bcdb7f82ee9d662f125d4b69ea7f9d7d3c8dfa7f3ccf1beb  scummvm/data/plugins/libsci.so
+c263f7279b5d14632f721df7079e9a6ec5e098e03886290a04745bf7bd70190a  scummvm/data/shaders.dat
+28f95334b757ad527bae66b560ec98f2deefe4876984b579e7a3061e07f02c7e  scummvm/scummvm.html
+5cc502e64814953b78aeaab863e4a21cb8af490197054374f1633e6c2300881b  scummvm/scummvm.js
+a4ca318330ce5c5bbbc824885f5f833bd014af9ea77d13e80467fd7f7fa70372  scummvm/scummvm.wasm

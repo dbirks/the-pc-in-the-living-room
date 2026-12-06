@@ -1,0 +1,196 @@
+{
+  "startedAt": "2026-12-06T11:31:29.387Z",
+  "launch": "--path=/data/games/puttmoon-dos-demo-us puttmoon-dos-demo-us",
+  "checks": {
+    "boot": [
+      "ScummVM command line: ./this.program --path=/data/games/puttmoon-dos-demo-us puttmoon-dos-demo-us",
+      "\"User picked target 'puttmoon-dos-demo-us' (engine ID 'scumm', game ID 'puttmoon')...\" after 1269 ms",
+      "IndexedDB databases: /home/web_user v21",
+      "navigator.storage.persisted(): false  <- storage is NOT yet pinned; the app must call navigator.storage.persist() on a user gesture",
+      "stdout lines captured: 10",
+      "out| Uncaught SyntaxError: Identifier 'EmscriptenEH' has already been declared",
+      "out| WARNING: You are missing a valid 'translations.dat' file. GUI translation will not be available!",
+      "out| WARNING: No voice is available for language: en!",
+      "out| WARNING: Virtual keyboard disabled due to missing pack file!",
+      "out| User picked target 'puttmoon-dos-demo-us' (engine ID 'scumm', game ID 'puttmoon')...",
+      "out| WARNING: No voice is available for language: en!",
+      "out| WARNING: No voice is available for language: en!",
+      "out| WARNING: SearchSet::addDirectory: gui-icons/ does not exist.!"
+    ],
+    "keyboard input (Ctrl+F5 = global main menu)": [
+      "events the page saw: [\"keydown Control mods=ctrl\",\"keydown F5 mods=ctrl\",\"keydown Control mods=ctrl\",\"keydown F5 mods=ctrl\"]",
+      "attempt 2: menu region changed 99.98%, and two frames 1.2 s apart differed by 0.23% (= the launcher paused the game)",
+      "menu opened: true; dialog box found at 372x368 at (460,216)",
+      "screenshots: artifacts/06-global-menu*.png"
+    ],
+    "mouse input (click \"Save\" in the menu)": [
+      "dialog-area diff after the click: {\"changedPct\":0,\"meanDiff\":0,\"maxDiff\":0,\"pixels\":136896}",
+      "dialog still open (two frames identical): {\"changedPct\":0,\"meanDiff\":0,\"maxDiff\":0,\"pixels\":1024000}",
+      "screenshot: artifacts/07-after-click-save.png"
+    ],
+    "video": [
+      "01/02: 79.87% of pixels changed, mean 62 (no input)",
+      "02/03: 81.39% of pixels changed, mean 87.6 (no input)",
+      "03/04: 3.97% of pixels changed, mean 5 (no input)",
+      "04/05: 1.53% of pixels changed, mean 1.3 (no input)",
+      "screenshots: artifacts/01-game-a.png ... 05-game.png"
+    ],
+    "audio": [
+      "Patched: state=running clock=38.52s createScriptProcessor=1 master taps=1",
+      "output level samples (ScummVM only): peak 0.00086/rms 0.000306  peak 0.03913/rms 0.008316  peak 0.35432/rms 0.133364  peak 0.00162/rms 0.000666  peak 0.24481/rms 0.114283  peak 0.01518/rms 0.006681  peak 0.01457/rms 0.005263  peak 0.00748/rms 0.005033",
+      "control tone (0.3 amplitude sine) at the same tap: {\"peak\":0.30952,\"rms\":0.208883}  <- proves the tap measures real signal"
+    ],
+    "saves directory (IDBFS at $HOME/saves)": [
+      "before: /home/web_user/scummvm.ini (717B), /home/web_user/extras/, /home/web_user/.cache/, /home/web_user/.cache/scummvm/, /home/web_user/.cache/scummvm/dlcs/",
+      "wrote /home/web_user/saves/spike-persistence-probe.txt; directory now: . .. spike-persistence-probe.txt",
+      "waiting 12 s so IDBFS autoPersist can flush to IndexedDB"
+    ],
+    "browser restart": [
+      "IndexedDB databases: /home/web_user v21",
+      "files under /home/web_user: /home/web_user/.cache/, /home/web_user/.cache/scummvm/, /home/web_user/.cache/scummvm/dlcs/, /home/web_user/extras/, /home/web_user/saves/, /home/web_user/saves/spike-persistence-probe.txt (68B), /home/web_user/scummvm.ini (717B)",
+      "probe save file survived: /home/web_user/saves/spike-persistence-probe.txt (68B)",
+      "screenshot: artifacts/09-restart.png"
+    ],
+    "http requests served": [
+      "30 ok, 0 distinct 404s",
+      "404s: (none)",
+      "game data fetched: /data/games/index.json, /data/games/puttmoon-dos-demo-us/index.json, /data/games/puttmoon-dos-demo-us/moondemo.he0, /data/games/puttmoon-dos-demo-us/moondemo.drv, /data/games/puttmoon-dos-demo-us/moondemo.he1, /data/games/puttmoon-dos-demo-us/moondemo.tlk, /data/games/index.json, /data/games/puttmoon-dos-demo-us/index.json, /data/games/puttmoon-dos-demo-us/moondemo.he0, /data/games/puttmoon-dos-demo-us/moondemo.drv, /data/games/puttmoon-dos-demo-us/moondemo.he1"
+    ],
+    "results": {
+      "demo target launched": {
+        "ok": true,
+        "detail": "User picked target 'puttmoon-dos-demo-us' (engine ID 'scumm', game ID 'puttmoon')..."
+      },
+      "no fatal errors": {
+        "ok": true,
+        "detail": "clean"
+      },
+      "engine plugin was dlopen()ed": {
+        "ok": true,
+        "detail": "see server log: //data/plugins/libscumm.so"
+      },
+      "keyboard input reaches ScummVM": {
+        "ok": true,
+        "detail": "Ctrl+F5 opened the launcher dialog after 2 try/tries"
+      },
+      "mouse input reaches ScummVM": {
+        "ok": false,
+        "detail": "dialog area changed 0%, picture stayed frozen (0%)"
+      },
+      "canvas shows animated game video": {
+        "ok": true,
+        "detail": "largest idle change 81.39% of pixels between frames 3 s apart"
+      },
+      "audio output is non-silent": {
+        "ok": true,
+        "detail": "max ScummVM peak 0.35432, control tone read 0.30952"
+      },
+      "config survives browser restart": {
+        "ok": true,
+        "detail": "scummvm.ini present in a fresh browser context on the same profile"
+      },
+      "saves directory survives browser restart": {
+        "ok": true,
+        "detail": "/home/web_user/saves/spike-persistence-probe.txt (68B)"
+      }
+    },
+    "failures": [
+      "mouse input reaches ScummVM"
+    ]
+  },
+  "results": {
+    "demo target launched": {
+      "ok": true,
+      "detail": "User picked target 'puttmoon-dos-demo-us' (engine ID 'scumm', game ID 'puttmoon')..."
+    },
+    "no fatal errors": {
+      "ok": true,
+      "detail": "clean"
+    },
+    "engine plugin was dlopen()ed": {
+      "ok": true,
+      "detail": "see server log: //data/plugins/libscumm.so"
+    },
+    "keyboard input reaches ScummVM": {
+      "ok": true,
+      "detail": "Ctrl+F5 opened the launcher dialog after 2 try/tries"
+    },
+    "mouse input reaches ScummVM": {
+      "ok": false,
+      "detail": "dialog area changed 0%, picture stayed frozen (0%)"
+    },
+    "canvas shows animated game video": {
+      "ok": true,
+      "detail": "largest idle change 81.39% of pixels between frames 3 s apart"
+    },
+    "audio output is non-silent": {
+      "ok": true,
+      "detail": "max ScummVM peak 0.35432, control tone read 0.30952"
+    },
+    "config survives browser restart": {
+      "ok": true,
+      "detail": "scummvm.ini present in a fresh browser context on the same profile"
+    },
+    "saves directory survives browser restart": {
+      "ok": true,
+      "detail": "/home/web_user/saves/spike-persistence-probe.txt (68B)"
+    }
+  },
+  "consoleErrors": [
+    "pageerror: Identifier 'EmscriptenEH' has already been declared",
+    "WARNING: You are missing a valid 'translations.dat' file. GUI translation will not be available!",
+    "WARNING: No voice is available for language: en!",
+    "WARNING: Virtual keyboard disabled due to missing pack file!",
+    "WARNING: SearchSet::addDirectory: gui-icons/ does not exist.!",
+    "restart pageerror: Identifier 'EmscriptenEH' has already been declared"
+  ],
+  "serverLog": [
+    "LOG listening http://127.0.0.1:9417/ (bundle=/home/david/dev/the-pc-in-the-living-room/vendor/scummvm)",
+    "LOG 200 / 13796",
+    "LOG 200 /logo.svg 100653",
+    "LOG 200 /scummvm.js 9980165",
+    "LOG 200 /scummvm.wasm 34097685",
+    "LOG 200 /scummvm.ini 453",
+    "LOG 200 /data/index.json 177",
+    "LOG 200 /data/games/index.json 28",
+    "LOG 200 /data/plugins/index.json 25",
+    "LOG 200 /data/shaders.dat 641827",
+    "LOG 200 //data/plugins/libscumm.so 16040735",
+    "LOG 200 /data/games/puttmoon-dos-demo-us/index.json 219",
+    "LOG 200 /data/games/puttmoon-dos-demo-us/moondemo.he0 6233",
+    "LOG 200 /data/scummmodern.zip 68366",
+    "LOG 200 /data/games/puttmoon-dos-demo-us/moondemo.drv 162085",
+    "LOG 200 /data/games/puttmoon-dos-demo-us/moondemo.he1 919550",
+    "LOG 200 /data/games/puttmoon-dos-demo-us/moondemo.tlk 720805",
+    "LOG 200 / 13796",
+    "LOG 200 /logo.svg 100653",
+    "LOG 200 /scummvm.js 9980165",
+    "LOG 200 /scummvm.wasm 34097685",
+    "LOG 200 /data/index.json 177",
+    "LOG 200 /data/games/index.json 28",
+    "LOG 200 /data/plugins/index.json 25",
+    "LOG 200 /data/shaders.dat 641827",
+    "LOG 200 //data/plugins/libscumm.so 16040735",
+    "LOG 200 /data/games/puttmoon-dos-demo-us/index.json 219",
+    "LOG 200 /data/games/puttmoon-dos-demo-us/moondemo.he0 6233",
+    "LOG 200 /data/scummmodern.zip 68366",
+    "LOG 200 /data/games/puttmoon-dos-demo-us/moondemo.drv 162085",
+    "LOG 200 /data/games/puttmoon-dos-demo-us/moondemo.he1 919550"
+  ],
+  "scummvmStdout": [
+    "Uncaught SyntaxError: Identifier 'EmscriptenEH' has already been declared",
+    "WARNING: You are missing a valid 'translations.dat' file. GUI translation will not be available!",
+    "WARNING: No voice is available for language: en!",
+    "WARNING: Virtual keyboard disabled due to missing pack file!",
+    "User picked target 'puttmoon-dos-demo-us' (engine ID 'scumm', game ID 'puttmoon')...",
+    "WARNING: No voice is available for language: en!",
+    "WARNING: No voice is available for language: en!",
+    "WARNING: SearchSet::addDirectory: gui-icons/ does not exist.!",
+    "midiGetOutputNames: Error accessing MIDI devices: NotAllowedError: Permission to use Web MIDI API was not granted.",
+    "WARNING: No voice is available for language: en!"
+  ],
+  "failures": [
+    "mouse input reaches ScummVM"
+  ],
+  "serverLog404": []
+}

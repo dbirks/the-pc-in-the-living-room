@@ -1,0 +1,5 @@
+.userdata/
+node_modules/
+artifacts/*.png
+!artifacts/04-after-clicks.png
+!artifacts/07-after-click-save.png

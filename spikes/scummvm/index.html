@@ -1,0 +1,392 @@
+<!-- ScummVM WebAssembly spike page.
+     Derived from the shell served by the ScummVM web deployment (GPLv3), fetched by
+     spikes/scummvm/fetch.sh into vendor/scummvm/scummvm.html.  Local changes: Sentry
+     telemetry removed, stdout/audio instrumentation added, default game command line.
+     Serve from the URL root: the build has DATA_PATH="data" baked in. -->
+<!doctype html>
+<html lang="en-us">
+
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name=viewport>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="scummvm-192.png">
+  <title>ScummVM</title>
+
+  <style>
+    body {
+      margin: 0;
+      padding: none;
+      background-color: #000;
+    }
+
+    .emscripten {
+      padding-right: 0;
+      margin-left: auto;
+      margin-right: auto;
+      display: block;
+    }
+
+    textarea.emscripten {
+      font-family: monospace;
+      width: 80%;
+    }
+
+    div.emscripten {
+      text-align: center;
+    }
+
+    div.emscripten_border {
+      border: 1px solid black;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    /* the canvas *must not* have any border or padding, or mouse coords will be wrong */
+    canvas.emscripten {
+      border: 0px none;
+      background: url("logo.svg");
+      background-position: center;
+      background-repeat: no-repeat;
+      background-color: #cc6600;
+      position: absolute;
+      top: 0px;
+      left: 0px;
+      margin: 0px;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      display: block;
+    }
+
+    @media (orientation: landscape) {
+      canvas.emscripten {
+        background-size: auto 33%;
+      }
+    }
+
+    @media (orientation: portrait) {
+      canvas.emscripten {
+        background-size: 80% auto;
+      }
+    }
+
+
+    #download-modal {
+      background-color: #F9F2D2;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      display: none;
+      font-family: Arial, sans-serif;
+      left: 50%;
+      max-width: 90%;
+      overflow: hidden;
+      position: absolute;
+      bottom: 10%;
+      transform: translate(-50%, 0);
+      width: 400px;
+      z-index: 10;
+    }
+
+    #download-modal-title {
+      background-color: #E9CC7A;
+      border-bottom: 1px solid #DFB661;
+      margin: 0;
+      padding: 8px 16px;
+      text-align: center;
+    }
+
+    #download-modal-content {
+      padding: 16px;
+    }
+
+    #download-modal h3 {
+      color: #333;
+      font-size: 13px;
+      font-weight: bold;
+      margin: 0 0 0px 0;
+    }
+
+    #download-modal p {
+      color: #333;
+      font-size: 12px;
+      font-weight: bold;
+      margin: 8px 0;
+    }
+
+    #download-modal-progress {
+      background-color: #F4E5AD;
+      border-radius: 4px;
+      border-top: 1px solid #686557;
+      height: 20px;
+      margin: 12px 0;
+      overflow: hidden;
+      position: relative;
+      width: 100%;
+    }
+
+    #download-modal-progress-fill {
+      background-color: #821D06;
+      border-radius: 3px;
+      height: 100%;
+      width: 0%;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="download-modal">
+    <div id="download-modal-title">
+      <h3></h3>
+    </div>
+    <div id="download-modal-content">
+      <div id="download-modal-progress">
+        <div id="download-modal-progress-fill"></div>
+      </div>
+
+      <p id="download-modal-progress-text">Downloaded 0 KB / 0 MB</p>
+      <p id="download-modal-speed-text">Download speed: 0 MB/s</p>
+    </div>
+  </div>
+
+  <div class=emscripten_border>
+    <canvas class=emscripten id=canvas oncontextmenu=event.preventDefault() tabindex=-1></canvas>
+  </div>
+
+  <hr>
+  <textarea class="emscripten" id="output" rows="8"></textarea>
+
+  <script type='text/javascript'>
+
+    var Module = {
+      preRun: [],
+      postRun: [],
+      print: (function () {
+        var element = document.getElementById('output');
+        if (element) element.value = ''; // clear browser cache
+        return function (text) {
+          if (arguments.length > 1) text = Array.prototype.slice.call(arguments).join(' ');
+          // These replacements are necessary if you render to raw HTML
+          //text = text.replace(/&/g, "&amp;");
+          //text = text.replace(/</g, "&lt;");
+          //text = text.replace(/>/g, "&gt;");
+          //text = text.replace('\n', '<br>', 'g');
+          console.log(text);
+          if (element) {
+            element.value += text + "\n";
+            element.scrollTop = element.scrollHeight; // focus on bottom
+          }
+        };
+      })(),
+      printErr: function (text) {
+        if (arguments.length > 1) text = Array.prototype.slice.call(arguments).join(' ');
+        console.error(text);
+      },
+      canvas: (function () {
+        var canvas = document.getElementById('canvas');
+
+        // As a default initial behavior, pop up an alert when webgl context is lost. To make your
+        // application robust, you may want to override this behavior before shipping!
+        // See http://www.khronos.org/registry/webgl/specs/latest/1.0/#5.15.2
+        canvas.addEventListener("webglcontextlost", function (e) { alert('WebGL context lost. You will need to reload the page.'); e.preventDefault(); }, false);
+
+        return canvas;
+      })(),
+      setStatus: function (text) {
+        if (!Module.setStatus.last) {
+          Module.setStatus.last = '';
+        }
+        document.getElementById('download-modal').style.display = 'block';
+        if (text === Module.setStatus.last) { return; }
+        Module.setStatus.last = text;
+        if (text && text.length > 0) {
+          document.getElementById('download-modal-title').firstChild.innerHTML = text;
+        } else {
+          document.getElementById('download-modal').style.display = 'none';
+          // Remove transition for instant reset
+          document.getElementById('download-modal-progress-fill').style.transition = 'none';
+          document.getElementById('download-modal-progress-fill').style.width = '0%';
+        }
+      },
+      onRuntimeInitialized: function () {
+        // The wasm has finished downloading, compiling and instantiating; the
+        // loading modal was held at 100% ("Starting ScummVM...") across that
+        // gap by the fetch hook in custom_shell-pre.js. Hide it now.
+        if (typeof httpHideProgressBar === "function") {
+          httpHideProgressBar();
+        }
+      },
+      totalDependencies: 0,
+      monitorRunDependencies: function (left) {
+        this.totalDependencies = Math.max(this.totalDependencies, left);
+        Module.setStatus(left ? 'Preparing... (' + (this.totalDependencies - left) + '/' + this.totalDependencies + ')' : 'All downloads complete.');
+      }
+    };
+    window.onerror = function (event) {
+      alert('Exception thrown, see JavaScript console');
+      console.log(event);
+    };
+
+  </script>
+
+    <script>
+  // ================= spike instrumentation (see spikes/scummvm/README.md) ===
+  // The ScummVM shell routes Module.print/printErr to console.log/console.error,
+  // so hooking the console captures ScummVM's stdout.
+  //
+  // Audio is measured *inside* the Web Audio graph, because the test browser is
+  // launched with --mute-audio (and CI machines have no output device):
+  //   * BaseAudioContext.prototype.createScriptProcessor is wrapped to sample the
+  //     outputBuffer the engine fills — that is the SDL2 WebAudio backend of
+  //     Emscripten writing ScummVM's mixed samples.
+  //   * AudioNode.prototype.connect is wrapped so that whatever is connected to
+  //     ctx.destination is also tapped by an AnalyserNode (catches AudioWorklet).
+  window.__spike = { out: [], errors: [], audio: [], booted: false };
+
+  (function instrumentConsole() {
+    for (const [kind, fn] of [['out', 'log'], ['out', 'info'], ['err', 'error'], ['err', 'warn']]) {
+      const orig = console[fn].bind(console);
+      console[fn] = function (...args) {
+        const text = args.map((a) => (typeof a === 'string' ? a : String(a))).join(' ');
+        window.__spike.out.push(text);
+        if (window.__spike.out.length > 6000) window.__spike.out.shift();
+        if (kind === 'err') window.__spike.errors.push(text);
+        if (/User picked target|ScummVM 20\d\d|Running engine/i.test(text)) window.__spike.booted = true;
+        return orig(...args);
+      };
+    }
+  })();
+
+  function accumulate(rec, ch) {
+    try {
+      let sum = 0, peak = 0;
+      const n = Math.max(1, Math.floor(ch.length / 3));
+      for (let i = 0, k = 0; k < n; i += 3, k++) {
+        const v = ch[i];
+        sum += v * v;
+        if (Math.abs(v) > peak) peak = Math.abs(v);
+      }
+      const rms = Math.sqrt(sum / n);
+      rec.frames++;
+      if (rms > rec.rms) rec.rms = rms;
+      if (peak > rec.peak) rec.peak = peak;
+      if (!rec.firstSoundMs && peak > 1e-3) rec.firstSoundMs = Math.round(performance.now() - rec.createdAt);
+    } catch { /* instrumentation must never break the game */ }
+  }
+
+  (function instrumentAudio() {
+    const contexts = new Map();
+
+    function recFor(ctx) {
+      let rec = contexts.get(ctx);
+      if (!rec) {
+        rec = {
+          name: ctx.constructor.name, state: ctx.state, createdAt: performance.now(),
+          frames: 0, rms: 0, peak: 0, firstSoundMs: 0, taps: 0, analyser: null, buf: null,
+          createCalls: 0, sinkNodes: [], ctx,
+        };
+        contexts.set(ctx, rec);
+        window.__spike.audio.push(rec);
+        try { ctx.addEventListener('statechange', () => { rec.state = ctx.state; }); } catch { /* ignore */ }
+      }
+      return rec;
+    }
+    window.__spike.recFor = recFor;
+
+    // 1. count script processor creations (SDL2/SDL3 WebAudio output path).
+    //    NOTE: we deliberately do NOT wrap node.onaudioprocess here: replacing
+    //    the accessor stops the browser from calling SDL's handler and silences
+    //    the mixer.  Samples are measured at the master output tap below.
+    for (const name of ['AudioContext', 'OfflineAudioContext', 'webkitAudioContext']) {
+      const proto = window[name] && window[name].prototype;
+      if (!proto || typeof proto.createScriptProcessor !== 'function' || proto.__spikePatched) continue;
+      proto.__spikePatched = true;
+      const orig = proto.createScriptProcessor;
+      proto.createScriptProcessor = function (...a) {
+        const node = orig.apply(this, a);
+        recFor(this).createCalls++;
+        return node;
+      };
+    }
+
+    // 2. master output tap: AnalyserNodes only process what flows to a sink, so
+    //    the tap is parked behind a muted gain node (WebAudio processes a branch
+    //    because it reaches the destination, not because it is audible).
+    const origConnect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (target, ...rest) {
+      try {
+        const ctx = this.context;
+        if (ctx && target === ctx.destination) {
+          const rec = recFor(ctx);
+          if (!rec.analyser) {
+            rec.analyser = ctx.createAnalyser();
+            rec.analyser.fftSize = 2048;
+            rec.buf = new Float32Array(rec.analyser.fftSize);
+            const sink = ctx.createGain();
+            sink.gain.value = 0;
+            rec.analyser.connect(sink);
+            origConnect.call(sink, ctx.destination);
+          }
+          origConnect.call(this, rec.analyser);
+          rec.taps++;
+        }
+      } catch { /* ignore */ }
+      return origConnect.call(this, target, ...rest);
+    };
+
+    // 3. enumerate contexts (so the test can see their state)
+    for (const name of ['AudioContext', 'OfflineAudioContext']) {
+      const Base = window[name];
+      if (!Base || Base.__spikeCtor) continue;
+      const Patched = class extends Base {
+        constructor(...a) { super(...a); recFor(this); }
+      };
+      Patched.__spikeCtor = true;
+      window[name] = Patched;
+    }
+  })();
+
+  // Sample the master output tap: {peak, rms} of the last 2048 frames.
+  window.__spike.outputLevel = function () {
+    let peak = 0, sum = 0, n = 0;
+    for (const rec of window.__spike.audio) {
+      if (!rec.analyser) continue;
+      rec.analyser.getFloatTimeDomainData(rec.buf);
+      for (let i = 0; i < rec.buf.length; i++) {
+        const v = rec.buf[i];
+        if (Math.abs(v) > peak) peak = Math.abs(v);
+        sum += v * v;
+        n++;
+      }
+    }
+    return { peak: +peak.toFixed(5), rms: +Math.sqrt(sum / Math.max(1, n)).toFixed(6) };
+  };
+  window.__spike.outputPeak = () => window.__spike.outputLevel().peak;
+
+  // Log input events the page actually receives (to tell "browser ate the key"
+  // apart from "ScummVM ignored it").
+  window.__spike.input = [];
+  for (const type of ['keydown', 'mousedown', 'pointerdown', 'wheel']) {
+    document.addEventListener(type, (e) => {
+      const s = `${type} ${e.key || e.button} mods=${[e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.metaKey && 'meta'].filter(Boolean).join('+')}`;
+      window.__spike.input.push(s);
+      if (window.__spike.input.length > 500) window.__spike.input.shift();
+    }, true);
+  }
+
+  // ================= auto-launch: default ScummVM command line ===============
+  // dists/emscripten/custom_shell-pre.js turns the URL fragment into
+  // Module.arguments, so setting the fragment before the engine script runs is
+  // how a static-file deployment is given a command line.  The default target
+  // is the Putt-Putt Goes to the Moon demo registered in scummvm.ini.
+  if (!location.hash) {
+    location.replace(location.pathname + '#--path=/data/games/puttmoon-dos-demo-us puttmoon-dos-demo-us');
+  }
+  </script>
+
+  <script async type="text/javascript" src="scummvm.js"></script>
+
+  <script async type="text/javascript" src="scummvm.js"></script>
+</body>
+
+</html>
