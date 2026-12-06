@@ -1,0 +1,381 @@
+/* Retro Learning kid UI kit. Assumes src/styles/tokens.css + base.css are loaded. */
+
+/* ---------- Twinkle ---------- */
+.ui-twinkle {
+  display: block;
+  overflow: visible;
+}
+
+.ui-twinkle__star {
+  fill: var(--sun);
+  stroke: #d69e2e;
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+
+.ui-twinkle__eyes ellipse {
+  fill: var(--ink);
+}
+
+.ui-twinkle__eyes-closed path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.ui-twinkle__smile {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+.ui-twinkle__mouth-o {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+
+.ui-twinkle__bandage {
+  fill: #fff;
+  stroke: #d69e2e;
+  stroke-width: 2;
+}
+
+.ui-twinkle__bandage-pad {
+  fill: #fbe08f;
+  opacity: 0.7;
+}
+
+.ui-twinkle--bounce {
+  animation: ui-twinkle-bounce 900ms ease-in-out infinite;
+}
+
+@keyframes ui-twinkle-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+/* ---------- BigButton ---------- */
+.ui-bigbutton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 88px;
+  padding: 0 36px;
+  border: none;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  font-family: inherit;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 70ms ease, box-shadow 70ms ease, filter 120ms ease;
+}
+
+.ui-bigbutton .ui-icon {
+  font-size: 1.2em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ui-bigbutton__label {
+  display: block;
+}
+
+.ui-bigbutton--go {
+  background: var(--grass);
+  color: #fff;
+}
+
+.ui-bigbutton--primary {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+
+.ui-bigbutton--quiet {
+  background: #fff;
+  color: var(--ink);
+  border: 3px solid #e5e7eb;
+}
+
+.ui-bigbutton:hover {
+  filter: brightness(1.04);
+}
+
+.ui-bigbutton:active {
+  transform: translateY(6px);
+  box-shadow: 0 2px 0 rgba(31, 41, 51, 0.18);
+}
+
+.ui-bigbutton:disabled {
+  opacity: 0.5;
+  cursor: default;
+  box-shadow: none;
+}
+
+.ui-bigbutton--xl {
+  min-height: 140px;
+  padding: 0 52px;
+  font-size: 44px;
+  gap: 18px;
+}
+
+/* ---------- Tile ---------- */
+.ui-tile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  text-align: left;
+  font-family: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.ui-tile__pic {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  flex: none;
+  overflow: hidden;
+  background: #eef2f7;
+}
+
+.ui-tile__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.ui-tile__ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 96px;
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 3px 0 rgba(31, 41, 51, 0.15);
+}
+
+.ui-tile__ph--sky {
+  background: linear-gradient(135deg, var(--sky) 0%, var(--primary) 100%);
+}
+.ui-tile__ph--grass {
+  background: linear-gradient(135deg, #8fd6a9 0%, var(--grass) 100%);
+}
+.ui-tile__ph--berry {
+  background: linear-gradient(135deg, #f493a4 0%, var(--berry) 100%);
+}
+.ui-tile__ph--sun {
+  background: linear-gradient(135deg, #fbe08f 0%, var(--sun) 100%);
+}
+
+.ui-tile__badge {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--grass);
+  border: 4px solid #fff;
+  box-shadow: 0 4px 0 rgba(31, 41, 51, 0.2);
+}
+
+.ui-tile__title {
+  flex: 1 0 auto;
+  padding: 14px 22px 22px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* clamp lives on an inner span: -webkit-box is blockified away on flex items */
+.ui-tile__title-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ui-tile:hover,
+.ui-tile:focus-visible {
+  transform: translateY(-6px);
+  box-shadow: 0 14px 0 rgba(31, 41, 51, 0.18), 0 0 0 6px var(--sun);
+  outline: none;
+}
+
+/* ---------- HomeButton ---------- */
+.ui-homebutton {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 50;
+  width: 88px;
+  height: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 150ms ease, transform 70ms ease, box-shadow 70ms ease;
+}
+
+.ui-homebutton:hover,
+.ui-homebutton:focus-visible {
+  opacity: 1;
+}
+
+.ui-homebutton:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 rgba(31, 41, 51, 0.18);
+}
+
+/* ---------- ProgressBar ---------- */
+.ui-progress {
+  position: relative;
+  height: 28px;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
+  min-width: 200px;
+}
+
+.ui-progress__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--grass);
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.38) 0 12px,
+    rgba(255, 255, 255, 0) 12px 24px
+  );
+  background-size: 34px 34px;
+  animation: ui-stripes 900ms linear infinite;
+  transition: width 200ms ease;
+}
+
+@keyframes ui-stripes {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 34px 0;
+  }
+}
+
+.ui-progress--indeterminate .ui-progress__fill {
+  width: 38%;
+  animation: ui-stripes 900ms linear infinite, ui-sweep 1600ms ease-in-out infinite;
+}
+
+@keyframes ui-sweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+/* ---------- Gallery page ---------- */
+.ui-gallery {
+  min-height: 100vh;
+  background: var(--bg);
+  padding: 128px 32px 64px;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.ui-gallery__h1 {
+  margin: 0 0 8px;
+  font-size: 48px;
+  font-weight: 800;
+}
+
+.ui-gallery__lede {
+  margin: 0 0 40px;
+  font-size: 24px;
+  color: var(--muted);
+}
+
+.ui-gallery__section {
+  margin: 0 0 48px;
+}
+
+.ui-gallery__h2 {
+  margin: 0 0 18px;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.ui-gallery__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.ui-gallery__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 620px;
+}
+
+.ui-gallery__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 32px;
+}
+
+.ui-gallery__caption {
+  font-size: 22px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-twinkle--bounce,
+  .ui-progress__fill,
+  .ui-progress--indeterminate .ui-progress__fill {
+    animation: none;
+  }
+  .ui-bigbutton,
+  .ui-tile,
+  .ui-homebutton {
+    transition: none;
+  }
+}
