@@ -5,7 +5,8 @@ import type { GameRuntime } from './types';
 const builders = new Map<GameRuntime, Builder>();
 export function registerBuilder(b: Builder): void { builders.set(b.kind, b); }
 export function getBuilder(kind: GameRuntime): Builder | undefined { return builders.get(kind); }
-export async function startInstall(recipe: Recipe): Promise<string> { throw new Error(`installer not implemented: ${recipe.id}`); }
+export interface StartInstallOptions { localFiles?: Map<string, File> }
+export async function startInstall(recipe: Recipe, opts: StartInstallOptions = {}): Promise<string> { void opts; throw new Error(`installer not implemented: ${recipe.id}`); }
 export async function pauseInstall(gameId: string): Promise<void> { void gameId; }
 export async function resumeInstall(gameId: string): Promise<void> { void gameId; }
 export async function cancelInstall(gameId: string): Promise<void> { void gameId; }

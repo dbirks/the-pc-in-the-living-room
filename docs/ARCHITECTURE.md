@@ -91,7 +91,7 @@ add-search-input, add-search-result-<identifier>, install-state, install-resume.
 ## Install pipeline (src/lib/installer.ts)
 
 ```ts
-startInstall(recipe: Recipe): Promise<string>        // gameId (= recipe.id); creates games(status installing) + installs rows,
+startInstall(recipe: Recipe, opts?: {localFiles?: Map<string, File>}): Promise<string>      // gameId (= recipe.id); creates games(status installing) + installs rows,
                                                      // runs in background; idempotent if already installing/ready
 pauseInstall(gameId), resumeInstall(gameId), cancelInstall(gameId /* removes files+rows */)
 resumeInterruptedInstalls(): Promise<void>            // on app start: installs in downloading/verifying/building → resume
