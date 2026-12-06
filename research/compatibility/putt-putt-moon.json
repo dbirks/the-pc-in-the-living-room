@@ -1,0 +1,87 @@
+{
+  "gameId": "putt-putt-moon",
+  "title": "Putt-Putt Goes to the Moon (1993, Humongous Entertainment)",
+  "edition": {
+    "name": "Putt-Putt Goes to the Moon (DOS, SCUMM HE v2)",
+    "year": 1993,
+    "platform": "MS-DOS (also Windows 3.x 1993, Windows 1995, Mac 1995, 3DO 1994)",
+    "language": "en",
+    "publisher": "Humongous Entertainment"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "PUTTMOON-DOS",
+      "files": [
+        {
+          "name": "PUTTMOON.zip",
+          "size": 11636885,
+          "sha1": "cfa8a37a11e05b15ed495dbe7cb1c17ee59b545b"
+        }
+      ],
+      "notes": "DOS floppy/HD copy, emulator=dosbox, emulator_start=PUTTMOON.BAT. ZIP (11,636,885 B) contains exactly the 6 files ScummVM needs for the DOS release: PUTTMOON.BRS/.DRV/.HE0/.HE1/.TLK + PUTTMOON.INI + launcher BAT (8 entries)."
+    },
+    {
+      "kind": "archive",
+      "identifier": "puttmoon9395",
+      "files": [
+        {
+          "name": "PUTTMOON.ISO",
+          "size": 185307136,
+          "sha1": "53b58fe335420194ab5ce61630d7ccf72c7052d0"
+        }
+      ],
+      "notes": "CD-ROM version ISO, 185,307,136 B (data + Redbook audio; use the floppy/HD image for a first ScummVM run, the CD for talking-Polly/CD audio fidelity)."
+    }
+  ],
+  "runtime": {
+    "candidate": "scummvm",
+    "guestOs": null,
+    "notes": "ScummVM id scumm:puttmoon, engine SCUMM (HE v2), support level 'Excellent' on the 2026.4.0 compatibility chart, supported since ScummVM 0.7.0. Requires PUTTMOON.BRS/DRV/HE0/HE1/TLK (DOS) or BRS/HE0-HE4 (Windows); official DOS demo uses moondemo.drv/he0/he1/tlk (demo ZIP 1,258,407 B from downloads.scummvm.org) - a freely redistributable C2 fixture."
+  },
+  "install": {
+    "steps": [
+      "No installer for ScummVM: place the 5 DOS data files in a directory, add the game, ScummVM detects the HE engine from PUTTMOON.HE0/HE1.",
+      "For the DOSBox path instead: run PUTTMOON.BAT from the image (writes PUTTMOON.INI next to the data).",
+      "Verify at C3/C4 with the official demo first (dialogue + audio + mouse)."
+    ],
+    "executable": null
+  },
+  "saves": {
+    "native": "unknown",
+    "location": null,
+    "notes": "ScummVM provides save/load for this game (its own save format; engines/scumm/saveload.cpp contains the note 'We (deliberately) broke HE savegame compatibility at some point', i.e. the engine does carry the Humongous native save format). Whether the unmodified 1993 DOS executable offered in-game slots needs a C5 test on real media; PCGamingWiki lists no save-game data location for this title."
+  },
+  "level": "C1",
+  "evidence": [
+    {
+      "date": "2026-07-09",
+      "what": "Read live Archive metadata for PUTTMOON-DOS and puttmoon9395; listed PUTTMOON.zip remotely (8 entries) to confirm the exact data-file set.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Checked the ScummVM wiki game page for the required data-file list per platform (DOS / Windows / 3DO / demos) and the compatibility chart for scumm:puttmoon.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "HEAD request to the official ScummVM demo download for size confirmation.",
+      "by": "research-editions"
+    }
+  ],
+  "knownIssues": [
+    "Three different data-file sets exist (DOS 5 files, Windows 7 files, 3DO .DMU): a scan must not treat them as one edition.",
+    "CD audio version needs a mixed-mode image; an ISO drops the audio tracks.",
+    "Floppy image (PUTTMOON.zip) contains no CD audio; verify speech/music expectations before certifying C4."
+  ],
+  "references": [
+    "https://www.scummvm.org/compatibility/2026.4.0/scumm:puttmoon/",
+    "https://wiki.scummvm.org/index.php?title=Putt-Putt_Goes_to_the_Moon",
+    "https://archive.org/metadata/PUTTMOON-DOS",
+    "https://archive.org/metadata/puttmoon9395",
+    "https://downloads.scummvm.org/frs/demos/scumm/he/puttmoon-dos-demo-us.zip",
+    "https://www.pcgamingwiki.com/wiki/Putt-Putt_Goes_to_the_Moon",
+    "https://github.com/scummvm/scummvm/blob/master/engines/scumm/saveload.cpp"
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "gameId": "math-blaster-4-6",
+  "title": "Math Blaster 'Ages 4-6' (Davidson)",
+  "edition": {
+    "name": "Math Blaster Ages 4-6 v1.0.2c (rebrand of Math Blaster Jr., 1996)",
+    "year": 1997,
+    "platform": "Windows 95/98 (32-bit; the disc ships a 16-bit MBA4_6.DLL shim, and one retailer catalogue also lists Windows 3.1)",
+    "language": "en",
+    "publisher": "Davidson & Associates"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "math-blaster-ages-4-6",
+      "files": [
+        {
+          "name": "Math Blaster - Ages 4-6 (USA).bin",
+          "size": 302963472,
+          "sha1": "25a5f249a1bc88d1117248c238b591cf5c8f78cd"
+        },
+        {
+          "name": "Math Blaster - Ages 4-6 (USA).cue",
+          "size": 118,
+          "sha1": "004a27ad00f6e795667c74fb003455309dd65e9f"
+        }
+      ],
+      "notes": "Redump-style BIN/CUE dump of the retail 'Math Blaster: Ages 4-6 Version 1.0C' CD-ROM (302,963,472 B + 118 B cue) with booklet scans; the item description says 'CD-ROM for Windows & Macintosh', i.e. a hybrid disc."
+    },
+    {
+      "kind": "archive",
+      "identifier": "mb-46",
+      "files": [
+        {
+          "name": "MB_46.iso",
+          "size": 90447872,
+          "sha1": "e806878524273ba235ba9df548ae34dcf6ebb61d"
+        }
+      ],
+      "notes": "Data-track ISO of the same product, 90,447,872 B. Parsed the ISO root over HTTP Range: SETUP.EXE (44,928 B), AUTORUN.INF (open=teaser.exe), MBJR32.EXE (396,288 B), MBA4_6.DLL, MBA4_632.DLL, MBJR.RES (64,671,478 B), MBJR.BAP, DATA.Z, README.TXT (11,546 B), MANUAL.PDF, ACROBAT/, plus the Davidson Atlas/RealKeeper runtime (ATLASRES.DLL, ATMSG32.DLL, ATRES32.DLL, ATSND32.DLL, ATSND4.DLL, ATSPY.DLL, ATSPY32.DLL, RK32.DLL, RKEEPER4.DLL)."
+    },
+    {
+      "kind": "archive",
+      "identifier": "math-blaster-jr",
+      "files": [
+        {
+          "name": "Math Blaster Jr. (USA).7z",
+          "size": 210315362,
+          "sha1": "536750c19907da2d521e7eb9cc0f871f23e3db78"
+        }
+      ],
+      "notes": "The 1996 original 'Math Blaster Jr.' BIN/CUE in 7z (210,315,362 B), ISBN 0-7849-0933-4 - the same content under the earlier box."
+    }
+  ],
+  "runtime": {
+    "candidate": "v86",
+    "guestOs": "Win95",
+    "notes": "README.TXT is explicit: 'Davidson's Math Blaster Ages 4-6 for Windows 95/98, Version 1.0.2c'; the main binary is 32-bit (MBJR32.EXE) with InstallShield 3 32-bit setup files. So a Win9x guest (v86 or js-dos Sockdrive) is required, unlike the DOS/Win3.1 titles. A Steam DOSBox+Win3.1 compatibility guide reports 'Davidson Math Blaster Jr = Runs Well' under Windows 3.1 on DOSBox, and Eli's catalogue lists Win 3.1 requirements (486-33/8 MB/2x CD/SVGA 256) - so a 16-bit path may exist for the 1996 Jr. release; resolve at C3 by actually launching MBA4_6/MBJR under Win 3.1."
+  },
+  "install": {
+    "steps": [
+      "Insert disc; Autorun starts TEASER.EXE, or run D:\\setup.exe (README.TXT, Windows 95/98).",
+      "InstallShield 3 setup; uninstall entry is 'unInstallSHIELD' in the program group.",
+      "Optionally install the bundled Acrobat Reader (D:\\acrobat\\setup.exe) for the printable Activity Books/MANUAL.PDF.",
+      "Launch the installed Math Blaster Ages 4-6 shortcut (MBJR32.EXE).",
+      "Exit with the documented childproof combination Ctrl-Q / Alt-F4 / Esc (no in-game menus)."
+    ],
+    "executable": "MBJR32.EXE"
+  },
+  "saves": {
+    "native": "unknown",
+    "location": null,
+    "notes": "The disc ships Davidson's RealKeeper runtime (RKEEPER4.DLL + RK32.DLL), the 1996-98 Davidson/JumpStart child-profile and progress-record system, so multi-child records and printable certificates exist in the product; the on-disk location/format of those records was NOT verified and needs a C5 install test (check the install folder and the HKLM\\...\\Davidson keys). Eli's/box text also documents 'Printable award certificates', which implies persisted per-child progress."
+  },
+  "level": "C1",
+  "evidence": [
+    {
+      "date": "2026-07-09",
+      "what": "Live Archive metadata for 3 items (bin/cue + ISO + Jr. 7z) with sizes/sha1.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Range-parsed MB_46.iso (first 4 MB) and read its README.TXT (11,546 B) and AUTORUN.INF to get the installer, executable, version string and exit keys.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Cross-checked the alias chain: Wikipedia 'Math Blaster Jr.' (1996, Windows/Mac) rebranded as 'Math Blaster ages 4-6' (fandom, Davidson) and the Redump-style item title 'Version 1.0C'.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Retailer/catalogue requirement sheet: Win 3.1 and Win 95 both listed, 486-33, 8 MB RAM, 2x CD, SVGA 256 colour (Eli's Software Encyclopedia).",
+      "by": "research-editions"
+    }
+  ],
+  "knownIssues": [
+    "Edition ambiguity resolved only partially: 'Math Blaster Jr.' (1996) and 'Math Blaster Ages 4-6' (1997 rebrand) are the same content; a parent's box could be either, and both use the same MBJR32.EXE. The deciding evidence is the ISBN/UPC on the box (0-7849-0933-4 / 051581-09334 vs the 1997 Ages numbering) or the version string in README.TXT.",
+    "Do NOT confuse with the 1999-2002 'Math Blaster 1st/2nd/3rd/5th Grade' line (different product, Win98/ME era) or with Mega Math Blaster / Ages 6-9.",
+    "32-bit Win95 guest means the DOSBox-X Windows 3.1 plan does not cover this title.",
+    "CD contains Acrobat Reader; the print kit is irrelevant for a 7-year-old but adds install steps to skip."
+  ],
+  "references": [
+    "https://archive.org/metadata/math-blaster-ages-4-6",
+    "https://archive.org/metadata/mb-46",
+    "https://archive.org/metadata/math-blaster-jr",
+    "https://en.wikipedia.org/wiki/Math_Blaster_Jr.",
+    "https://mathblaster.fandom.com/wiki/Math_Blaster_ages_4-6",
+    "https://elisoftware.org/wiki/Math_Blaster_Ages_4-6_(PC_and_Mac,_CD-ROM)_Davidson_-_1998_USA,_Canada_Release",
+    "https://steamcommunity.com/sharedfiles/filedetails/?id=573312915"
+  ]
+}

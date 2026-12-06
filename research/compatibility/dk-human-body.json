@@ -1,0 +1,137 @@
+{
+  "gameId": "dk-human-body",
+  "title": "DK human-body title (1994 Ultimate / 2.0 / My Amazing)",
+  "edition": {
+    "name": "UNRESOLVED - primary candidate: The Ultimate Human Body 2.0 (1996); alternatives: The Ultimate Human Body (1994), My Amazing Human Body (1997)",
+    "year": 1996,
+    "platform": "Windows 3.1/95 (2.0); Windows 95 only (My Amazing Human Body); Windows 3.1 on 386SX-25/33 (1994 original)",
+    "language": "en",
+    "publisher": "Dorling Kindersley Multimedia / DK Interactive Learning"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "DKMMBODY",
+      "files": [
+        {
+          "name": "DKMMBODY.ISO",
+          "size": 498008064,
+          "sha1": "da1478530ea952237af73411b3cb22816b63cc90"
+        }
+      ],
+      "notes": "Ultimate Human Body 2.0 (1996) ISO, 498,008,064 B. Range-parsed ISO root: AUTORUN.EXE/AUTORUN.INF, SETUP via DKSETUP/, README.WRI, plus QuickTime movies at the root (QFTE1P1V.MOV, QFTE1P2V.MOV, QFTE1P3V.MOV) -> the 2.0 Windows build needs QuickTime for Windows."
+    },
+    {
+      "kind": "archive",
+      "identifier": "dkmmbodyv20",
+      "files": [
+        {
+          "name": "DKMMBODY.bin",
+          "size": 699190800,
+          "sha1": "6dbd70039d27bb1a5348ae7d478f795d32284420"
+        },
+        {
+          "name": "DKMMBODY.cue",
+          "size": 97,
+          "sha1": "c72f28af1eaed1fa89bcb63811321f32568207c4"
+        }
+      ],
+      "notes": "Alternative 2.0 dump with mastering codes (SONOPRESS ROM S-2373 B, IFPI L024), BIN 699,190,800 B - includes audio track(s), i.e. the 2.0 disc is mixed-mode."
+    },
+    {
+      "kind": "archive",
+      "identifier": "ultimate-human-body-2.0",
+      "files": [
+        {
+          "name": "Ultimate Human Body 2.0, The (1996)(Dorling Kindersley).iso",
+          "size": 495175680,
+          "sha1": "0f98f12056543bfc6bd4cafba87ea1fd88fe7213"
+        }
+      ],
+      "notes": "Third 2.0 dump, 495,175,680 B, described as 'Educational multimedia CD-ROM for Windows 3.1/95'."
+    },
+    {
+      "kind": "archive",
+      "identifier": "DKMMTUHB",
+      "files": [
+        {
+          "name": "DKMMTUHB.ISO",
+          "size": 283084800,
+          "sha1": "14670c505eda3ceed65056dddbf041df71c021cf"
+        }
+      ],
+      "notes": "The Ultimate Human Body v1.0 (1994) ISO, 283,084,800 B. Range-parsed root: SETUP.EXE (16,028 B) at the root, DKSETUP/, DKSTP/, DKCODE/, COPO/, NAV/, MISC/, EMG1-5, GLB1-9 and SMB*/SM* body-part folders; no QuickTime movies at the root (still needs the DK player)."
+    },
+    {
+      "kind": "archive",
+      "identifier": "DKMMMAHB",
+      "files": [
+        {
+          "name": "DKMMMAHB.iso",
+          "size": 624304128,
+          "sha1": "7b5cdb440af983b06fc683b78783260184857a14"
+        }
+      ],
+      "notes": "My Amazing Human Body (1997) ISO, 624,304,128 B. Range-parsed root: SETUP.EXE (11,520 B), AUTORUN.EXE, DKSETUP/, WAIMRES/, SUPPORT/, ONLINE/, SAMPLER/, README.WRI and one monolithic MAHB.MNG (437,397,634 B) media archive. Item reviews report it will not start on Windows 10 and need a 'DK Windows XP patch' (separate Archive item dorling-kindersley-window-xp-patch-update), and that clicking the start dialog fails in a Windows 95 VM."
+    }
+  ],
+  "runtime": {
+    "candidate": "jsdos-dosboxx",
+    "guestOs": "Win3.1",
+    "notes": "Candidate runtime is edition-dependent: the 1994 original and 2.0 (1996) are Windows 3.1/95 titles and fit the DOSBox-X + Win 3.1 plan (2.0 also needs QuickTime for Windows); My Amazing Human Body (1997) is Windows 95-only with a 437 MB single-file media archive and therefore needs the Win9x guest path (v86 or Sockdrive) plus far more disk. Decide after the edition question is settled."
+  },
+  "install": {
+    "steps": [
+      "All three are 'insert disc, run SETUP.EXE (or AUTORUN.EXE)' Windows installs that copy a subset and keep the disc in the drive - confirm per edition at C2/C3.",
+      "1994 original: SETUP.EXE at disc root, DK's own player installed to C:\\, disc stays mounted.",
+      "2.0: AUTORUN.EXE + DKSETUP; needs QuickTime for Windows for the root .MOV files and 22 MB disk per the contemporary German review.",
+      "My Amazing Human Body: SETUP.EXE + DKSETUP; Win95/98 only, 12 MB RAM, ~26 MB install, and the community XP patch is required even on modern Windows.",
+      "Verify the exact edition from the user's own disc label/ISBN before writing a recipe."
+    ],
+    "executable": null
+  },
+  "saves": {
+    "native": "unknown",
+    "location": null,
+    "notes": "None of the three titles is documented as having child progress saves: the 1994/2.0 products are reference/browsing titles (guided tours, quizzes) and My Amazing Human Body is an interactive explorer. No 'saved game' feature was found in any source consulted, and no user-profile files were identified in the disc roots. Marked unknown; a C5 test must distinguish 'bookmark/last page' state from a real per-child save."
+  },
+  "level": "C1",
+  "evidence": [
+    {
+      "date": "2026-07-09",
+      "what": "Live Archive metadata for 6 DK items (three editions, sizes/sha1).",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Range-parsed the ISO roots of DKMMTUHB.ISO (1994), DKMMBODY.ISO (2.0) and DKMMMAHB.iso (My Amazing) to recover installer names, disc layout and QuickTime dependency; also read the 2.0 mastering codes from dkmmbodyv20.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Requirement sheets: 1994 = 386SX/25-33, 4 MB RAM, CD-ROM, sound card, SVGA 256 colour, Windows 3.1 (library catalogue + Eli's); 2.0 = Win 3.x/95, 8 MB RAM (12 MB recommended for Win95), 640x480 256 colour, 8-bit sound, 2x CD, 22 MB disk (Future Media review) and 486DX2/33+ per the DK reseller sheet; My Amazing = 486/66, Windows 95+, 12 MB RAM, 26 MB disk, 640x480 256 colour (reseller sheet).",
+      "by": "research-editions"
+    }
+  ],
+  "knownIssues": [
+    "THREE editions, still unresolved. Decide by the disc the family owns: box title + copyright year, ISBN/UPC, or the mastering SID on the inner ring. Practical tell for software: the 1997 title has one giant MAHB.MNG data file and Win95-only setup; 2.0 has root .MOV QuickTime files; the 1994 title has SETUP.EXE + GLB*/SMB* folders.",
+    "'The Ultimate Human Body' and 'My Amazing Human Body' are different products by different DK imprints (Multimedia vs Interactive Learning); the catalog's remembered '1995 DK human body' matches none of them exactly.",
+    "My Amazing Human Body has 437 MB in one file: whole-image copying on a Pi may be impractical.",
+    "DK shipped a Windows XP patch for its MM titles (Archive item dorling-kindersley-window-xp-patch-update), which shows the 1997 title is fragile outside Win95/98.",
+    "2.0 is advertised as ages 10+ - possibly too advanced for a 7-8 year old target user."
+  ],
+  "references": [
+    "https://archive.org/metadata/DKMMBODY",
+    "https://archive.org/metadata/dkmmbodyv20",
+    "https://archive.org/metadata/ultimate-human-body-2.0",
+    "https://archive.org/metadata/DKMMTUHB",
+    "https://archive.org/metadata/DKMMMAHB",
+    "https://archive.org/metadata/dorling-kindersley-window-xp-patch-update",
+    "https://elisoftware.org/wiki/Ultimate_Human_Body_(PC,_CD-ROM)_DK_Multimedia_-_1994_USA,_Canada_Release",
+    "https://camden.spydus.co.uk/cgi-bin/spydus.exe/ENQ/WPAC/BIBENQ?BRN=1947142&SETLVL=",
+    "https://future-media.univie.ac.at/body2.htm",
+    "https://www.brain-mart.com/ultimate_body.html",
+    "https://www.brain-mart.com/amazing_humanbody.html",
+    "https://www.mobygames.com/game/221807/the-ultimate-human-body-20/"
+  ]
+}

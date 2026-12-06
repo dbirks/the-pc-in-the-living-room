@@ -1,0 +1,106 @@
+{
+  "gameId": "msb-solar-system",
+  "title": "The Magic School Bus Explores the Solar System (Windows 3.1 era)",
+  "edition": {
+    "name": "Scholastic's The Magic School Bus Explores the Solar System v1.0 (Windows 16-bit)",
+    "year": 1994,
+    "platform": "Windows 3.1 or later (incl. Windows 95/NT 3.51); Mac LC 550 version exists",
+    "language": "en",
+    "publisher": "Microsoft (developed by Music Pen)"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "SOLARSYS_WIN",
+      "files": [
+        {
+          "name": "SOLARSYS.zip",
+          "size": 140708650,
+          "sha1": "6d517524ce73ed52dc4bb07ad92c048107c3f7a4"
+        }
+      ],
+      "notes": "Installed/hard-drive copy (ZIP 140,708,650 B, 195 entries): SETUP.EXE (600,464 B) + MSBSOLAR/ tree with MSBSOLAR.EX_, KIDSCAT.EXE, MSBSOLAR.DLL/.MDF/.TDF, MSBSOLAR/SYSTEM/MSBSOLAR.INI and a bundled WinG + Video-for-Windows runtime (WING.DLL, WING32.DLL, WINGDE.DLL, MSVIDEO.DLL, AVIFILE.DLL, IR32.DLL, IR21_R.DLL, ACMCMPRS.DLL, MPLAYER.EXE). Item warns the bundled DOSBox launcher only reaches the installer and then asks for a reboot (emulator_start=d:\\runapp SETUP.exe)."
+    },
+    {
+      "kind": "archive",
+      "identifier": "magic-school-bus-solar-system",
+      "files": [
+        {
+          "name": "MSBSOLAR.zip",
+          "size": 182682819,
+          "sha1": "58851f4b92f9eaa67ad426cfd1e09ce0ca6023e4"
+        }
+      ],
+      "notes": "Disc image (ZIP 182,682,819 B) containing MSBSOLAR.bin/.cue (300,825,504 B)."
+    },
+    {
+      "kind": "archive",
+      "identifier": "MSBSOLAR",
+      "files": [
+        {
+          "name": "MSBSOLAR.iso",
+          "size": 261912576,
+          "sha1": "050ee1ecdde192ca1a638e74b523b38427e5638c"
+        }
+      ],
+      "notes": "Alternative single-ISO dump, 261,912,576 B."
+    }
+  ],
+  "runtime": {
+    "candidate": "jsdos-dosboxx",
+    "guestOs": "Win3.1",
+    "notes": "16-bit Windows 3.1 application (Windows 95 also supported by the same disc). DOSBox-X documents running Windows 3.1/3.11 on its integrated DOS; the media needs a Windows 3.1 multimedia stack (VfW codecs + WinG + 256-colour SVGA) and a mounted CD at D:. Not a DOSBox-under-Windows scenario; js-dos DOS-only bundles are not enough."
+  },
+  "install": {
+    "steps": [
+      "Boot Windows 3.1 (or 95) guest with CD-ROM at D:, run <CD>:\\setup (Program Manager Run dialog per README.TXT).",
+      "Setup installs to C:\\MSKIDS\\MSBSOLAR and creates the 'Microsoft Kids' program group icons ('Magic School Bus - Solar System' starts the program).",
+      "Keep the disc inserted: C:\\MSKIDS\\MSBSOLAR\\MSBSOLAR.INI [Media] points cmf1 at D:\\MSBSOLAR\\MSBSOLAR.CMF and root1 at D:\\MSBSOLAR\\ (only MSBAMB.CMF is installed locally).",
+      "Check Msbsolar.ini [Media] mdf/cmf paths after any drive-letter change (KB Q151732).",
+      "Verify at C4: opening and planet-transition AVI clips need 'vids:msvc' / 'cvid' / 'iv32' codecs (KB Q151433)."
+    ],
+    "executable": "MSBSOLAR.EXE (shipped compressed as MSBSOLAR.EX_; launched from the Microsoft Kids group, with KIDSCAT.EXE as the Kids Catalog shell)"
+  },
+  "saves": {
+    "native": "no",
+    "location": null,
+    "notes": "Microsoft KB Q140768: exiting via the Quit bell 'saves' nothing - 'There is no way to save a game in Magic School Bus Explores the Solar System.' Any Resume for this title must be an exact machine snapshot (v86/DOSBox-X save), not a file copy."
+  },
+  "level": "C1",
+  "evidence": [
+    {
+      "date": "2026-07-09",
+      "what": "Listed SOLARSYS.zip remotely (195 entries) to recover the install layout, executable, ini files and bundled WinG/VfW runtime.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Read Microsoft KB Q151732 (default folder C:\\Mskids\\Msbsolar + Msbsolar.ini [Media] keys), Q151433 (vids:msvc codec error), Q163427 (Solar will launch from a removable-drive install) and Q140768 (no save).",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Read the Microsoft product catalogue requirement sheet (486SX/33, Windows 3.1 or later / NT 3.51+, 6 MB disk, 8 MB RAM for Win95, double-speed CD, Super VGA 256-colour).",
+      "by": "research-editions"
+    }
+  ],
+  "knownIssues": [
+    "No native save (see saves.notes) - the hardest persistence case in the P0 set.",
+    "Requires Video for Windows codecs (msvc/cvid/iv32) and WinG; the archive 'installer only, asks to reboot' review shows the naive DOSBox path fails.",
+    "Msbsolar.ini asks for ~5.5 MB free memory and low GDI/User resources (KbMemoryMin=5500, PcGDIMin=17, PcUserMin=14): tight for a Win 3.1 guest.",
+    "Mixed-mode disc; data-only ISO conversion loses nothing here (Solar is data-only per the dumps) but verify CD audio absence at C2.",
+    "Later repackagings exist (1995/1996 'Microsoft Home' relabel, Latin-American dump); editions must not be merged."
+  ],
+  "references": [
+    "https://archive.org/metadata/SOLARSYS_WIN",
+    "https://archive.org/metadata/magic-school-bus-solar-system",
+    "https://archive.org/metadata/MSBSOLAR",
+    "https://jeffpar.github.io/kbarchive/kb/151/Q151732/",
+    "http://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC1/DESKAPPS/HOMEAPPS/KB/Q151/4/33.TXT",
+    "http://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC1/DESKAPPS/HOMEAPPS/KB/Q140/7/68.TXT",
+    "http://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC1/DESKAPPS/HOMEAPPS/KB/Q163/4/27.TXT",
+    "https://floogulinc.com/ms-cd-sampler-catalog/catalog/products/msbsolar/default.htm",
+    "https://www.mobygames.com/game/81741/scholastics-the-magic-school-bus-explores-the-solar-system/",
+    "https://github.com/joncampbell123/dosbox-x/wiki/Guide:Installing-Windows-3.1x"
+  ]
+}

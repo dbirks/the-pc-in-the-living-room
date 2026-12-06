@@ -1,0 +1,124 @@
+{
+  "gameId": "msb-ocean",
+  "title": "The Magic School Bus Explores the Ocean (1995, Windows 3.1/95)",
+  "edition": {
+    "name": "Scholastic's The Magic School Bus Explores the Ocean v1.0/v1.01 (Windows)",
+    "year": 1995,
+    "platform": "Windows 3.1 or later (Win95 autorun supported), DOS 5.0+ host, mixed-mode CD",
+    "language": "en",
+    "publisher": "Microsoft (developed by Music Pen)"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "mseo-101-01",
+      "files": [
+        {
+          "name": "MSEO101__01.BIN",
+          "size": 425269824,
+          "sha1": "97a8343b4615fc477f0b2250d743ab345a639420"
+        },
+        {
+          "name": "MSEO101__01.CUE",
+          "size": 628,
+          "sha1": "ea2e5a13c3aa709a77caee164cc889665d893b03"
+        }
+      ],
+      "notes": "v1.01 disc: BIN 425,269,824 B + CUE. Multi-track session image (8 tracks)."
+    },
+    {
+      "kind": "archive",
+      "identifier": "magic-school-bus-ocean",
+      "files": [
+        {
+          "name": "MSEO101__01.zip",
+          "size": 321422934,
+          "sha1": "a47c60c5c7d40dcbd8ff67cf34770675c0759410"
+        }
+      ],
+      "notes": "v1.01 as per-track ZIP (321,422,934 B): 'MSEO101__01 (Track 1).bin' 310,360,512 B + 7 audio track BINs + .cue - the layout to prefer for mixed-mode mounting."
+    },
+    {
+      "kind": "archive",
+      "identifier": "magic-school-bus-ocean-alt",
+      "files": [
+        {
+          "name": "MSEO100__01.zip",
+          "size": 321398099,
+          "sha1": "c8b342b5bb9c6bc99456fe238603591bc713ac07"
+        }
+      ],
+      "notes": "v1.0 disc (321,398,099 B), same per-track layout - the version pair matters because the catalog note reports a v1.0 caching problem; keep both dumps distinct."
+    },
+    {
+      "kind": "archive",
+      "identifier": "TheMagicSchoolBusExploresTheOcean",
+      "files": [
+        {
+          "name": "The Magic School Bus Explores the Ocean.iso",
+          "size": 270077952,
+          "sha1": "4335cabd0a6cf1f87a5f67c55ef840c871cd72e8"
+        }
+      ],
+      "notes": "Single data-track ISO (270,077,952 B, volume label MSEO101__01). Verified layout by reading the ISO 9660 root directory over HTTP Range: AUTORUN.INF, BAND.INI, BANDDLL.DLL, MIDIDLL.DLL, KIDSCAT/, MSBOCEAN/ (numbered scene folders of BD*.PAG/PFL/GVD/AVI/WAV), MSBSEA.HLP, README.TXT, SETUP.EXE (196,432 B), SETUP.HLP, VFW/ (Video for Windows 1.1 components as .DL_/.EX_ cabinets)."
+    }
+  ],
+  "runtime": {
+    "candidate": "jsdos-dosboxx",
+    "guestOs": "Win3.1",
+    "notes": "Windows 3.1+ app; autorun.inf starts MSBOcean\\0\\bd9.exe with @\\MSBOcean\\stpstub.ini and uses icon MSBOcean\\msbsea.ex_, so the executable to run after setup is msbsea.exe. Mixed-mode CD (7 Redbook audio tracks) means CD audio + VfW video must both work; README requires 'ability to play CD audio through sound card'."
+  },
+  "install": {
+    "steps": [
+      "Windows 3.1: Program Manager -> Run -> D:\\setup. Windows 95: autorun starts setup automatically (README.TXT).",
+      "Installs to C:\\MSKids\\MSBOcean (System subfolder + FC cache folder). Band.ini [init] main=>C:\\MSKids\\MSBOcean\\System\\FC\\;!C:\\MSKids\\MSBOcean\\System\\;!D:\\MSBOcean\\; and user=>C:\\MSKids\\MSBOcean\\System\\ (KB Q147276).",
+      "Fix the CD letter in Band.ini if the guest drive differs; MSCDEX 2.2+ and 6 MB free disk required.",
+      "Launch from the MSKIDS group icon ('Magic School Bus - Ocean'); note KB Q163427: Ocean will NOT run from a removable-drive install.",
+      "Create a diver's licence at the beach, use in-game Save Game, and exit via the in-game Quit so the slot is written."
+    ],
+    "executable": "msbsea.exe (autorun stub: MSBOcean\\0\\bd9.exe)"
+  },
+  "saves": {
+    "native": "yes",
+    "location": "C:\\MSKids\\MSBOcean (divers'-licence / player records as Berkeley-DB triplets bd#####.gvd + .pag + .str; user data dir per Band.ini user=>C:\\MSKids\\MSBOcean\\System\\)",
+    "notes": "Explicit save-game slots (KB Q140768: Quit -> Save Game -> click a box). Named players are 'divers' licences'; KB Q150414 documents deleting them by removing the matching bd#####.gvd/.pag/.str triplets from the install folder - i.e. progress is per-player files inside the install tree, which a browser runtime can capture with a filesystem snapshot. A reviewer on real hardware reported the licence/slot flow misbehaving without CD audio, so verify saves at C5 with audio present."
+  },
+  "level": "C1",
+  "evidence": [
+    {
+      "date": "2026-07-09",
+      "what": "Read live metadata for 4 Ocean items (v1.0 vs v1.01 dumps, sizes, sha1).",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Parsed the ISO 9660 root directory of TheMagicSchoolBusExploresTheOcean over HTTP Range (first 4 MB + the 8,590 B README.TXT extent) to recover the disc layout, AUTORUN.INF command line and setup/README text.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Read Microsoft KB Q140768 (save flow), Q147276 (Band.ini paths incl. user= dir), Q150414 (licence files bd#####.gvd/.pag/.str), Q163427 (removable drive), Q146602 (Ensoniq Soundscape hang).",
+      "by": "research-editions"
+    }
+  ],
+  "knownIssues": [
+    "Mixed-mode CD: an ISO-only source has no CD audio; Archive reviews repeatedly report 'no music' / 'Out of parameter' errors from audio parameter conflicts when mounted as ISO.",
+    "v1.0 vs v1.01 dumps differ; catalog note claims a v1.0 disk-cache issue - re-test on v1.01.",
+    "Program must reside on a physical hard drive (KB Q163427): a RAM disk/overlay setup may refuse to start.",
+    "Requires 256 colours at 640x480; >256 colours harms performance.",
+    "Ensoniq Soundscape specific hang (KB Q146602) - irrelevant for emulated SB, but proves sound-driver fragility."
+  ],
+  "references": [
+    "https://archive.org/metadata/mseo-101-01",
+    "https://archive.org/metadata/magic-school-bus-ocean",
+    "https://archive.org/metadata/magic-school-bus-ocean-alt",
+    "https://archive.org/metadata/TheMagicSchoolBusExploresTheOcean",
+    "http://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC1/DESKAPPS/HOMEAPPS/KB/Q140/7/68.TXT",
+    "http://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC1/DESKAPPS/HOMEAPPS/KB/Q147/2/76.TXT",
+    "http://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC1/DESKAPPS/HOMEAPPS/KB/Q150/4/14.TXT",
+    "http://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC1/DESKAPPS/HOMEAPPS/KB/Q163/4/27.TXT",
+    "https://jeffpar.github.io/kbarchive/kb/146/Q146602/",
+    "https://floogulinc.com/ms-cd-sampler-catalog/catalog/products/msbocean/default.htm",
+    "http://redump.org/disc/43587/"
+  ]
+}

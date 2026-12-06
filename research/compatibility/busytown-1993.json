@@ -1,0 +1,90 @@
+{
+  "gameId": "busytown-1993",
+  "title": "Richard Scarry's Busytown (1993, DOS)",
+  "edition": {
+    "name": "Richard Scarry's Busytown v1.3 (CD-ROM)",
+    "year": 1993,
+    "platform": "MS-DOS",
+    "language": "en",
+    "publisher": "Paramount Interactive (developed by Novotrade International)"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "msdos_Richard_Scarrys_Busytown_1993",
+      "files": [
+        {
+          "name": "Richard_Scarrys_Busytown_1993.zip",
+          "size": 371423676,
+          "sha1": "4997dc98017326cd8bfc298450461bc26d9beaaf"
+        }
+      ],
+      "notes": "Emulation 'softwarelibrary' item, emulator=dosbox, emulator_start=Busytown/IAFIX.BAT. ZIP (371,423,676 B) holds Busytown/CD/BUSYTOWN.BIN (440,891,808 B, mixed-mode CD: track 1 MODE1/2352 + 13 audio tracks), Busytown/BUSYCD/{BUSYCD.BAT,BT.PRE}, dosbox.conf (DOSBox-ECE r4230, svga_s3, memsize=63, cycles=30000)."
+    },
+    {
+      "kind": "archive",
+      "identifier": "BusytownDOS",
+      "files": [
+        {
+          "name": "Busytown.zip",
+          "size": 81569867,
+          "sha1": "0306555d7b6c9a767c3da3be12f857c36eef307d"
+        }
+      ],
+      "notes": "Hard-drive-shaped copy (ZIP 81,569,867 B, 361 entries): BUSYCD/BUSYCD.BAT -> C:\\BUSYCD\\BUSYTOWN\\BUSYTOWN\\BUSYTOWN.EXE /pC:\\BUSYCD\\BT.PRE, plus DOSSETUP.EXE, INSTALL.INI, README.TXT (v1.3), TESTCARD.EXE and CD audio re-encoded as 13 MP3s. Item reviews report it 'plays well on dosbox in the browser'."
+    }
+  ],
+  "runtime": {
+    "candidate": "jsdos-dosbox",
+    "guestOs": "DOS",
+    "notes": "Pure DOS title; README states it is 'not designed to work under Windows or a Windows DOS box', so a DOS guest (js-dos/DOSBox) is the right family, not DOSBox-X Windows. Needs real-mode free conventional memory ~550 KB, VGA, Sound Blaster/Adlib (optional), CD audio."
+  },
+  "install": {
+    "steps": [
+      "CD retail install: run DOSSETUP.EXE from the CD (writes to C:\\BUSYCD, INSTALL.INI groups Easy/Advanced/Complex playgrounds, full game 12,580,000 B, 10 MB free disk for the floppy version).",
+      "Bundle layout used by the Archive image: C:=.../BUSYCD tree, D:=mixed-mode CD image (BUSYTOWN.CUE).",
+      "Launch: BUSYCD.BAT -> BUSYTOWN.EXE /pC:\\BUSYCD\\BT.PRE (original CD copy runs D:\\BUSYTOWN\\BUSYTOWN.EXE /pC:\\BUSYCD\\BT.PRE).",
+      "Verify at C2/C3: mouse driver 8.20a compatible, sound auto-detect can hang the guest (set manually)."
+    ],
+    "executable": "BUSYTOWN.EXE"
+  },
+  "saves": {
+    "native": "unknown",
+    "location": null,
+    "notes": "No save-game or player-profile files exist in either Archive image layout; the only stateful file is BT.PRE (40 B, starts with the magic string 'PREF') written next to BUSYCD.BAT, i.e. sound/mouse preferences. README.TXT v1.3 documents no save/load screen. Treat 'Continue' for this title as an emulator snapshot until a C5 test proves otherwise."
+  },
+  "level": "C1",
+  "evidence": [
+    {
+      "date": "2026-07-09",
+      "what": "Read live Archive metadata for both items (identifiers, emulator hints, file sizes/sha1).",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Listed both ZIPs remotely over HTTP Range requests (Python zipfile + partial download; no full media download): captured BUSYCD.BAT, IAFIX.BAT, dosbox.conf, BUSYTOWN.CUE (14 tracks), INSTALL.INI, README.TXT, BT.PRE hexdump.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "DOSBox compatibility DB entry 'Richard Scarry's Busytown - Novotrade (1993)' reports runnable/playable/supported on DOSBox 0.74-3, broken on 0.63.",
+      "by": "research-editions"
+    }
+  ],
+  "knownIssues": [
+    "Sound: DOSBox reporter noted 'only music works, no voice or sound effects' (compat DB comment).",
+    "Sound-card auto-detect in DOSSETUP can hang the machine (README).",
+    "Video board blacklist in README (ATI Graphics Pro Turbo, Diamond Viper/Weitek, Matrox MGA, Orchid ProDesigner II).",
+    "Mouse sensitivity complaints in Archive item reviews.",
+    "1999 Simon & Schuster 'Busytown' remake and 1994 'How Things Work in Busytown' are different products; do not substitute."
+  ],
+  "references": [
+    "https://archive.org/metadata/msdos_Richard_Scarrys_Busytown_1993",
+    "https://archive.org/metadata/BusytownDOS",
+    "https://archive.org/details/BusytownDOS",
+    "https://www.pcgamingwiki.com/wiki/Richard_Scarry%27s_Busytown_(1993)",
+    "https://en.wikipedia.org/wiki/Richard_Scarry%27s_Busytown",
+    "https://www.dosbox.com/comp_list.php?letter=R&showID=4329",
+    "https://www.mobygames.com/game/1198/putt-putt-goes-to-the-moon/"
+  ]
+}

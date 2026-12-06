@@ -1,0 +1,107 @@
+{
+  "gameId": "math-blaster-6-9",
+  "title": "Math Blaster 'Ages 6-9' / Mega Math Blaster (Davidson)",
+  "edition": {
+    "name": "Mega Math Blaster v1.0, re-released as Math Blaster Ages 6-9 v1.0C",
+    "year": 1996,
+    "platform": "Windows 95 (Mac System 7.5 PowerPC version also exists); 640x480 256 colour",
+    "language": "en",
+    "publisher": "Davidson & Associates"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "MegaMathBlasterDisc1DavidsonAssociatesInc.1996",
+      "files": [
+        {
+          "name": "MEGAMB.iso",
+          "size": 409544704,
+          "sha1": "10655a095d611e9c2a63342aa40f7a58e48238e7"
+        }
+      ],
+      "notes": "Disc 1 ISO, 409,544,704 B (item also holds MDF+MDS.zip). Range-parsed ISO root: SETUP.EXE (44,064 B) + InstallShield 3 files (_INST32I.EX_, _SETUP32.LIB, SH30W32.DLL), MEGA.Z (48,416,918 B), DATA.Z, DEFAULT.MB1, MB1EDIT.EXE, TEASER.EXE, UNINST.EXE, README.TXT (13,127 B) and folder MEGAMB/ containing MEGAMB.EXE (416,768 B), MEGAMB.DLL, MEGAMB.RES (29,802,594 B), RK32.DLL, Atlas DLLs, MSVCRT/MSVCRT40/MSVCIRT and 7 AVI movies."
+    },
+    {
+      "kind": "archive",
+      "identifier": "mega-math-blaster",
+      "files": [
+        {
+          "name": "Mega Math Blaster (USA) (Disc 1).7z",
+          "size": 220014291,
+          "sha1": "fbbe21bc38d27ab8416cb017b43590ac20f36198"
+        },
+        {
+          "name": "Mega Math Blaster (USA) (Disc 2).7z",
+          "size": 92360674,
+          "sha1": "e11bdc960c65307990299c0908ea14af912044b4"
+        }
+      ],
+      "notes": "Complete 2-disc retail set as BIN/CUE in 7z (220,014,291 B + 92,360,674 B), ISBN 0-7849-1018-9 - the acquisition source if Disc 2 is required."
+    },
+    {
+      "kind": "archive",
+      "identifier": "math-blaster-ages-6-9-v1.0c-1997-davidson-cd",
+      "files": [
+        {
+          "name": "Math.Blaster.Ages.6-9.V1.0C.1997.Davidson.CD.7z",
+          "size": 505644750,
+          "sha1": "f75adb4c5ff1828474201734803829ac7b2fd697"
+        }
+      ],
+      "notes": "The 1997 'Ages 6-9' re-release box image (505,644,750 B in 7z) - the version a 1998-era family most likely owned."
+    }
+  ],
+  "runtime": {
+    "candidate": "v86",
+    "guestOs": "Win95",
+    "notes": "README.TXT: 'Davidson's Mega Math Blaster for Windows 95, Version 1.0'; setup is InstallShield 32-bit and the shipped runtime is 32-bit (MEGAMB.EXE + MSVCRT40/MSVCIRT). Needs a Win9x guest with VfW AVI playback. Retail requirement sheets for the 'Ages 6-9' box list 486-66, 8 MB RAM, 2x CD, SVGA 256 colour under both Windows 3.1 and 95 - treat the 3.1 claim as unverified until a C3 install proves it (the disc contents say Win95)."
+  },
+  "install": {
+    "steps": [
+      "Autorun or D:\\setup.exe; do NOT install to the root of a drive (README: the sound-card name then appears as the child's Passport name).",
+      "Choose an install option: 'Install AVI files only' or 'Full Hard Drive Installation' (README troubleshooting section).",
+      "Two discs: install/register from Disc 1; Disc 2 holds the second half of the retail set.",
+      "Launch the Mega Math Blaster / Math Blaster Ages 6-9 shortcut (installed MEGAMB.EXE); uninstall via the program group.",
+      "Verify at C4: introductory/transition AVIs and MIDI/speech audio."
+    ],
+    "executable": "MEGAMB.EXE"
+  },
+  "saves": {
+    "native": "yes",
+    "location": null,
+    "notes": "Named-player records exist: the README's installation warning is written in terms of a 'Passport name' shown in the program, and the disc ships RK32.DLL (Davidson RealKeeper). Exact file/registry locations were not verified - check the install directory and registry at C5 before promising per-child saves."
+  },
+  "level": "C1",
+  "evidence": [
+    {
+      "date": "2026-07-09",
+      "what": "Range-parsed MEGAMB.iso root + /MEGAMB folder and read README.TXT (13,127 B) for OS, install options and the Passport/installdir warning.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Live Archive metadata for 3 items incl. the 1997 Ages 6-9 image and the 2-disc retail set (ISBN 0-7849-1018-9).",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Alias chain verified: 'Mega Math Blaster' (1996) = 'Math Blaster Ages 6-9' (re-release 30 Oct 1997), a separate game loosely remaking Episode I; MobyGames lists the Windows/Mac platforms.",
+      "by": "research-editions"
+    }
+  ],
+  "knownIssues": [
+    "'Math Blaster Ages 6-9' is Mega Math Blaster, NOT Episode I: In Search of Spot (1993 DOS / 1994 Windows) and not the 1999-2002 grade-school line - three distinct families get conflated in listings.",
+    "2-disc set: an incomplete acquisition (Disc 1 only) may refuse to run - the Archive item itself apologises for missing Disc 2.",
+    "Requires VfW AVI playback on a Win9x guest; the DOSBox-X + Windows 3.1 plan may not apply.",
+    "A 2000 'Math Blaster Ages 7-9' product (archive item mb-79) is yet another rebrand - do not merge editions."
+  ],
+  "references": [
+    "https://archive.org/metadata/MegaMathBlasterDisc1DavidsonAssociatesInc.1996",
+    "https://archive.org/metadata/mega-math-blaster",
+    "https://archive.org/metadata/math-blaster-ages-6-9-v1.0c-1997-davidson-cd",
+    "https://mathblaster.fandom.com/wiki/Mega_Math_Blaster",
+    "https://en.wikipedia.org/wiki/Math_Blaster_Episode_I:_In_Search_of_Spot",
+    "https://elisoftware.org/wiki/Math_Blaster_Ages_6-9_(PC_and_Mac,_CD-ROM)_Davidson_-_1998_USA,_Canada_Release",
+    "https://www.mobygames.com/game/217961/mega-math-blaster/"
+  ]
+}
