@@ -14,11 +14,13 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "serve": "node server/serve.mjs --port 8080 --dir dist"
   },
   "dependencies": {
     "dexie": "4.4.7",
     "dexie-react-hooks": "4.4.0",
+    "hash-wasm": "4.13.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "7.18.7"

@@ -35,4 +35,6 @@ Commands run, results, URLs.
 ## Index
 | # | Title | Status |
 |---|---|---|
+| 0003 | Acquisition: can a browser fetch Archive.org downloads directly? | Proposed (research complete; relay + downloads implemented per 0006) |
 | 0005 | v86 as Windows 9x runtime candidate and as the exact-save-state runtime | Accepted |
+| 0006 | Serving the app and relaying acquisitions on the living-room box | Accepted |

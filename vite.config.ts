@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+// @ts-expect-error -- plain-ESM plugin without type declarations (server/vite-relay-plugin.mjs)
+import { archiveRelayPlugin } from './server/vite-relay-plugin.mjs';
 
 // SharedArrayBuffer (DOSBox-X / v86 wasm later) requires a cross-origin isolation
 // header pair on both the dev and preview servers.
@@ -12,6 +14,7 @@ const crossOriginIsolationHeaders = {
 export default defineConfig({
   plugins: [
     react(),
+    archiveRelayPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
