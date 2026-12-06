@@ -1,0 +1,317 @@
+/*
+ * Add games + Install progress. Same plain parent-side language as admin.css
+ * (white surface, small type, dense rows); these classes only cover the bits
+ * Library.tsx has no equivalent of: tabs, cards, badges, the file table and
+ * the step list. Progress bars reuse .admin__bar / .admin__bar-fill.
+ */
+
+.add__tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #e5e7eb;
+  margin: 0 0 20px;
+}
+
+/* `.admin button` in admin.css wins over single-class selectors, so the tab
+   and result-button overrides below need the `.admin` prefix too. */
+
+.admin .add__tab {
+  border: 1px solid transparent;
+  border-bottom: none;
+  background: none;
+  border-radius: 10px 10px 0 0;
+  min-height: 40px;
+  padding: 8px 16px;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.admin .add__tab:hover {
+  background: #f3f4f6;
+}
+
+.admin .add__tab[aria-selected='true'] {
+  border-color: #e5e7eb;
+  background: #ffffff;
+  color: #1f2933;
+  font-weight: 650;
+  position: relative;
+  top: 1px;
+}
+
+.add__tabpanel {
+  min-width: 0;
+}
+
+/* ---------- recommended cards ---------- */
+
+.add__cards {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+
+.add__card {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.add__card-title {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 0;
+}
+
+.add__card-sub {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 0;
+}
+
+.add__badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.add__badge--green {
+  background: #e3f6ea;
+  color: #276b3f;
+}
+
+.add__badge--blue {
+  background: #e3eefb;
+  color: #2b6cb0;
+}
+
+.add__badge--grey {
+  background: #f1f2f4;
+  color: #6b7280;
+}
+
+.add__card-actions {
+  margin-top: 4px;
+}
+
+/* ---------- search ---------- */
+
+.add__search-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.add__search-row input[type='text'] {
+  max-width: 480px;
+}
+
+.add__results {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.add__results li + li {
+  border-top: 1px solid #f1f2f4;
+}
+
+.admin .add__result-btn {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 10px 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin .add__result-btn:hover {
+  background: #f3f4f6;
+}
+
+.add__result-title {
+  font-weight: 600;
+}
+
+.add__result-meta {
+  font-size: 13px;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.add__detail {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 760px;
+}
+
+.add__filetable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.add__filetable th {
+  text-align: left;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+  padding: 4px 12px 4px 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.add__filetable td {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid #f1f2f4;
+  overflow-wrap: anywhere;
+}
+
+.add__filetable td:last-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  padding-right: 0;
+}
+
+.add__ready-line {
+  color: #276b3f;
+  font-weight: 600;
+  margin: 0;
+}
+
+.add__not-ready-line {
+  color: #6b7280;
+  margin: 0;
+}
+
+/* ---------- install progress ---------- */
+
+.add__state {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #f1f2f4;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.add__steps {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.add__step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #94a3b8;
+}
+
+.add__step--done {
+  color: #276b3f;
+}
+
+.add__step--active {
+  color: #1f2933;
+  font-weight: 600;
+}
+
+.add__step-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #d1d5db;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex: 0 0 22px;
+  background: #ffffff;
+}
+
+.add__step--done .add__step-mark {
+  background: #276b3f;
+  border-color: #276b3f;
+  color: #ffffff;
+}
+
+.add__step--active .add__step-mark {
+  border-color: #2b6cb0;
+  color: #2b6cb0;
+}
+
+.add__progress-overall {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  max-width: 520px;
+}
+
+.add__progress-overall .admin__bar {
+  flex: 1 1 auto;
+}
+
+.add__file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px 140px;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #f1f2f4;
+  font-size: 14px;
+}
+
+.add__file-name {
+  overflow-wrap: anywhere;
+}
+
+.add__file-num {
+  font-variant-numeric: tabular-nums;
+  color: #6b7280;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.add__done-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.add__done-title {
+  font-size: 26px;
+  font-weight: 700;
+  margin: 0;
+  color: #276b3f;
+}
