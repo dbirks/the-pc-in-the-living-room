@@ -4,7 +4,7 @@
   "edition": {
     "name": "Math Blaster Ages 4-6 v1.0.2c (rebrand of Math Blaster Jr., 1996)",
     "year": 1997,
-    "platform": "Windows 95/98 (32-bit; the disc ships a 16-bit MBA4_6.DLL shim, and one retailer catalogue also lists Windows 3.1)",
+    "platform": "Windows 3.1 AND Windows 95 (re-verified 2026-12-06 from the retail disc: README.TXT first line 'Davidson's Math Blaster Ages 4-6 for Windows(R) 3.1 and Windows(R) 95 Version 1.0c', and the root carries a native 16-bit game binary MBJR.EXE (NE, expects Windows 3.10) next to the 32-bit MBJR32.EXE (PE32)). The 'Windows 95/98 Version 1.0.2c' README text belongs to the `mb-46` data-track dump, which is a 2002 rebuild and has no 16-bit app.",
     "language": "en",
     "publisher": "Davidson & Associates"
   },
@@ -24,7 +24,7 @@
           "sha1": "004a27ad00f6e795667c74fb003455309dd65e9f"
         }
       ],
-      "notes": "Redump-style BIN/CUE dump of the retail 'Math Blaster: Ages 4-6 Version 1.0C' CD-ROM (302,963,472 B + 118 B cue) with booklet scans; the item description says 'CD-ROM for Windows & Macintosh', i.e. a hybrid disc."
+      "notes": "Redump-backed BIN/CUE dump of the retail 'Math Blaster: Ages 4-6 Version 1.0C' CD-ROM (302,963,472 B + 118 B cue) with booklet scans; the item description says 'CD-ROM for Windows & Macintosh', i.e. a hybrid disc. Re-verified 2026-12-06 (compat-fixes): the cue is FILE ... BINARY + **TRACK 01 MODE2/2352, INDEX 01 00:00:00** = ONE data track, no audio. redump.org/disc/59589 agrees and adds: Version 1.0C / Edition Original / errors 0 / 1 track Data-Mode 2 / 28:37:36 / 128,811 sectors / 302,963,472 B / CRC-32 0da9d415 / MD5 2ee1b35cf9dd8616685d74a6b70f52af / barcode 0 51581 03625 4 / **ISBN 0-7849-1266-1** / volume label MB4_6 / 'PC/Mac Hybrid' / rings 630061 + nimbus + IFPI L121 + IFPI 4M03,4M04 / PVD creation 1997-09-24 19:57:58. My own Range read of the image matches (volume MB4_6, system id 'APPLE COMPUTER, INC., TYPE: 0002', rootLBA 20) and so does the sha1. Root (94 entries): SETUP.EXE 44,928 (**NE 3.10 installer stub**), **MBJR.EXE 316,672 = NE 16-bit game binary**, MBA4_6.DLL 376,112 (NE 3.10), MBJR32.EXE 396,288 (PE32), MBA4_632.DLL 518,144 (PE32), MBJR.TXT 13,025, README.TXT **13,024** ('Davidson's Math Blaster Ages 4-6 for Windows(R) 3.1 and Windows(R) 95 Version 1.0c'), MBJR.RES 64,671,478, MBJR.BAP 1,109,911, DATA.Z 45,920, DIB.DRV 30,544 (NE 3.10), ACRO/ACROREAD.EXE 1,438,059, EREG/EREG.EXE 41,987, PREVIEWS/ (QT16INST.EXE 2,037,248 + QT32INST.EXE 2,058,752 + DPS2016.EXE + DPS2032.EXE), AT*, RK32.DLL, RKEEPER4.DLL. **Preferred acquisition source for this title** (the same bytes are also in dson_Math_Blaster_Ages_4-6_Win31Mac_1997_Eng)."
     },
     {
       "kind": "archive",
@@ -36,7 +36,7 @@
           "sha1": "e806878524273ba235ba9df548ae34dcf6ebb61d"
         }
       ],
-      "notes": "Data-track ISO of the same product, 90,447,872 B. Parsed the ISO root over HTTP Range: SETUP.EXE (44,928 B), AUTORUN.INF (open=teaser.exe), MBJR32.EXE (396,288 B), MBA4_6.DLL, MBA4_632.DLL, MBJR.RES (64,671,478 B), MBJR.BAP, DATA.Z, README.TXT (11,546 B), MANUAL.PDF, ACROBAT/, plus the Davidson Atlas/RealKeeper runtime (ATLASRES.DLL, ATMSG32.DLL, ATRES32.DLL, ATSND32.DLL, ATSND4.DLL, ATSPY.DLL, ATSPY32.DLL, RK32.DLL, RKEEPER4.DLL)."
+      "notes": "Data-track ISO of the same product, 90,447,872 B. **Downgraded 2026-12-06 (compat-fixes): this is a rebuild, not the retail mastering.** Range-read PVD: volume label MB_46, system id 'CD-RTOS CD-BRIDGE', **creation date 2002-02-05 13:44:04**, volSpace 44,164 blocks; root carries ACROBAT/AR505ENU.EXE (Acrobat Reader 5.05 EN, 8,981,440 B, a 2001 product), EREG/EREG.EXE, README.TXT **11,546 B** whose first line reads literally 'Davidson's Math Blaster Ages 4-6 for and Windows(R) 95/98 Version 1.0.2c' (the garbled 'for and' is verbatim). Parsed root: SETUP.EXE (44,928 B, NE 16-bit installer), AUTORUN.INF (open=teaser.exe - **but no TEASER.EXE exists in this tree**), MBJR32.EXE (396,288 B, PE32), MBA4_6.DLL (NE 16-bit), MBA4_632.DLL (PE32), MBJR.RES (64,671,478 B), MBJR.BAP, DATA.Z, MANUAL.PDF, ACROBAT/, plus the Davidson Atlas/RealKeeper runtime (ATLASRES.DLL, ATMSG32.DLL, ATRES32.DLL, ATSND32.DLL, ATSND4.DLL, ATSPY.DLL, ATSPY32.DLL, RK32.DLL, RKEEPER4.DLL). **No MBJR.EXE (the 16-bit game), no MBJR.TXT, no PREVIEWS/** -> use this dump only for the Win95 path, never as evidence of what the box required."
     },
     {
       "kind": "archive",
@@ -48,23 +48,58 @@
           "sha1": "536750c19907da2d521e7eb9cc0f871f23e3db78"
         }
       ],
-      "notes": "The 1996 original 'Math Blaster Jr.' BIN/CUE in 7z (210,315,362 B), ISBN 0-7849-0933-4 - the same content under the earlier box."
+      "notes": "The 1996 original 'Math Blaster Jr.' BIN/CUE in 7z (210,315,362 B), ISBN 0-7849-0933-4 - the same content under the earlier box. Not Range-inspectable (7z), so its payload set is unverified here; the same 1996 disc is inspectable as dson_Math_Blaster_Jr._Win31Mac_1996_Eng (see below)."
+    },
+    {
+      "kind": "archive",
+      "identifier": "dson_Math_Blaster_Jr._Win31Mac_1996_Eng",
+      "files": [
+        {
+          "name": "Davidson-MathBlasterJr-Win31Mac.bin",
+          "size": 534068640,
+          "sha1": "cc8cbcde344e93f7744f1069134181a9b68961af"
+        },
+        {
+          "name": "Davidson-MathBlasterJr-Win31Mac.cue",
+          "size": 97,
+          "sha1": "bd6649bffeb6fd27fba0488774401a03b55c8007"
+        }
+      ],
+      "notes": "1996 'Math Blaster Jr.' raw dump (item title 'Davidson Math Blaster Jr. (Win31Mac)(1996)(Eng)', uploader cdroms@textfiles.com, with a CD scan). Cue = TRACK 01 MODE1/2352 single track. Range-parsed 2026-12-06: volume label **MBJR_WIN**, system id 'APPLE COMPUTER, INC., TYPE: 0002' (Mac/PC hybrid), volSpace 150,444 blocks, **PVD creation 1996-05-30 17:33:19**. Root carries BOTH game binaries - **MBJR.EXE 316,672 (NE 16-bit, expectedWindowsVersion 0x030A = Windows 3.10, flags 0x030A protect-mode-only, 20 segments)** and MBJR32.EXE 396,288 / MBJR32.DLL 518,144 / MBJR32.MDP 33,792 (PE32 side) - plus MBJR.DLL 376,112 (NE 3.10; the 1997 disc renames this file MBA4_6.DLL, same size), MBJR.RES 64,707,988, MBJR.BAP 1,110,023, **SH30W16.DLL 44,544 (NE, expects 3.00)** + SH30W32.DLL 94,720 (PE32), SETUP.EXE 46,080 (NE 3.10 InstallShield loader), SOUND.DLL 22,288 (NE 3.00), SOUND.INS/SETUP.INS/UNINST.INS, WIN95 313,344 (PE32), UNINST.EXE 283,648, DIB.DRV 30,544, ACRO/ (ACROREAD.EXE 1,438,059), PREVIEWS/, RBJRDEMO/, SOUNDS/, README.TXT 12,910 whose first line reads 'Davidson's Math Blaster Junior(R) for **Windows(R) 3.1 and Windows(R) 95** Version 1.01' with separate Windows 3.1 / Windows 95 install and uninstall sections."
+    },
+    {
+      "kind": "archive",
+      "identifier": "dson_Math_Blaster_Ages_4-6_Win31Mac_1997_Eng",
+      "files": [
+        {
+          "name": "Davidson-MathBlasterAges4-6-Win31Mac.bin",
+          "size": 302963472,
+          "sha1": "25a5f249a1bc88d1117248c238b591cf5c8f78cd"
+        },
+        {
+          "name": "Davidson-MathBlasterAges4-6-Win31Mac.cue",
+          "size": 102,
+          "sha1": "286ff8728ab87c74c918f14d48a026d1cf99be2e"
+        }
+      ],
+      "notes": "Duplicate of the retail Ages 4-6 v1.0C disc: same size and sha1 as 'math-blaster-ages-4-6/Math Blaster - Ages 4-6 (USA).bin' (verified 2026-12-06), so it is an independent copy of redump 59589 rather than a different edition. Same root as that item, i.e. MBJR.EXE 316,672 (NE 3.10) present; cue declares MODE2/2352."
     }
   ],
   "runtime": {
-    "candidate": "v86",
-    "guestOs": "Win95",
-    "notes": "README.TXT is explicit: 'Davidson's Math Blaster Ages 4-6 for Windows 95/98, Version 1.0.2c'; the main binary is 32-bit (MBJR32.EXE) with InstallShield 3 32-bit setup files. So a Win9x guest (v86 or js-dos Sockdrive) is required, unlike the DOS/Win3.1 titles. A Steam DOSBox+Win3.1 compatibility guide reports 'Davidson Math Blaster Jr = Runs Well' under Windows 3.1 on DOSBox, and Eli's catalogue lists Win 3.1 requirements (486-33/8 MB/2x CD/SVGA 256) - so a 16-bit path may exist for the 1996 Jr. release; resolve at C3 by actually launching MBA4_6/MBJR under Win 3.1."
+    "candidate": "jsdos-dosboxx",
+    "guestOs": "Win3.1",
+    "notes": "**Changed 2026-12-06 by compat-fixes after C8 header forensics: the Win 3.1 path is now the primary candidate, Win95 the fallback.** Both retail discs ship a native 16-bit executable (MBJR.EXE, 316,672 B, NE magic at e_lfanew, targetOS=0x02 Windows, otherFlags=0x00 i.e. NOT a Win32s app, expectedWindowsVersion 0x030A = '3.10') alongside the 32-bit one (MBJR32.EXE, PE32 i386), and both READMEs state 'for Windows(R) 3.1 and Windows(R) 95' with a Program Manager install path - so the catalogue/Steam-community 'runs well under Windows 3.1' reports agree with the shipped binary instead of contradicting it. Caveats keeping this at C1: no Win32s redistributable is on either disc (none is needed if MBJR.EXE is a plain 3.1 app, but that is exactly what C3 must prove); which binary SETUP.EXE installs on a 16-bit host is unknown; and nothing was booted or run by this worker. The `mb-46` rebuild image has no 16-bit app, so a recipe that points at mb-46 must use the Win95 guest (v86 / js-dos Sockdrive) instead. A Steam DOSBox+Win3.1 guide reports 'Davidson Math Blaster Jr = Runs Well' and Eli's lists Win 3.1 requirements (486-33/8 MB/2x CD/SVGA 256)."
   },
   "install": {
     "steps": [
-      "Insert disc; Autorun starts TEASER.EXE, or run D:\\setup.exe (README.TXT, Windows 95/98).",
-      "InstallShield 3 setup; uninstall entry is 'unInstallSHIELD' in the program group.",
-      "Optionally install the bundled Acrobat Reader (D:\\acrobat\\setup.exe) for the printable Activity Books/MANUAL.PDF.",
-      "Launch the installed Math Blaster Ages 4-6 shortcut (MBJR32.EXE).",
-      "Exit with the documented childproof combination Ctrl-Q / Alt-F4 / Esc (no in-game menus)."
+      "Windows 3.1 guest (primary candidate after C8): start Windows 3.1, Program Manager -> File -> Run -> 'D:\\setup.exe' and follow the prompts - verbatim from the retail README.TXT, which has a dedicated 'Windows 3.1:' install section.",
+      "Windows 95 guest (fallback): Autorun starts TEASER.EXE (present on the retail disc; the mb-46 rebuild references it but does not contain it), or Run -> D:\\setup.exe.",
+      "InstallShield 3 setup (16-bit SETUP.EXE front end + 32-bit payload); uninstall entry is 'unInstallSHIELD' in the program group - the README documents it under both 'Windows 3.1.x' and 'Windows 95' headings.",
+      "Optionally install the bundled Acrobat Reader for the printable Activity Books: retail disc = D:\\acro\\acroread.exe; the mb-46 rebuild ships D:\\acrobat\\AR505ENU.EXE instead. Not needed for play.",
+      "Launch the installed shortcut: on a 16-bit guest try the 16-bit binary (MBJR.EXE), on Win95 use MBJR32.EXE. Verify at C3 which one setup installs on which host.",
+      "Exit with the documented childproof combination Ctrl-Q / Alt-F4 / Esc (no in-game menus; the README says this prevents 'accidentally exiting to Program Manager')."
     ],
-    "executable": "MBJR32.EXE"
+    "executable": "MBJR.EXE (16-bit NE, on both retail discs) / MBJR32.EXE (PE32, on all three images including the mb-46 rebuild)"
   },
   "saves": {
     "native": "unknown",
@@ -92,6 +127,11 @@
       "date": "2026-07-09",
       "what": "Retailer/catalogue requirement sheet: Win 3.1 and Win 95 both listed, 486-33, 8 MB RAM, 2x CD, SVGA 256 colour (Eli's Software Encyclopedia).",
       "by": "research-editions"
+    },
+    {
+      "date": "2026-12-06",
+      "what": "Cross-check C7/C8 (headers only; nothing installed or run): (1) live metadata for math-blaster-ages-4-6, mb-46, math-blaster-jr, dson_Math_Blaster_Jr._Win31Mac_1996_Eng (BIN 534,068,640 sha1 cc8cbcde344e93f7744f1069134181a9b68961af, cue 97 B), dson_Math_Blaster_Ages_4-6_Win31Mac_1997_Eng (BIN 302,963,472 sha1 25a5f249a1bc88d1117248c238b591cf5c8f78cd = same bytes as math-blaster-ages-4-6, cue 102 B); (2) redump.org/disc/59589 fetched -> Version 1.0C, 1 track Data/Mode 2, 128,811 sectors, 302,963,472 B, ISBN 0-7849-1266-1, barcode 0 51581 03625 4, volume MB4_6, rings 630061/nimbus/IFPI L121/IFPI 4M03-4M04, PVD 1997-09-24 19:57:58 - agreeing with my own Range read of the image; (3) ISO-9660 root of the retail v1.0C BIN (MODE2/2352, data at sector offset 24) and of the 1996 BIN (MODE1/2352, offset 16) and of mb-46/MB_46.iso (MODE1/2048), with first-8-32 KB header reads; (4) NE/PE classification: MBJR.EXE 316,672 = **NE 16-bit, targetOS 0x02, otherFlags 0x00, expectedWindowsVersion 0x030A = Windows 3.10** on BOTH retail discs; MBJR32.EXE 396,288 = PE32 i386 (linker 14.1); MBA4_6.DLL 376,112 / MBJR.DLL = NE 3.10; MBA4_632.DLL / MBJR32.DLL 518,144 = PE32; SETUP.EXE = NE 3.10 installer stub; SH30W16.DLL 44,544 = NE 3.00; mb-46 has NO MBJR.EXE at all and a 2002-02-05 PVD. READMEs re-read from the images: retail '97 'Davidson's Math Blaster Ages 4-6 for Windows(R) 3.1 and Windows(R) 95 Version 1.0c' (13,024 B) with a Windows 3.1 install section; '96 'Davidson's Math Blaster Junior(R) for Windows(R) 3.1 and Windows(R) 95 Version 1.01' (12,910 B); mb-46 (11,546 B) 'Davidson's Math Blaster Ages 4-6 for and Windows(R) 95/98 Version 1.0.2c' - C7's literal quote confirmed, and traced to the rebuild. Runtime candidate changed to the Win 3.1 path (level still C1).",
+      "by": "compat-fixes"
     }
   ],
   "knownIssues": [
@@ -104,9 +144,13 @@
     "https://archive.org/metadata/math-blaster-ages-4-6",
     "https://archive.org/metadata/mb-46",
     "https://archive.org/metadata/math-blaster-jr",
+    "https://archive.org/metadata/dson_Math_Blaster_Jr._Win31Mac_1996_Eng",
+    "https://archive.org/metadata/dson_Math_Blaster_Ages_4-6_Win31Mac_1997_Eng",
+    "http://redump.org/disc/59589/",
     "https://en.wikipedia.org/wiki/Math_Blaster_Jr.",
     "https://mathblaster.fandom.com/wiki/Math_Blaster_ages_4-6",
     "https://elisoftware.org/wiki/Math_Blaster_Ages_4-6_(PC_and_Mac,_CD-ROM)_Davidson_-_1998_USA,_Canada_Release",
-    "https://steamcommunity.com/sharedfiles/filedetails/?id=573312915"
+    "https://steamcommunity.com/sharedfiles/filedetails/?id=573312915",
+    "https://github.com/joncampbell123/dosbox-x/wiki/Guide:Installing-Windows-3.1x"
   ]
 }

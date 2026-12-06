@@ -4,7 +4,7 @@
   "edition": {
     "name": "Scholastic's The Magic School Bus Explores the Ocean v1.0/v1.01 (Windows)",
     "year": 1995,
-    "platform": "Windows 3.1 or later (Win95 autorun supported), DOS 5.0+ host, mixed-mode CD",
+    "platform": "Windows 3.1 or later (Win95 autorun supported), DOS 5.0+ host, mixed-mode CD. Disc README minimum 486/25 + 4 MB RAM (8 MB recommended) - the Microsoft sampler sheet's 486SX/33 + 8 MB/12 MB is the vendor add (C1)",
     "language": "en",
     "publisher": "Microsoft (developed by Music Pen)"
   },
@@ -24,7 +24,7 @@
           "sha1": "ea2e5a13c3aa709a77caee164cc889665d893b03"
         }
       ],
-      "notes": "v1.01 disc: BIN 425,269,824 B + CUE. Multi-track session image (8 tracks)."
+      "notes": "v1.01 disc: BIN 425,269,824 B + CUE. Re-verified 2026-12-06 by reading `MSEO101__01.CUE` (628 B, sha1 ea2e5a13c3aa709a77caee164cc889665d893b03): TRACK 01 MODE1/2352 (index 00:00:00) + TRACK 02..08 AUDIO (track 2 INDEX 01 29:13:52, PREGAP 00:02:00, all audio tracks FLAGS PRE) = 8 tracks. Mixed-mode confirmed for this title."
     },
     {
       "kind": "archive",
@@ -81,7 +81,7 @@
   "saves": {
     "native": "yes",
     "location": "C:\\MSKids\\MSBOcean (divers'-licence / player records as Berkeley-DB triplets bd#####.gvd + .pag + .str; user data dir per Band.ini user=>C:\\MSKids\\MSBOcean\\System\\)",
-    "notes": "Explicit save-game slots (KB Q140768: Quit -> Save Game -> click a box). Named players are 'divers' licences'; KB Q150414 documents deleting them by removing the matching bd#####.gvd/.pag/.str triplets from the install folder - i.e. progress is per-player files inside the install tree, which a browser runtime can capture with a filesystem snapshot. A reviewer on real hardware reported the licence/slot flow misbehaving without CD audio, so verify saves at C5 with audio present."
+    "notes": "Explicit save-game slots (KB Q140768: Quit -> Save Game -> click a box). Named players are 'divers' licences'; KB Q150414 documents deleting them by removing the matching bd#####.gvd/.pag/.str triplets from the install folder - i.e. progress is per-player files inside the install tree, which a browser runtime can capture with a filesystem snapshot. C9 (re-verified 2026-12-06 from `TheMagicSchoolBusExploresTheOcean_reviews.xml`, reviewer ShadowbannedX, 2023-05-14, on REAL hardware): 'I'm using the REAL CD on an XP Machine and decide to progress thru the game anyways despite lack of audio after the first track and the save feature doesn't fully work. You can create a profile on the bus driver's license screen but you can't actually place it anywhere on the slots so thus I have to lower the rating due to lack of saving.' So CD audio is a SAVE-PATH dependency, not just cosmetics: verify saves at C5 with working CD audio, and treat 'licence slot refused' as an audio symptom, not a corruption symptom."
   },
   "level": "C1",
   "evidence": [
@@ -99,10 +99,16 @@
       "date": "2026-07-09",
       "what": "Read Microsoft KB Q140768 (save flow), Q147276 (Band.ini paths incl. user= dir), Q150414 (licence files bd#####.gvd/.pag/.str), Q163427 (removable drive), Q146602 (Ensoniq Soundscape hang).",
       "by": "research-editions"
+    },
+    {
+      "date": "2026-12-06",
+      "what": "Cross-check C1/C5/C9 (nothing run): re-read `MSEO101__01.CUE` (8 tracks, mixed-mode confirmed); re-read the ISO-9660 root of `TheMagicSchoolBusExploresTheOcean.iso` (volume MSEO101__01) and its `README.TXT` extent (8,590 B) - verbatim minimums 'a 486/25 or higher microprocessor', '4 MB of RAM (8 MB recommended for better performance)', '6 MB of free hard disk space', MSCDEX 2.2+, SVGA 256 colours at 640x480, MS-DOS 5.0+, 'Microsoft Windows version 3.1 or later', 'Ability to play CD audio through sound card'; read `mseo-101-01_reviews.xml` (3 reviews) and `TheMagicSchoolBusExploresTheOcean_reviews.xml` (4 reviews incl. the XP licence-slot/save report and a PCEM Win98 SE 'audio parameter out of range' report). Metadata for all 4 items re-fetched (sizes/sha1 unchanged).",
+      "by": "compat-fixes"
     }
   ],
   "knownIssues": [
-    "Mixed-mode CD: an ISO-only source has no CD audio; Archive reviews repeatedly report 'no music' / 'Out of parameter' errors from audio parameter conflicts when mounted as ISO.",
+    "Mixed-mode CD (1 data + 7 audio tracks, verified from the published CUE): an ISO-only source has no CD audio; Archive reviews repeatedly report 'no music' / 'Out of parameter' errors from audio parameter conflicts when mounted as ISO.",
+    "CD audio gates saving: on real XP hardware a diver's licence could be created but not placed in a slot while audio was broken (C9) - 'no audio' is a save-data risk, not only a polish issue.",
     "v1.0 vs v1.01 dumps differ; catalog note claims a v1.0 disk-cache issue - re-test on v1.01.",
     "Program must reside on a physical hard drive (KB Q163427): a RAM disk/overlay setup may refuse to start.",
     "Requires 256 colours at 640x480; >256 colours harms performance.",

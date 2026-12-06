@@ -4,7 +4,7 @@
   "edition": {
     "name": "Mega Math Blaster v1.0, re-released as Math Blaster Ages 6-9 v1.0C",
     "year": 1996,
-    "platform": "Windows 95 (Mac System 7.5 PowerPC version also exists); 640x480 256 colour",
+    "platform": "Windows 95 for the 1996 Mega disc (PE32 only - Mac System 7.5 PowerPC version also exists; 640x480 256 colour). NOTE 2026-12-06 (compat-fixes, C8): the 2001 'Ages 6-9' re-master dumped as Math_Blaster_Age6-9_-_Windows95_Eng also ships a native 16-bit binary (MATH1/MATHB16.EXE, NE, expectedWindowsVersion 0x030A = 3.10), so 'Windows 95 only' is an edition property, not a title property.",
     "language": "en",
     "publisher": "Davidson & Associates"
   },
@@ -19,7 +19,7 @@
           "sha1": "10655a095d611e9c2a63342aa40f7a58e48238e7"
         }
       ],
-      "notes": "Disc 1 ISO, 409,544,704 B (item also holds MDF+MDS.zip). Range-parsed ISO root: SETUP.EXE (44,064 B) + InstallShield 3 files (_INST32I.EX_, _SETUP32.LIB, SH30W32.DLL), MEGA.Z (48,416,918 B), DATA.Z, DEFAULT.MB1, MB1EDIT.EXE, TEASER.EXE, UNINST.EXE, README.TXT (13,127 B) and folder MEGAMB/ containing MEGAMB.EXE (416,768 B), MEGAMB.DLL, MEGAMB.RES (29,802,594 B), RK32.DLL, Atlas DLLs, MSVCRT/MSVCRT40/MSVCIRT and 7 AVI movies."
+      "notes": "Disc 1 ISO, 409,544,704 B (item also holds MDF+MDS.zip). Range-parsed ISO root: SETUP.EXE (44,064 B) + InstallShield 3 files (_INST32I.EX_, _SETUP32.LIB, SH30W32.DLL), MEGA.Z (48,416,918 B), DATA.Z, DEFAULT.MB1, MB1EDIT.EXE, TEASER.EXE, UNINST.EXE, README.TXT (13,127 B) and folder MEGAMB/ containing MEGAMB.EXE (416,768 B), MEGAMB.DLL, MEGAMB.RES (29,802,594 B), RK32.DLL, Atlas DLLs, MSVCRT/MSVCRT40/MSVCIRT and 7 AVI movies. C8 header check (2026-12-06, compat-fixes): MEGAMB.EXE 416,768 = **PE32 i386** (magic 'PE\\0\\0' at e_lfanew, machine 0x014C, 6 sections, linker 10.1), MEGAMB.DLL 644,608 = PE32, MB1EDIT.EXE / TEASER.EXE / UNINST.EXE / RK32.DLL / ATMIDI32.DLL / ATMSG32.DLL / ATRES32.DLL / ATSND32.DLL = PE32; the only 16-bit NE files are installer stubs (SETUP.EXE 44,064 NE expecting Windows 3.10, _ISDEL.EXE 8,192 NE 3.10, _SETUP.DLL 10,752 NE 3.00). So this disc has **no Win 3.1 game payload**. C7 re-check: SH30W32.DLL 94,720 appears at the root AND in MEGAMB/, and **SH31W32.DLL 80,624 is in MEGAMB/** (the review said 'root ships both' - the sizes are right, the location is the MEGAMB folder)."
     },
     {
       "kind": "archive",
@@ -48,13 +48,30 @@
           "sha1": "f75adb4c5ff1828474201734803829ac7b2fd697"
         }
       ],
-      "notes": "The 1997 'Ages 6-9' re-release box image (505,644,750 B in 7z) - the version a 1998-era family most likely owned."
+      "notes": "The 1997 'Ages 6-9' re-release box image (505,644,750 B in 7z) - the version a 1998-era family most likely owned. Contents NOT verifiable by Range (7z container): the payload set of the true 1997 v1.0C therefore stays unverified, unlike the 2001 re-master below."
+    },
+    {
+      "kind": "archive",
+      "identifier": "Math_Blaster_Age6-9_-_Windows95_Eng",
+      "files": [
+        {
+          "name": "MB69.bin",
+          "size": 177888816,
+          "sha1": "9ef3be0ff69e76af28055882456a1907de677af1"
+        },
+        {
+          "name": "MB69.cue",
+          "size": 70,
+          "sha1": "ae55c39dd3d75f82bf76a7e5fafd36873f706e3c"
+        }
+      ],
+      "notes": "Added 2026-12-06 (compat-fixes): smallest inspectable Ages 6-9 dump, and the one archive-leads picks as best. Cue = TRACK 01 MODE2/2352, single data track. Range-parsed: volume label MB69, system id 'APPLE COMPUTER, INC., TYPE: 0002' (Mac/PC hybrid), volSpace 75,483 blocks, **PVD creation 2001-04-27 12:07:07 -> a 2001 re-master, NOT the 1997 v1.0C**, 183 entries incl. DIRECTX/ (DirectX 8 era), ACROBAT/ (Reader 4), ATT/ (InstallAnywhere: WNSETUP.EXE 4,591,530 NE 3.10 whose strings read 'Please run this installation under Windows 3.1 or higher.'), QTWFILES/QT16.EXE + QT32.EXE, MANUAL/, SUPPORT/, TOOLS/ (MEGAMB.EXE 416,768 PE32 - the 1996 Mega engine kept as a tool - plus MEGAMB2.EXE 452,608 PE32) and MATH1/ with **MATHB16.EXE 519,920 = NE 16-bit (targetOS 0x02, otherFlags 0x00 = not Win32s, expectedWindowsVersion 0x030A = Windows 3.10, 27 segments, flags 0x030A protect-mode-only)** next to **MATHB32.EXE 653,312 = PE32**, MATHB16.INI 920, MB1EDIT.EXE 372,224 and the Atlas DLLs in both bitnesses (ATLASRES/ATMIDI/ATMSS16/ATSND4/DAMESSAG = NE expecting 3.10; ATMIDI32/ATMSS32/ATRES32/ATSND32 = PE32). Root: SETUP.EXE 44,064 (NE 3.10 stub), TEASER.EXE 46,080 (PE32), WELCOME.EXE 26,832 (NE 3.10), README.TXT 15,149, UN_MB69.EXE 908,005 (PE32). No W32S/Win32s redistributable found."
     }
   ],
   "runtime": {
     "candidate": "v86",
     "guestOs": "Win95",
-    "notes": "README.TXT: 'Davidson's Mega Math Blaster for Windows 95, Version 1.0'; setup is InstallShield 32-bit and the shipped runtime is 32-bit (MEGAMB.EXE + MSVCRT40/MSVCIRT). Needs a Win9x guest with VfW AVI playback. Retail requirement sheets for the 'Ages 6-9' box list 486-66, 8 MB RAM, 2x CD, SVGA 256 colour under both Windows 3.1 and 95 - treat the 3.1 claim as unverified until a C3 install proves it (the disc contents say Win95)."
+    "notes": "README.TXT: 'Davidson's Mega Math Blaster for Windows 95, Version 1.0'; setup is InstallShield 32-bit and the shipped game runtime is 32-bit (MEGAMB.EXE 416,768 = PE32 i386, MEGAMB.DLL PE32, MSVCRT40/MSVCIRT). Needs a Win9x guest with VfW AVI playback. C8 (2026-12-06): the ONLY 16-bit files on the 1996 Mega disc are InstallShield stubs, so the reseller 'Windows 3.1' line is unsupported for that dump - but the 2001 Ages 6-9 re-master (Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin) ships MATHB16.EXE (NE, expects Windows 3.10) as well as MATHB32.EXE (PE32), so if that edition is chosen the DOSBox-X + Win 3.1 route becomes available for it too. Decide at C3 by actually launching, per dump." 
   },
   "install": {
     "steps": [
@@ -87,13 +104,20 @@
       "date": "2026-07-09",
       "what": "Alias chain verified: 'Mega Math Blaster' (1996) = 'Math Blaster Ages 6-9' (re-release 30 Oct 1997), a separate game loosely remaking Episode I; MobyGames lists the Windows/Mac platforms.",
       "by": "research-editions"
+    },
+    {
+      "date": "2026-12-06",
+      "what": "Cross-check C7 + C8 (headers only; nothing installed or run): Range-read MEGAMB.iso PVD/root/MEGAMB folder and the first 8-32 KB of every PE/NE candidate -> MEGAMB.EXE 416,768 PE32 (machine 0x014C, linker 10.1), MEGAMB.DLL 644,608 PE32, RK32.DLL/AT*/MB1EDIT/TEASER/UNINST PE32, SETUP.EXE 44,064 NE expecting Windows 3.10 (installer stub only), _ISDEL.EXE NE, _SETUP.DLL NE 3.00; SH30W32.DLL 94,720 at root and in MEGAMB/, SH31W32.DLL 80,624 in MEGAMB/ (C7 confirmed, location corrected). Also Range-read the whole ISO-9660 tree of Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin (177,888,816 B, cue 70 B single MODE2/2352 track, volume MB69, PVD 2001-04-27) and classified MATHB16.EXE (NE, expectedWindowsVersion 0x030A), MATHB32.EXE (PE32), the 16/32-bit Atlas pairs, ATT/WNSETUP.EXE (NE, string 'Please run this installation under Windows 3.1 or higher.') and TOOLS/MEGAMB.EXE (PE32). Decoder validated against PROGMAN.EXE/GDI.EXE/USER.EXE from emularity_win31/win31_nonshell.zip (all 0x030A, matching file(1)) and the NE field layout from the WinDriver neformat.h header (offsets 0x36 targetOS / 0x37 otherFlags / 0x3E expectedWindowsVersion). Level stays C1.",
+      "by": "compat-fixes"
     }
   ],
   "knownIssues": [
     "'Math Blaster Ages 6-9' is Mega Math Blaster, NOT Episode I: In Search of Spot (1993 DOS / 1994 Windows) and not the 1999-2002 grade-school line - three distinct families get conflated in listings.",
     "2-disc set: an incomplete acquisition (Disc 1 only) may refuse to run - the Archive item itself apologises for missing Disc 2.",
     "Requires VfW AVI playback on a Win9x guest; the DOSBox-X + Windows 3.1 plan may not apply.",
-    "A 2000 'Math Blaster Ages 7-9' product (archive item mb-79) is yet another rebrand - do not merge editions."
+    "A 2000 'Math Blaster Ages 7-9' product (archive item mb-79) is yet another rebrand - do not merge editions.",
+    "Edition trap found 2026-12-06: the inspectable 'Ages 6-9' dump (Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin) carries a **2001-04-27 PVD** with DirectX 8 and InstallAnywhere in ATT/, i.e. a 2001 re-master, while the 1997 v1.0C image (math-blaster-ages-6-9-v1.0c-1997-davidson-cd) is 7z-only and cannot be inspected by Range. If the recipe must match what a 1998-era family owned, extract the 1997 7z first (outside the repo) rather than assuming the 2001 binary set.",
+    "The 1996 Mega disc contains no 16-bit game binary (C8): a recipe aimed at it must use the Win9x guest; the DOSBox-X + Windows 3.1 plan only applies to the 2001 Ages 6-9 re-master (MATHB16.EXE) - untested."
   ],
   "references": [
     "https://archive.org/metadata/MegaMathBlasterDisc1DavidsonAssociatesInc.1996",

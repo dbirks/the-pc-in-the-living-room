@@ -33,8 +33,16 @@ Commands run, results, URLs.
 ```
 
 ## Index
+One row per file, in number order. Title and Status are quoted from each ADR's own heading and Status line.
+(0007 is not used: no such file exists.)
+
 | # | Title | Status |
 |---|---|---|
-| 0003 | Acquisition: can a browser fetch Archive.org downloads directly? | Proposed (research complete; relay + downloads implemented per 0006) |
+| 0001 | DOS runtime: js-dos 8.5.4, self-hosted, offline-first | accepted (for the DOS / `backend: "dosbox"` path; `dosboxX` verified with a DOS program only, no Windows guest yet; no app code depends on this yet) |
+| 0002 | Windows 3.1 CD-ROM games (Magic School Bus 1994–95) in the browser | Proposed (research + headless probes; no Windows guest booted yet) |
+| 0003 | Acquisition: can a browser fetch Archive.org downloads directly? | proposed (research complete; implementation of the recommended path pending) |
+| 0004 | ScummVM in the browser (WebAssembly) | accepted (spike complete, one open question about the artifact's provenance) |
 | 0005 | v86 as Windows 9x runtime candidate and as the exact-save-state runtime | Accepted |
 | 0006 | Serving the app and relaying acquisitions on the living-room box | Accepted |
+| 0008 | ScummVM in the app: host iframe, OPFS game data, save round trip | Accepted |
+| 0009 | Windows 9x runtime: v86 with state-slot persistence; js-dos/DOSBox-X excluded | Accepted (runtime + persistence model). Milestone-6 sub-step "installer runs in the browser" is **not** demonstrated — blocker and next step in "Blocked". |

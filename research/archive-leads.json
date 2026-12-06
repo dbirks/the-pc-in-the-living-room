@@ -3,6 +3,31 @@
   "generator": "research/archive-probe.mjs",
   "userAgent": "retro-learning-research/0.1",
   "originUnderTest": "http://localhost:4173",
+  "crossCheck2026-12-06": {
+    "by": "compat-fixes",
+    "note": "Hand-written annotation; re-running research/archive-probe.mjs regenerates this file and will drop this block. Facts below were re-verified against live Archive metadata, cue sheets and Range-read disc structures on 2026-12-06. No game was installed or run; nothing raises a certification level.",
+    "corrections": {
+      "C1-ocean-requirements": "Ocean's own README.TXT (8,590 B, TheMagicSchoolBusExploresTheOcean.iso) says 486/25+, 4 MB RAM (8 MB recommended), 6 MB free disk, MSCDEX 2.2+, SVGA 256c@640x480, MS-DOS 5.0+, Windows 3.1 or later, 'Ability to play CD audio through sound card'. The floogulinc sampler sheet (486SX/33, 8 MB/12 MB) is the vendor add, not the disc.",
+      "C2-puttmoon-exe": "PUTTMOON-DOS/PUTTMOON.zip (11,636,885 B) has 8 entries incl. PUTTMOON/PUTTMOON.EXE 142,807 B and root PUTTMOON.BAT 42 B -> a native DOS executable does exist in the image (unrun). The zipPeek record already listed it.",
+      "C3-dk-my-amazing-setup": "DKMMMAHB.iso root SETUP.EXE = 14,968 B, not 11,520 B; the 11,520 B file is ORDER.WRI. Root also: AUTORUN.EXE 21,504, AUTORUN.INF 181, README.WRI 51,072, MAHB.MNG 437,397,634, DKCODE/MAHB.EXE 2,382,848 + DKCODE/DIRECTX/, PVD creation 1997-09-12.",
+      "C4-dk-2.0-no-audio": "dkmmbodyv20/DKMMBODY.cue (97 B) declares a single TRACK 01 MODE1/2352 with no AUDIO tracks -> the published 2.0 dumps are data-only; 'mixed-mode dump implies CD audio' is withdrawn.",
+      "C5-not-all-mixed-mode": "Mixed-mode verified for msb-ocean (MSEO101__01.CUE = 1 data + 7 audio) and for busytown-1993 (BUSYTOWN.CUE = 1 data + 13 audio) only. msb-solar-system's MSBSOLAR.cue is one MODE1/2352 data track; msb-human-body's published sources are an extracted tree (HUMANBODY_WIN) and single data-only ISOs -> no audio evidence for either.",
+      "C6-solar-iso-item": "MSBSOLAR.iso (261,912,576 B, sha1 050ee1ec...) is in item MSBSOLAR, not magic-school-bus-solar-system (which holds MSBSOLAR.zip + logs); its root SETUP.EXE is 600,432 B vs 600,464 B in SOLARSYS_WIN/SOLARSYS.zip, and its PVD creation date field is zero -> an installed/rebuilt tree, not a retail image.",
+      "C7-mega-installshield-dlls": "MEGAMB.iso root has SH30W32.DLL 94,720 (PE32); SH31W32.DLL 80,624 is in the MEGAMB/ folder (also a second SH30W32.DLL there). Sizes confirmed, location refined.",
+      "C8-davidson-win31": "Both retail Math Blaster Jr / Ages 4-6 discs ship a native 16-bit NE executable MBJR.EXE (316,672 B; targetOS 0x02 Windows, otherFlags 0x00 = not a Win32s app, expectedWindowsVersion word 0x030A = Windows 3.10) beside the PE32 MBJR32.EXE (396,288 B); READMEs say 'for Windows 3.1 and Windows 95' (v1.01 in 1996, v1.0c in 1997). The 1996 Mega disc is PE32-only (MEGAMB.EXE 416,768) with NE installer stubs only. The 2001 Ages 6-9 re-master (MB69.bin) ships MATHB16.EXE (NE 3.10) + MATHB32.EXE (PE32).",
+      "C9-ocean-audio-gates-saving": "TheMagicSchoolBusExploresTheOcean_reviews.xml (ShadowbannedX, 2023-05-14, real CD on XP): audio missing after the first track AND 'the save feature doesn't fully work... you can't actually place it anywhere on the slots'. Treat CD audio as a save-path dependency for msb-ocean."
+    },
+    "disputed": [
+      "Ultimate Human Body 2.0 RAM: univie review '8 MB (12 MB recommended for Win95)' vs brain-mart reseller sheet '16 MB RAM' (+ 'NOT COMPATIBLE WITH WINDOWS XP', 'users ages 10 and up'). Both are secondary sources; budget 16 MB.",
+      "Davidson box marks: editions.md said ISBN 0-7849-0933-4 / UPC 0-51581-09334 for the 1996 Jr; Eli's lists 51581-08591 / 051581085917; redump 59589 records the v1.0C disc as ISBN 0-7849-1266-1 / barcode 0 51581 03625 4. Three numbers for two boxes -> identify dumps by sha1 + volume label + PVD date, not by ISBN/UPC."
+    ],
+    "sourcesUsed": [
+      "https://archive.org/metadata/<id> and https://archive.org/download/<id>/<file> (Range, UA retro-learning-research/0.1)",
+      "http://redump.org/disc/59589/ and http://redump.org/disc/43587/",
+      "https://www.brain-mart.com/ultimate_body.html, https://www.brain-mart.com/amazing_humanbody.html, https://future-media.univie.ac.at/body2.htm",
+      "NE header field offsets: WinDriver win31drv/neformat.h (0x36 targetOS, 0x37 otherFlags, 0x3E expectedWindowsVersion); decoder validated on PROGMAN.EXE/GDI.EXE/USER.EXE from emularity_win31/win31_nonshell.zip (0x030A, matching file(1))"
+    ]
+  },
   "requests": {
     "requests": 0,
     "cacheHits": 171,
@@ -2435,7 +2460,7 @@
             "MB_46.iso"
           ],
           "score": 138,
-          "notes": "known lead; largest media file MB_46.iso 90.4 MB"
+          "notes": "known lead; largest media file MB_46.iso 90.4 MB. CROSS-CHECK 2026-12-06 (compat-fixes): MB_46.iso is a **2002-02-05 rebuild** (volume MB_46, system id CD-RTOS CD-BRIDGE, Acrobat Reader 5.05, README.TXT 11,546 B saying 'for and Windows 95/98 Version 1.0.2c', **no MBJR.EXE / TEASER.EXE / PREVIEWS/**) - usable for the Win95 path only; prefer `math-blaster-ages-4-6` (redump 59589, sha1 25a5f249...) which carries the native 16-bit `MBJR.EXE` 316,672 B (NE, expects Windows 3.10)."
         },
         {
           "identifier": "dson_Math_Blaster_Ages_4-6_Win31Mac_1997_Eng",
@@ -3225,7 +3250,7 @@
       ],
       "best": "Math_Blaster_Age6-9_-_Windows95_Eng",
       "confidence": "low",
-      "pickReason": "Smallest English dump of Math Blaster Ages 6-9 (178 MB BIN/CUE) but it is the Windows 95 edition -> needs a Win95 base image, unlike the Win 3.1 titles. 1997 Davidson v1.0C and 2000 editions listed as alternates.",
+      "pickReason": "Smallest English dump of Math Blaster Ages 6-9 (178 MB BIN/CUE) but it is the Windows 95 edition -> needs a Win95 base image, unlike the Win 3.1 titles. 1997 Davidson v1.0C and 2000 editions listed as alternates. CROSS-CHECK 2026-12-06 (compat-fixes): MB69.bin has a **2001-04-27 PVD** (volume MB69, DirectX 8 + InstallAnywhere in ATT/), i.e. a 2001 re-master rather than the 1997 v1.0C, and it ships BOTH binaries - MATH1/MATHB16.EXE (NE, expects Windows 3.10) and MATH1/MATHB32.EXE (PE32) - so this particular dump does have a Win 3.1 candidate while the 1996 Mega disc (MEGAMB.iso, PE32 only) does not. The 1997 v1.0C item is 7z-only and not Range-inspectable, so its payload set is unverified.",
       "zipPeek": null
     },
     {

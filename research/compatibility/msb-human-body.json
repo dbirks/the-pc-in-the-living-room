@@ -19,7 +19,7 @@
           "sha1": "82333fa6dcb50bb86582381de57da9417a54e5cd"
         }
       ],
-      "notes": "Extracted CD (ZIP 197,822,152 B, 1,971 entries): SETUP.EXE (167,744 B), BAND.INI, BANDDLL.DLL, MIDIDLL.DLL, SCHED.DLL, README.TXT, README.HLP, DRIVERS/ (S3 + SVGA Windows 3.1 drivers), KIDSCAT/ and MSBHUMAN/ with MSBHUMAN.EX_ (166,080 B) plus numbered content folders. emulator_start=d:\\runapp SETUP.exe. Item note: decline the video test during setup and set the Bus Stop Utility animation size to the small option."
+      "notes": "Extracted CD (ZIP 197,822,152 B, 1,971 entries - central directory re-parsed 2026-12-06, entry count and root SETUP.EXE 167,744 B confirmed; README.TXT here is 1,440 B): SETUP.EXE (167,744 B), BAND.INI, BANDDLL.DLL, MIDIDLL.DLL, SCHED.DLL, README.TXT, README.HLP, DRIVERS/ (S3 + SVGA Windows 3.1 drivers), KIDSCAT/ and MSBHUMAN/ with MSBHUMAN.EX_ (166,080 B) plus numbered content folders. emulator_start=d:\\runapp SETUP.exe. Item note: decline the video test during setup and set the Bus Stop Utility animation size to the small option. NOTE (C5, 2026-12-06): this is an extracted/installed tree, not a disc image - it carries no track info, so it can neither prove nor disprove CD audio for this title."
     },
     {
       "kind": "archive",
@@ -31,7 +31,7 @@
           "sha1": "77508d8927b8637d8cf1547120703d3e7ec60bfd"
         }
       ],
-      "notes": "Disc dump, 293,963,776 B. Reviews report this dump fails to copy the main exe on Win98/2000 - re-dump before acquisition decision."
+      "notes": "Disc dump, 293,963,776 B - single ISO file, so data track only by construction (no CD audio in this dump). Reviews report this dump fails to copy the main exe on Win98/2000 - re-dump before acquisition decision."
     },
     {
       "kind": "archive",
@@ -43,7 +43,7 @@
           "sha1": "328264193585af10fa1a2020b38c47eff803263e"
         }
       ],
-      "notes": "Alternative disc dump, 294,688,768 B, described as 'For Windows 3.1. Developed by Music Pen, released 1994'."
+      "notes": "Alternative disc dump, 294,688,768 B, described as 'For Windows 3.1. Developed by Music Pen, released 1994'. Single ISO file -> data track only, no CD audio here either (C5: as published, neither Human Body image carries Redbook tracks and Solar's cue sheet is one data track - only Ocean is verifiably mixed-mode)."
     }
   ],
   "runtime": {
@@ -82,6 +82,11 @@
       "date": "2026-07-09",
       "what": "Read the Microsoft product requirement sheet: 486SX/33, Windows 3.1 or later/NT 3.51+, 6 MB disk, 8 MB RAM (Win95), double-speed CD, Super VGA 256 colours.",
       "by": "research-editions"
+    },
+    {
+      "date": "2026-12-06",
+      "what": "Cross-check C5 (nothing run; correction only, no level change): ZIP central directory of HUMANBODY_WIN/HUMANBODY.zip re-parsed over Range (197,822,152 B, 1,971 entries, root SETUP.EXE 167,744 B, README.TXT 1,440 B) - it is an extracted/installed tree, so it carries no track information and cannot be cited as mixed-mode; metadata for magicschoolbusexploreshumanbody (MAGICBUSHB.iso 293,963,776 B, sha1 77508d8927b8637d8cf1547120703d3e7ec60bfd) and the-magic-school-bus-explores-the-human-body (294,688,768 B, sha1 328264193585af10fa1a2020b38c47eff803263e) re-fetched - both items publish a single .iso, i.e. a MODE1/2048 data-only image, so no Redbook audio is preserved by any Human Body source we list; sizes/sha1 unchanged from 2026-07-09. Requirement sheet re-read and downgraded to 'vendor add' after the sibling Ocean disc README (same Music Pen Band runtime) gave 486/25 + 4 MB RAM.",
+      "by": "compat-fixes"
     }
   ],
   "knownIssues": [
