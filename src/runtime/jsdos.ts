@@ -953,6 +953,10 @@ async function start(options: StartOptions): Promise<RunningGame> {
 
   await waitForController();
   const Dos = await loadJsDos();
+  // A bundle that is gone (storage cleared, a half-finished install) would make
+  // js-dos paint its own "Oops… Resource not avalible (404)" page under the loading
+  // screen until the watchdog fires. Ask first, and hand the child Trouble at once.
+  await assertBundleReachable(url);
   onProgress?.(0.15);
 
   // Only replay our own generation when js-dos has nothing of its own.
@@ -968,6 +972,9 @@ async function start(options: StartOptions): Promise<RunningGame> {
   const host = document.createElement('div');
   host.dataset.runtime = 'jsdos';
   host.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;background:#000;touch-action:none';
+  // Hidden until the emulator is up: js-dos' own error and loader UI is grown-up
+  // text, and the child already has our Get Ready screen.
+  host.style.visibility = 'hidden';
   container.appendChild(host);
 
   // A child's tap is already a user activation by the time we get here (PlayScreen
@@ -1022,6 +1029,7 @@ async function start(options: StartOptions): Promise<RunningGame> {
   let command: CommandInterfaceLike;
   try {
     command = await ciReady;
+    host.style.visibility = '';
   } catch (err) {
     navigator.serviceWorker.removeEventListener('message', forwardProgress);
     try {
@@ -1107,6 +1115,19 @@ async function start(options: StartOptions): Promise<RunningGame> {
   });
   onProgress?.(1);
   return running;
+}
+
+/** Throw at once when the bundle cannot be fetched (a HEAD our service worker answers). */
+async function assertBundleReachable(url: string): Promise<void> {
+  let status: number;
+  try {
+    status = (await fetch(url, { method: 'HEAD', cache: 'no-store' })).status;
+  } catch {
+    return; // no answer at all: let js-dos try, the boot timeout still covers it
+  }
+  if (status === 404 || status === 410) {
+    throw new Error(`the game files are missing (${status})`);
+  }
 }
 
 /** Turn our service worker's byte progress into a 0.15 … 0.95 fraction. */
