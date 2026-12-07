@@ -221,7 +221,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.pathname.startsWith(ENGINE_PREFIX)) {
-    event.respondWith(serveEngine(request));
+    event.respondWith(serveEngine(request, (p) => event.waitUntil(p)));
   }
 });
 
@@ -230,14 +230,26 @@ self.addEventListener('fetch', (event) => {
  * A `Range` request (the engine does not send any for these; defensive) skips
  * the cache so nobody is served a 200 where a 206 is expected.
  */
-async function serveEngine(request: Request): Promise<Response> {
+async function serveEngine(request: Request, background: (p: Promise<unknown>) => void): Promise<Response> {
   if (request.headers.has('range')) return await fetch(request);
-  const cached = await (await caches.open(ENGINE_CACHE)).match(request.url, { ignoreVary: true });
-  if (cached !== undefined) return cached;
-  const response = await fetch(request, { cache: 'no-store' });
+  try {
+    const cached = await (await caches.open(ENGINE_CACHE)).match(request.url, { ignoreVary: true });
+    if (cached !== undefined) return cached;
+  } catch {
+    // a broken cache must never stop the game: fall through to the network
+  }
+  const response = await fetch(request.url, { cache: 'no-store', credentials: 'same-origin' });
   if (response.ok) {
-    // Clone before the body is consumed; store the full response for next time.
-    await (await caches.open(ENGINE_CACHE)).put(request.url, response.clone());
+    // Store a copy in the background. Awaiting the put before answering made a failed
+    // write (seen in the 7-year-old walk: 34 MB scummvm.wasm, ERR_FAILED, child stuck on
+    // "Getting your game ready") fail the whole request.
+    const copy = response.clone();
+    background(
+      caches
+        .open(ENGINE_CACHE)
+        .then((cache) => cache.put(request.url, copy))
+        .catch((error: unknown) => console.warn('[sw] engine cache write failed for', request.url, error)),
+    );
   }
   return response;
 }
