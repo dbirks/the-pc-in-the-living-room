@@ -52,6 +52,16 @@ async function collectFacts(): Promise<Facts> {
   } catch {
     /* reported as unknown below */
   }
+  if (persisted === undefined && typeof storage?.persisted === 'function') {
+    // Row 31: Chrome's `estimate()` has no `persisted` member at all, so this page
+    // said "persisted: unknown" while Storage said "Not protected" — the same
+    // question, two answers. Ask the one API that answers it, the way Storage does.
+    try {
+      persisted = await storage.persisted();
+    } catch {
+      /* still unknown */
+    }
+  }
   return {
     appVersion: APP_VERSION,
     mode: import.meta.env.MODE,

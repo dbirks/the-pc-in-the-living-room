@@ -24,7 +24,7 @@
   color: #2b6cb0;
 }
 
-.admin button:not(.ui-bigbutton):not(.ui-homebutton),
+.admin button:where(:not(.ui-bigbutton):not(.ui-homebutton)),
 .admin input,
 .admin select {
   font: inherit;
@@ -142,8 +142,8 @@
 /* ---------- buttons ---------- */
 /* Setup reuses these, and its root is .setup, so both containers qualify. */
 
-.admin button:not(.ui-bigbutton):not(.ui-homebutton),
-.setup button:not(.ui-bigbutton):not(.ui-homebutton),
+.admin button:where(:not(.ui-bigbutton):not(.ui-homebutton)),
+.setup button:where(:not(.ui-bigbutton):not(.ui-homebutton)),
 .admin .admin__button,
 .setup .admin__button {
   display: inline-flex;
@@ -160,15 +160,15 @@
   color: #1f2933;
 }
 
-.admin button:not(.ui-bigbutton):not(.ui-homebutton):hover:not(:disabled),
-.setup button:not(.ui-bigbutton):not(.ui-homebutton):hover:not(:disabled),
+.admin button:where(:not(.ui-bigbutton):not(.ui-homebutton)):hover:not(:disabled),
+.setup button:where(:not(.ui-bigbutton):not(.ui-homebutton)):hover:not(:disabled),
 .admin .admin__button:hover,
 .setup .admin__button:hover {
   background: #f3f4f6;
 }
 
-.admin button:not(.ui-bigbutton):not(.ui-homebutton):disabled,
-.setup button:not(.ui-bigbutton):not(.ui-homebutton):disabled {
+.admin button:where(:not(.ui-bigbutton):not(.ui-homebutton)):disabled,
+.setup button:where(:not(.ui-bigbutton):not(.ui-homebutton)):disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -618,7 +618,79 @@
   max-width: 360px;
 }
 
-/* The child's Home on the lock screen: no game underneath, so fully solid. */
+/*
+  The child's Home on the lock screen: no game underneath, so fully solid.
+
+  It also needs an edge. On the cream/white pages this button is a *white disc on
+  a white page*: the only pixels that survive are the house glyph and the solid
+  offset shadow, and the visual review (rows 23/34) read that as "the Home circle
+  is cut off by the top of the viewport — the drop ring looks like a cracked
+  saucer". The geometry was never wrong (`fixed; top:16px; left:16px`, 88 px, so
+  the disc plus its shadow ends at y=112 of 640); the *contrast* was. Give the disc
+  a hairline ring, pull its shadow closer so it reads as one whole button, and nudge
+  it 8 px off the corner so nothing at all can be read as touching the edge.
+*/
 .admin .ui-homebutton {
   opacity: 1;
+  top: 24px;
+  left: 24px;
+  border: 1px solid #d1d5db;
+  box-shadow: 0 4px 0 rgba(31, 41, 51, 0.14);
+}
+
+/* ---------- file pickers ---------- */
+
+/*
+  Row 29: the Saves import control was the one unstyled pixel in the app — a raw
+  browser "Choose File / No file chosen". `.admin input[type='file']` above already
+  gives it the field box; this makes the button inside it match the buttons outside
+  it, which is what "looks like the From-this-computer picker" actually means.
+*/
+.admin input[type='file']::file-selector-button,
+.setup input[type='file']::file-selector-button {
+  min-height: 30px;
+  margin-right: 12px;
+  padding: 0 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #f9fafb;
+  color: #1f2933;
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin input[type='file']:disabled::file-selector-button {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* A file input with a caption above it, the way `.admin__field` does for the
+   From-this-computer picker, so the two pickers read as the same control. */
+.admin__file-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin__toolbar .admin__file-field {
+  margin-bottom: 0;
+}
+
+.admin__file-field input[type='file'] {
+  max-width: 320px;
+}
+
+/* ---------- setup: the one button under centred fields (review row 2) ---------- */
+
+/* The card centres everything and the fields are left on purpose, but the single
+   submit button floated at the left edge of the field column. The form is a column
+   now, so the button goes back to the middle of the card. */
+.setup__fields {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.setup .setup__fields .admin__button--primary {
+  align-self: center;
 }

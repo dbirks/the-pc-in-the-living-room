@@ -19,7 +19,12 @@ function formatDirSize(value: number | 'unknown' | undefined): string {
   return formatBytes(value);
 }
 
-function formatBytes(bytes: number | undefined): string {
+/**
+ * Sizes for grown-ups. Library.tsx imports this so the two pages can never
+ * disagree about what 3.4 KB of game is (review row 24: "0.0 MB" read like the
+ * install had done nothing).
+ */
+export function formatBytes(bytes: number | undefined): string {
   if (bytes === undefined) return 'unknown';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;

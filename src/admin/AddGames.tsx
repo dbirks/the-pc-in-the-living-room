@@ -64,7 +64,19 @@ function compatBadge(recipe: Recipe): ReactNode {
 }
 
 function yearLabel(recipe: Recipe): string {
-  return `${recipe.year ?? '—'} · ${recipe.platform}`;
+  return metaLine(recipe.year, recipe.platform);
+}
+
+/**
+ * " 1992 · software" — or whichever half exists. Row 26: a lone em-dash where a
+ * missing year or size should be read as a rendering glitch, so a missing field
+ * leaves the line short instead of leaving punctuation behind.
+ */
+function metaLine(...parts: Array<string | number | null | undefined>): string {
+  return parts
+    .map((part) => (part === null || part === undefined ? '' : String(part).trim()))
+    .filter((part) => part !== '')
+    .join(' · ');
 }
 
 /**
@@ -239,7 +251,7 @@ export default function AddGames() {
                 <div className="add__card-body">
                   <h2 className="add__card-title">{recipe.title}</h2>
                   <p className="add__card-sub">
-                    {recipe.edition} · {yearLabel(recipe)} · {formatSize(totalRecipeSize(recipe))}
+                    {metaLine(recipe.edition, yearLabel(recipe), formatSize(totalRecipeSize(recipe)))}
                   </p>
                   <p className="add__card-sub">
                     {compatBadge(recipe)} {recipe.compat.summary}
@@ -398,9 +410,7 @@ export default function AddGames() {
                 onClick={() => void openDetail(hit)}
               >
                 <span className="add__result-title">{hit.title}</span>
-                <span className="add__result-meta">
-                  {hit.year ?? '—'} · {hit.mediatype}
-                </span>
+                <span className="add__result-meta">{metaLine(hit.year, hit.mediatype)}</span>
               </button>
             </li>
           ))}

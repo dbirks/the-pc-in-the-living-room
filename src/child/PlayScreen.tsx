@@ -664,7 +664,10 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   }
 
   return (
-    <div className="child-play" data-testid="play-screen">
+    <div
+      className={phase === 'menu' ? 'child-play child-play--menu' : 'child-play'}
+      data-testid="play-screen"
+    >
       {game !== null ? <div className="child-stage" ref={containerRef} /> : null}
 
       {phase === 'loading' ? (

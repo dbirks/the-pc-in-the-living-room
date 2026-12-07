@@ -359,3 +359,58 @@
   margin: 0;
   color: #276b3f;
 }
+
+/* ---------- the Ready card's approval step (review row 28) ---------- */
+
+/*
+  The yes has to be bigger than the thing it replaces (a 18 px checkbox) and has to
+  answer when it is pressed. OFF = a solid green primary button, the same shape and
+  weight as the card's own "Test play"; ON = a filled-in state in the same greens the
+  Library's "Ready" chip uses, so it reads as *already done* rather than *press me*.
+
+  The generic `.admin button` rule in admin.css sets `background:#fff` on every
+  button in the subtree (its :not() exclusions sit inside :where(), so it weighs
+  only (0,1,1)); the long prefix here is belt and braces, not a necessity.
+*/
+.add__approve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin .add__done-card .add__approve button.add__approve-btn {
+  min-height: 56px;
+  padding: 0 28px;
+  border: 1px solid #276b3f;
+  border-radius: 12px;
+  background: #276b3f;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.admin .add__done-card .add__approve button.add__approve-btn:hover:not(:disabled) {
+  background: #2f8048;
+}
+
+.admin .add__done-card .add__approve button.add__approve-btn[aria-checked='true'] {
+  background: #e3f6ea;
+  border-color: #8fcfab;
+  color: #276b3f;
+}
+
+.admin .add__done-card .add__approve button.add__approve-btn[aria-checked='true']:hover:not(:disabled) {
+  background: #d3efdd;
+}
+
+.add__approve-hide {
+  color: #6b7280;
+}
+
+.add__approve-hint {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 14px;
+  color: #6b7280;
+}

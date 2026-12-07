@@ -12,6 +12,7 @@ import { deleteSaves } from '../lib/saves';
 import { logEvent } from '../lib/log';
 import * as opfs from '../lib/opfs';
 import type { GameRecord, GameStatus } from '../lib/types';
+import { formatBytes } from './Storage';
 import './admin.css';
 
 function Chip({ status }: { status: GameStatus }): ReactNode {
@@ -132,7 +133,7 @@ export default function Library() {
                 <td>
                   <Chip status={game.status} />
                 </td>
-                <td className="admin__num">{(game.sizeBytes / (1024 * 1024)).toFixed(1)} MB</td>
+                <td className="admin__num">{formatBytes(game.sizeBytes)}</td>
                 <td>
                   <label className={game.status === 'ready' ? 'admin__switch' : 'admin__switch admin__switch--off'}>
                     <input

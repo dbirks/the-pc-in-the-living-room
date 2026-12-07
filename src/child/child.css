@@ -4,7 +4,15 @@
 /* ---------- Game Shelf ---------- */
 .child-shelf {
   min-height: 100vh;
-  padding-bottom: 96px;
+  /*
+    The grown-up door is fixed to the bottom of the viewport, so the page it floats
+    over has to end above it. `--grown-ups-clear` is its own footprint: the 44 px tap
+    area + the 12 px it sits off the bottom edge + 16 px of air. Review row 33 saw it
+    stamped on the face of a wrapped tile at 1024x768; every shelf that wraps (any
+    install with 3+ games on a tablet) hit this.
+  */
+  --grown-ups-clear: calc(44px + 12px + 16px);
+  padding-bottom: var(--grown-ups-clear);
   display: flex;
   flex-direction: column;
 }
@@ -27,7 +35,9 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 32px;
-  padding: 32px 48px;
+  /* Bottom = the grid's own 32 px + the door's footprint, so the last row always
+     clears the fixed pill once the shelf is scrolled to the end. */
+  padding: 32px 48px calc(32px + var(--grown-ups-clear));
 }
 
 .child-shelf__empty {
@@ -76,7 +86,10 @@
   font-size: 16px;
   font-weight: 500;
   line-height: 1;
-  color: #9ca3af;
+  /* Row 5: #9CA3AF on cream is ~2.6:1 — discreet, but it also read "disabled" to
+     the reviewer. The admin grey is ~4.8:1: still the dullest thing on the screen,
+     still 16 px with no icon and no shadow. */
+  color: var(--muted);
   cursor: pointer;
 }
 
@@ -136,6 +149,21 @@
   image-rendering: pixelated;
   width: 100%;
   height: 100%;
+}
+
+/*
+  Review row 16: with the "Stop playing?" card up, the paused game behind the dim
+  collapsed to a flat field with one stray ~33 px lime square — the worst possible
+  thing to sit behind the screen whose whole job is "nothing is wrong, you are only
+  deciding". Take the runtime host out of sight while the card is up.
+
+  `visibility`, not `display`: the layout box stays, so the emulator is never resized
+  and "Keep playing" gives the same running game back. The js-dos adapter writes
+  `visibility` into the host's *inline* style once the emulator is up, so this rule
+  needs `!important` to beat an inline declaration.
+*/
+.child-play--menu .child-stage > * {
+  visibility: hidden !important;
 }
 
 /* Overlays sit on top of the stage but never cover the round Home button. */
@@ -273,10 +301,21 @@
 /* ---------- Get Ready ---------- */
 .child-ready {
   flex-direction: column;
-  gap: 32px;
-  padding: 32px;
+  /*
+    Row 11: at 1366x640 the two cards reached y=637 of 640 — a child on a real
+    640-px laptop saw them jammed into the floor, and the page scrolled 1 px. The
+    screen is a column whose height is decided by the "Keep going" card, and that
+    card is 4:3, so its *width* has to answer to the viewport height. Above ~780 px
+    of height every clamp below is pinned at its old value (1280x800 is unchanged);
+    under that the cards shrink instead of the layout clipping.
+  */
+  gap: clamp(12px, 4vh, 32px);
+  padding: clamp(12px, 4vh, 32px);
   background: var(--bg);
   color: var(--ink);
+  /* Room the cards get: viewport - heading - gaps - padding - 16 px clear floor.
+     342 = 96 heading + 4x32 gap/padding + 8 card shadow + 16 floor + slack. */
+  --ready-card-w: calc((100vh - 342px) * 1.28);
 }
 
 .child-ready__heading {
@@ -327,7 +366,8 @@
 /* "Keep going" is the one obvious thing to do: biggest card, on the right. */
 .child-ready__card--go {
   background: var(--grass);
-  min-width: min(540px, 82vw);
+  min-width: min(540px, 82vw, var(--ready-card-w));
+  max-width: min(540px, 82vw, var(--ready-card-w));
   order: 2;
 }
 
@@ -413,12 +453,15 @@
   text-align: center;
 }
 
-/* The question is small: the two labelled buttons below carry the meaning. */
+/* The question used to be small and grey on purpose, and the two labelled buttons
+   did carry the meaning — but at #6B7280 / 24 px it lost to its own buttons (review
+   row 16), and on the one screen where a child has to read anything, read it they
+   must. Ink colour, 30 px, heaviest weight in the kit. */
 .child-done__question {
   margin: 0;
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--muted);
+  font-size: 30px;
+  font-weight: 900;
+  color: #1f2937;
 }
 
 /* The game's own cover picture inside "Keep playing" = "this game", not a symbol. */

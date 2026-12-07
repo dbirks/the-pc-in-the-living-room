@@ -250,15 +250,43 @@ export default function InstallProgress() {
           <p className="add__done-title">Ready!</p>
           {game !== undefined ? (
             <>
-              <label className="admin__switch">
-                <input
-                  type="checkbox"
+              {/*
+                Row 28: this used to be a small unchecked checkbox in the corner of
+                the card, and an install that ended in "Ready!" left the child's shelf
+                empty because nobody pressed it. Approval stays an explicit parent
+                step (deliberately NOT on by default — the review's suggested "default
+                it on" is the one thing design.md says no to: a parent approves a game
+                for their own child, per game, knowingly). What changed is the size of
+                the yes: it is now the biggest thing in the card, and pressing it answers
+                in words the card already uses ("On the kids' shelf").
+              */}
+              <div className="add__approve" data-testid="install-approve-row">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={game.approved === true}
+                  className={`add__approve-btn${game.approved ? ' add__approve-btn--on' : ''}`}
                   data-testid="install-approved"
-                  checked={game.approved}
-                  onChange={(event) => void setApproved(event.target.checked)}
-                />
-                <span>Show to kids</span>
-              </label>
+                  onClick={() => void setApproved(game.approved !== true)}
+                >
+                  {game.approved ? '✓ On the kids’ shelf' : 'Show to kids'}
+                </button>
+                {game.approved ? (
+                  <button
+                    type="button"
+                    className="admin__button admin__button--sm add__approve-hide"
+                    data-testid="install-approved-hide"
+                    onClick={() => void setApproved(false)}
+                  >
+                    Hide
+                  </button>
+                ) : null}
+                <p className="add__approve-hint">
+                  {game.approved
+                    ? 'The game is on the shelf. Hide takes it off again.'
+                    : 'Until you press this, the child’s shelf stays empty.'}
+                </p>
+              </div>
               <div className="admin__actions">
                 <Link className="admin__button admin__button--primary admin__link-button" data-testid="test-play-link" to={`/play/${gameId}`}>
                   Test play

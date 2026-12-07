@@ -38,7 +38,7 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
 
 ### Game Shelf (`/`)
 - Top bar: Twinkle + "My Games" (decorative). Bottom-centre: the grown-up door is a plain grey **word** —
-  "Grown-ups" — 16 px `#9CA3AF`, no icon, no shadow, inside a 44 px-tall tap area (`data-testid="parent-gear"`
+  "Grown-ups" — 16 px `#6B7280` (`--muted`; the visual review found #9CA3AF read as disabled), no icon, no shadow, inside a 44 px-tall tap area (`data-testid="parent-gear"`
   for the tests). A gear is an abstract symbol a 7-year-old minesweeps and a 48 px round button is half the
   child touch floor; boring text is what NN/g measured as actually keeping kids away from parent content, and
   bottom-centre keeps it off the bottom-right corner where a child's hand lands (Sesame).
@@ -108,7 +108,7 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
   two save conditions so the button can be photographed on the demo, which cannot save.
 
 ### "Stop playing?" overlay (the in-game pause)
-- Not a question with two unlabelled answers: the title is a small grey "Stop playing?" and the two buttons say
+- Not a question with two unlabelled answers: the title is a bold dark "Stop playing?" (≈30 px, #1f2937; the visual review found the old small grey one too faint, and the game picture behind the dim is hidden while the card is up) and the two buttons say
   what they do. Left: blue **"Back to my games"** with a house icon. Right, bigger (xl): green
   **"Keep playing"** with ▶ **and the game's own cover picture**, so the button means "this game", not a symbol.
 - Opening it pauses the game, dims it, and speaks "Keep playing, or back to your games?". The right button keeps

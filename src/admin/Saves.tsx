@@ -89,13 +89,19 @@ export default function Saves() {
         >
           Export all saves
         </button>
-        <input
-          type="file"
-          accept=".rlsaves,application/octet-stream"
-          data-testid="saves-import"
-          ref={fileRef}
-          disabled={busy}
-          onChange={(event) => {
+        {/* Row 29: this was the only unstyled pixel in the app — a raw browser
+            "Choose File / No file chosen" floating next to a styled button. It is a
+            labelled field now, like the From-this-computer picker on Add games, and
+            admin.css makes the button inside it match the buttons outside it. */}
+        <label className="admin__field admin__file-field">
+          <span className="admin__label">Import a backup file</span>
+          <input
+            type="file"
+            accept=".rlsaves,application/octet-stream"
+            data-testid="saves-import"
+            ref={fileRef}
+            disabled={busy}
+            onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = '';
             if (!file) return;
@@ -116,7 +122,8 @@ export default function Saves() {
               }
             });
           }}
-        />
+          />
+        </label>
       </div>
 
       {notice !== null ? <p className="admin__notice">{notice}</p> : null}

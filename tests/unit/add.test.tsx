@@ -382,10 +382,20 @@ describe('InstallProgress', () => {
     renderAt('/admin/install/busy');
     expect(await screen.findByTestId('install-done')).toBeTruthy();
     expect(screen.getByTestId('admin-install').textContent).toMatch(/Ready!/);
-    const box = (screen.getByTestId('install-approved') as HTMLInputElement);
-    expect(box.checked).toBe(false);
-    fireEvent.click(box);
+    // Row 28: the little checkbox is a button now — same test id, same code path,
+    // and it says "on the kids' shelf" once it has been pressed.
+    const approve = screen.getByTestId('install-approved');
+    expect(approve.getAttribute('aria-checked')).toBe('false');
+    expect(approve.textContent).toBe('Show to kids');
+    fireEvent.click(approve);
     await waitFor(async () => expect((await db.games.get('busy'))?.approved).toBe(true));
+    // The db write lands before React re-renders from the live query: wait for the screen too.
+    await waitFor(() => expect(screen.getByTestId('install-approved').getAttribute('aria-checked')).toBe('true'));
+    const on = screen.getByTestId('install-approved');
+    expect(on.textContent).toContain('the kids');
+    // …and the small Hide button takes it back off the shelf through the same path.
+    fireEvent.click(screen.getByTestId('install-approved-hide'));
+    await waitFor(async () => expect((await db.games.get('busy'))?.approved).toBe(false));
     fireEvent.click(screen.getByTestId('test-play-link'));
     await waitFor(() => expect(screen.getByTestId('stub-play')).toBeTruthy());
   });
