@@ -52,7 +52,15 @@ async function shot(name) {
   return p;
 }
 
-// ---- keyboard (v86 sends PS/2 set-2) --------------------------------------
+/* ---- keyboard -------------------------------------------------------------
+ * WARNING (ADR 0012): this table is PS/2 **set-2** and this v86 build does not
+ * translate — `keyboard_send_scancodes` writes the bytes raw into the 8042 output
+ * buffer and v86's own adapter emits **set-1** (Enter 0x1C, F8 0x41, Ctrl 0x1D).
+ * So `key("enter")` here sends 0x5A (no-op) and `key("f8")` sends the digit 9 —
+ * that bug, not the Windows shell, is why ADR 0009 could not drive a wizard.
+ * Kept as-is because it is what produced 0009's evidence; new scenarios use
+ * ./input.mjs, which sends DOM keyCodes through emulator.keyboard_send_keys().
+ */
 const MAKE = { enter: [0x5A], esc: [0x76], tab: [0x0D], space: [0x29], f5: [0x03], f8: [0x3E],
   backspace: [0x66], del: [0x71], down: [0xE0, 0x72], up: [0xE0, 0x75], left: [0xE0, 0x6B],
   right: [0xE0, 0x74], win: [0xE0, 0x5B], ctrl: [0x14], alt: [0x11], home: [0x6E], end: [0x65],

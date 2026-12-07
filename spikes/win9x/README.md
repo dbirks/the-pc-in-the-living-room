@@ -34,3 +34,36 @@ Files:
 `--keep` leaves the browser open; `HEADED=1` runs headed; `CD_URL`/`CD_SIZE`/`CMD`/`STEP`
 env vars re-target the install scenarios (e.g. `CD_URL=/media/mega-mb/MEGAMB.iso
 CD_SIZE=409544704 CMD=d:\setup.exe`).
+
+## Second shift (2026-12-07, worker `win9x-install`, ADR 0012)
+
+The installer now runs in the browser. What unblocked it, in one line each:
+`drive.mjs`'s key table is set-2 while this v86 wants set-1; Win98 doubles mouse
+deltas (1 CSS px = ~2 guest px); and the whole-screen cursor template dreams up a
+pointer over busy artwork.
+
+```bash
+node server.mjs &                                   # PORT=9733 in the second run
+node drive.mjs scenarios/n8-install.mjs --port 9733 --profile .p-n9x     # Autoplay -> [Install] -> Enter walk -> snapshot
+node drive.mjs scenarios/n26-dk-install.mjs --port 9811 --profile .p-dk \
+     CD_URL=/media/dk-human-body/DKMMMAHB.iso CD_SIZE=624304128          # DK disc, QuickTime first
+node drive.mjs scenarios/n24-state-size.mjs --port 9733 --profile .p-n9x # save_state() vs eject_cdrom()
+node drive.mjs scenarios/n28-script.mjs --port 9733 --profile .p-n9x \
+     SLOT=m69 SCRIPT="cdrom;click 180 30 4000;key enter 1 80000;shot game"   # generic click/key driver
+node iso-fetch.mjs <iso-or-url> --head DKCODE/MAHB.EXE   # ISO over HTTP Range + MZ/NE/PE verdict
+node find-cursor.mjs shots/x.png                          # where is the arrow, offline cross-check
+node opfs-prune.mjs [--delete slot ...]                   # OPFS slots are 16 MB..1.5 GB each
+```
+
+| new file | what |
+| --- | --- |
+| `input.mjs` | correct keyboard (DOM keyCodes, set-1 for held modifiers), over-travel park inside the container, gain-0.5 walk, **diff-based** pointer location (`snap`/`diffBoxes`/`locateByDiff`), right-click, drag, stability waits |
+| `iso-fetch.mjs` | ISO-9660 over byte `Range` or disk: list, `--find`, `--ls`, `--out`, `--head` (MZ / NE with targetOS+expectedWindowsVersion / PE32 machine+subsystem) |
+| `find-cursor.mjs`, `opfs-prune.mjs` | offline pointer-template cross-check; OPFS slot list/delete |
+| `scenarios/n*.mjs` | install (`n8`), DK install (`n26`), calibration (`n5`, `n6-cal2`, `n7-cal3`), state-size experiment (`n24`), play attempts (`n11`…`n25`), generic script driver (`n28`) |
+
+Media for the two titles: `~/retro-media/math-blaster-6-9/MEGAMB.iso` (409,544,704 B,
+sha1 `10655a09…38e7`) and `~/retro-media/dk-human-body/DKMMMAHB.iso` (624,304,128 B,
+sha1 `7b5cdb44…57a14`), both matching `research/compatibility/`. Always
+`eject_cdrom()` before `save_state()`: the mounted disc is copied into the slot byte
+for byte (478 MB with, 69 MB without — see `research/win9x-notes.md` §12).

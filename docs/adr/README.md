@@ -48,4 +48,6 @@ One row per file, in number order. Title and Status are quoted from each ADR's o
 | 0011 | Serving hardening: loopback by default, and the CSP the app really runs under | Accepted |
 | 0009 | Windows 9x runtime: v86 with state-slot persistence; js-dos/DOSBox-X excluded | Accepted (runtime + persistence model). Milestone-6 sub-step "installer runs in the browser" is **not** demonstrated — blocker and next step in "Blocked". |
 | 0010 | ScummVM "Keep going" continues a slot: what a Humongous game lets us do | Accepted (the slot is recorded; auto-loading it is implemented and measured, and stays off for HE games) |
+| 0012 | Win9x install and play in the browser: milestone 6 unblocked, and what the builder must add | Accepted (install-in-browser demonstrated for two titles; play needs a 256-colour + 1:1-pointer guest built off-device) |
 | 0013 | PWA offline strategy: small precache, install-time engine warm-up, update that never interrupts play | Accepted |
+| 0014 | Pointer input into js-dos guests: absolute forwarding from the runtime | Accepted |

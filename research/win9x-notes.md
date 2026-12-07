@@ -265,3 +265,163 @@ chunks (v86 supports `.zst` parts). Capture `save_state()` *after* install+first
 the factory state, zstd it (expect ~60 MiB for 128 MiB RAM after use, ~13 MiB if RAM is
 still mostly empty), store `{v86 build hash, memory_size, image size, chunk size}` next
 to it. Keep the CD as one data-only ISO mounted via `cdrom`/`set_cdrom`.
+
+---
+
+# Part 2 — worker `win9x-install`, 2026-12-06/07 (milestone 6: install + play)
+
+Task: get the *installer* running in the browser for `math-blaster-6-9` (Mega Math Blaster, Ages 6-9) and the
+DK human-body title, play into a real activity, prove a native save across a restart, and write down what the
+v86 builder must produce. Decision record: **docs/adr/0012-win9x-install.md**. Same box, same stack, same
+screenshot policy (only the images copied to `docs/screenshots/` are committed).
+
+## 7. Media pulled for part 2 (all outside the repo; nothing downloaded twice)
+
+| path | bytes | sha1 | note |
+| --- | --- | --- | --- |
+| `~/retro-media/math-blaster-6-9/MEGAMB.iso` | 409,544,704 | `10655a095d611e9c2a63342aa40f7a58e48238e7` ✓ equals the value in `research/compatibility/math-blaster-6-9.json` | Archive.org `MegaMathBlasterDisc1DavidsonAssociatesInc.1996`, Disc 1 of 2 |
+| `~/retro-media/dk-human-body/DKMMMAHB.iso` | 624,304,128 | `7b5cdb440af983b06fc683b78783260184857a14` ✓ equals the recorded value | Archive.org `DKMMMAHB` = My Amazing Human Body (1997), the Win95-only edition |
+| `~/retro-media/tmp/probe/MB-README.TXT` | 13,965 | — | extracted out of the ISO by `iso-fetch.mjs --out` (install instructions, the "do not install to the root of a drive" Passport warning, the 256-colour and AVI hints) |
+
+Disk before part 2: 11 GB free. Floor observed: the browser profile with its OPFS slots peaked at 2.3 GB and I
+pruned it (`opfs-prune.mjs`) whenever `df -h ~` went under 4.5 GB; the last measurement is in §12.
+
+`iso-fetch.mjs` (new) reads an ISO-9660 image over HTTP `Range` *or* from disk, walks PVD/Joliet, extracts a
+single member, and classifies MZ/NE/PE headers — this is what replaced guesswork for the DK edition question
+and it cost a few hundred KB, not gigabytes.
+
+## 8. DK edition question, answered by reading exe headers (question asked in the task)
+
+```
+$ node spikes/win9x/iso-fetch.mjs https://archive.org/download/DKMMTUHB/DKMMTUHB.ISO --head DKCODE/BODY.EXE
+DKCODE/BODY.EXE: MZ | NE 16-bit targetOS=2(Windows) otherFlags=0x8 windowsAPI=no expectedWindowsVersion=0x30a(3.10) segs=0
+$ node ... DKMMTUHB.ISO --head SETUP.EXE
+SETUP.EXE:  MZ | NE 16-bit ... expectedWindowsVersion=0x300(3.0)
+$ node ... DKMMBODY/DKMMBODY.ISO --head DKSETUP/SETUP.EXE
+DKSETUP/SETUP.EXE: MZ | PE32 i386 machine=0x14c subsystem=2(GUI) dll=no linker=6.0 sections=4
+$ node ... DKMMBODY.ISO --head AUTORUN.EXE
+AUTORUN.EXE: MZ | PE32 i386 machine=0x14c subsystem=2(GUI) dll=no linker=6.0 sections=3
+$ node ... DKMMMAHB.iso --head DKCODE/MAHB.EXE
+DKCODE/MAHB.EXE: MZ | PE32 i386 machine=0x14c subsystem=2(GUI) dll=no linker=5.0 sections=5
+$ node ... DKMMMAHB.iso --head DKCODE/DKRES32.DLL
+DKCODE/DKRES32.DLL: MZ | PE32 i386 machine=0x14c subsystem=2(GUI) dll=yes linker=2.55 sections=8
+$ node ... DKMMMAHB.iso --out /tmp/mahb-autorun.inf AUTORUN.INF → [autorun] open=autorun.exe, icon=DKCode\MAHB.exe, shell\install\command=Setup.exe
+```
+The decoder was calibrated on known-good Win 3.1 binaries (`PROGMAN.EXE`, `USER.EXE`, `GDI.EXE`,
+`KRNL386.EXE` inside `~/retro-media/_research/win31_nonshell.zip`): all four decode to `targetOS=2 (Windows)`,
+`expectedWindowsVersion=0x030A`, which matches `file(1)` and the field offsets used in C8 of
+`research/editions.md` (0x36 targetOS, 0x37 otherFlags, 0x3E expectedWindowsVersion). One trap fixed on the
+way: `e_lfanew` is at **0x3C**, not 0x3A.
+
+**Answer for the orchestrator: the 1994 *The Ultimate Human Body* is a 16-bit Windows 3.10 program**
+(`DKCODE/BODY.EXE`, 750,272 B) — it belongs to the win31-playtest worker's path, not to v86.
+*2.0*'s shipped binaries are PE32 (its game payload sits in `DKSETUP/DATA1.CAB`/`DATA2.CAB` next to
+`ENGINE32.CAB`; the CABs were not opened — no `cabextract` on this box and `bsdtar` got a truncated
+Range download), and *My Amazing Human Body* (1997) is PE32 + `DKCODE/DIRECTX/` → Win9x only, so that is the
+edition this worker installed.
+
+## 9. The blocker in 0009 was the spike's own scancode table (this is the important part)
+
+Every "Enter does nothing / chords never open the Start menu / F8 does not stop the boot" observation in
+0009 §5 is explained by one line in `spikes/win9x/drive.mjs`: the table is labelled *PS/2 set-2* and sends
+set-2 codes, but this v86 build writes `keyboard_send_scancodes` bytes straight into the 8042 output buffer
+with **no set-2→set-1 translation**, and its own keyboard adapter emits **set-1**:
+
+```
+$ grep -o 'Enter:28' vendor/v86/libv86.mjs   → Enter:28      (0x1C = set-1 Enter, drive.mjs sends 0x5A)
+$ grep -o 'F8:66'    vendor/v86/libv86.mjs   → F8:66         (0x42 = set-1 F8, drive.mjs sends 0x0A = '9')
+$ grep -o 'ControlLeft:29' …                                  (0x1D, drive.mjs sends 0x14 = 'A')
+Pc.prototype.kbd_send_code=function(a){this.enable_keyboard_stream&&(y(a),this.kbd_buffer.push(a),this.raise_irq())}
+```
+`type()` went through `keyboard_send_text` (v86's own mapper) and therefore *did* work — precisely the
+asymmetry 0009 recorded ("type-select responds, Enter and chords do nothing").
+
+Fixed in `spikes/win9x/input.mjs`: keys go out as DOM keyCodes via `emulator.keyboard_send_keys([...])`,
+held modifiers as raw set-1 make/break (`ctrl 0x1D/0x9D`, `alt 0x38/0xB8`, `shift 0x2A/0xAA`), and the 8042's
+`enable_keyboard_stream`/`use_mouse` flags are re-asserted after a state restore (defensive only: a restored
+guest *does* get the flag back from `Pc.set_state` — unlike the mouse-enable trap of 0009 §Decision 6, which
+really is mandatory — but the keyboard drops codes silently when it is off).
+
+Proof, same scenario family, after the fix (`scenarios/n8-install.mjs`):
+```
+[drive] Ctrl+Esc -> region(2,250,170,200): {"mean":177.4,"top":[{"rgb":"192,192,192","pct":79.1}, …]}   ← Start menu open
+[drive] autoplay visible after 12353 ms
+[drive] after click(171,425) pointer at (168,432)  → InstallShield Welcome page
+[drive] step 0 via enter … 4 pages later …  → "Setup is now complete" + Start Menu group + desktop shortcut
+SCENARIO_OK  METRICS installMs 421243
+```
+So: **the installer runs in the browser, driven by the keyboard**, and none of 0009's three proposed next
+steps (vmdisp9x, WINSTART.BAT, QEMU) was needed to get there. Ctrl+Esc, Alt+F4, Tab and Enter all work now.
+
+## 10. Pointer gain and how to place the cursor honestly
+
+`n6-cal2.mjs` measures the mapping without any cursor template: freeze the canvas (`snap()`), walk the host
+pointer, diff the pixels (`diffBoxes()`) — a moved pointer leaves exactly two changed boxes, so the new
+position is the one that is not where we parked.
+
+| wanted (guest px) | box found | guest px per CSS px |
+| --- | --- | --- |
+| (40,40) | (32,32) | 1.6 (short move) |
+| (120,90) | (112,82) | 1.9 |
+| (300,200) | (292,192) | 2.0 |
+| (520,300) | (512,292) | 2.0 |
+
+Consequences: (a) walk at 0.5 CSS px per guest px (`input.mjs` default), (b) park by walking the *full*
+container diagonal — an over-travel outside the container is silently dropped by v86's `may_handle()`, which
+is why the first version of my `park()` did nothing, (c) any guest y beyond ~2×(canvas height) is
+unreachable in one walk, so the builder should set the pointer speed to 1:1 (ADR 0012 decision 4), and
+(d) the whole-screen arrow template in `boot-v86.html` is unsafe over artwork — `find-cursor.mjs` shows it
+inventing 17 candidates on a desktop screenshot, all of them text glyphs.
+
+## 11. Install + run, title by title
+
+**Mega Math Blaster (Disc 1).** Autoplay 12.3 s after `set_cdrom`; the disc's launcher presents
+`[Install]`/`[Quit]` (its `AUTORUN.INF` is 48 B and points at the teaser, and the disc's own README says
+AutoPlay is the intended path — the ADR's earlier "no AUTORUN.INF on this disc" note is wrong); one click
+starts InstallShield; the wizard is Welcome → *Information: "This program requires 256 colors or greater to
+run"* → destination → copy → **"Setup is now complete"**, and Enter is enough for every page. The result:
+`C:\WINDOWS\Start Menu\Programs\Mega Math Blaster` with 5 objects (game, editor, README, Davidson Product
+Sampler Setup, Uninstall - Insert CD) and a desktop shortcut. Launching the title gives
+`Microsoft DirectDraw — You must be running in 256 color mode or higher`; after OK the game does continue
+and shows its player screen (`06-game-player-screen-16colours.png`, colours mangled), which is as far as this
+guest can take it. Disc 2 was never requested by the installer.
+
+**My Amazing Human Body.** Autoplay → **Apple Computer Software License** → Agree → **Complete Install**
+(QuickTime for Windows 2.1.2, from the disc) → Movie Player opens and plays the disc's sample movie; the DK
+setup finishes; the disc then asks *"Would you like to run My Amazing Human Body?"* (`05`, `06`). The title's
+own window never appeared on the 16-colour guest, so DK is C2, not C3.
+
+Audio: not verified (the runs use `--mute-audio`); the guest does expose `devices.sb16`, and all three dumps
+remain single-data-track, so no CD-DA is involved.
+
+## 12. Storage, timing, and the state-header inspection that changed the numbers
+
+`save_state()` output starts with a JSON header (`{"buffer_infos":[{offset,length}…],"state":[…]}`), so a slot
+can be audited offline. Two slots of the *same* machine, one run apart (`scenarios/n24-state-size.mjs`):
+
+```
+with CD mounted : 478,310,888 B   (largest buffer: 409,544,704 B = the ISO, 85.9 % of the file)
+after eject     :  68,766,084 B   (largest buffers: 50,929,664 dirty hda + 8,388,608 VGA)
+delta           : 409,544,804 B   vs ISO 409,544,704 B
+zstd -19 of the ejected slot: 16,116,764 B in 8.0 s
+zstd -19 of the DK slot (106,562,368 B): 26,952,718 B in 16.9 s
+save_state() call: 62–398 ms   |   restore 478 MB slot: 3.4–4.9 s   |   restore 69 MB slot: 305–400 ms
+OPFS usage after pruning: 66 MB of an 11.1 GB quota (five intermediate slots deleted
+   as they were superseded; the box never went below 4.1 GB free)
+```
+So a mounted disc is copied into every slot byte for byte. 0009's "≈60 MiB per slot" was therefore *nearly*
+right (its 139.8 MB measurement had a 90.4 MB disc inside it) and the app rule is `eject → save` (ADR 0012
+decision 2). Timings for the install itself: 421 s wall for Mega Math Blaster (autoplay→complete, including
+the copy and ~12 stable-image waits), ~310 s for the DK disc's autorun chain, dominated by guest CPU, not by
+the network (everything was local).
+
+Handoff artifact: the installed Mega Math Blaster slot is exported as
+`~/retro-media/tmp/m69-native-installed-state.bin.zst` (69,370,756 B raw → 16,175,431 B at zstd-19). Put it
+back with `window.__spike.opfs.write("m69/state.bin", await decompress(file))`, then
+`restore({mem:128, stateOpfs:"m69/state.bin"})`, `set_cdrom(...)`, and launch by double-clicking the desktop
+shortcut at guest (180,26) or by select+Enter in the Start Menu folder window.
+
+Honesty line: everything above was installed **with the spike's own driver scripts, not through the app**.
+The app-side path is builder-produced (ADR 0012's artifact layout); the milestone-6 checkbox "installer runs
+in the browser" is now demonstrated, and "child presses one button and plays" still waits on a 256-colour,
+1:1-pointer guest build.
