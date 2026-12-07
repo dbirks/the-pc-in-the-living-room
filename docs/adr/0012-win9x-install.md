@@ -1,6 +1,6 @@
 # 0012. Win9x install and play in the browser: milestone 6 unblocked, and what the builder must add
 
-Status: Accepted (install-in-browser demonstrated; play blocked on two build-time prerequisites, listed as decisions)
+Status: Accepted (install-in-browser demonstrated; play blocked on two build-time prerequisites, listed as decisions. Decision 5 — the 256-colour guest — is refined by 0016: the driver is vmdisp9x, its INF needs one added hardware-id line for v86's PCI ids, and the install must be restarted by Windows rather than by resetting the emulator.)
 Date: 2026-12-07
 Refines: 0009 (does **not** reverse it — the runtime, the slot model and the builder recipe all stand; this ADR
 closes 0009's "Blocked" section, corrects its storage arithmetic, and adds three build requirements).

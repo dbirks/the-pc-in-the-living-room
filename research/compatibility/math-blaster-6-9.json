@@ -1,138 +1,144 @@
 {
-  "gameId": "math-blaster-6-9",
-  "title": "Math Blaster 'Ages 6-9' / Mega Math Blaster (Davidson)",
-  "edition": {
-    "name": "Mega Math Blaster v1.0, re-released as Math Blaster Ages 6-9 v1.0C",
-    "year": 1996,
-    "platform": "Windows 95 for the 1996 Mega disc (PE32 only - Mac System 7.5 PowerPC version also exists; 640x480 256 colour). NOTE 2026-12-06 (compat-fixes, C8): the 2001 'Ages 6-9' re-master dumped as Math_Blaster_Age6-9_-_Windows95_Eng also ships a native 16-bit binary (MATH1/MATHB16.EXE, NE, expectedWindowsVersion 0x030A = 3.10), so 'Windows 95 only' is an edition property, not a title property.",
-    "language": "en",
-    "publisher": "Davidson & Associates"
-  },
-  "sources": [
+ "gameId": "math-blaster-6-9",
+ "title": "Math Blaster 'Ages 6-9' / Mega Math Blaster (Davidson)",
+ "edition": {
+  "name": "Mega Math Blaster v1.0, re-released as Math Blaster Ages 6-9 v1.0C",
+  "year": 1996,
+  "platform": "Windows 95 for the 1996 Mega disc (PE32 only - Mac System 7.5 PowerPC version also exists; 640x480 256 colour). NOTE 2026-12-06 (compat-fixes, C8): the 2001 'Ages 6-9' re-master dumped as Math_Blaster_Age6-9_-_Windows95_Eng also ships a native 16-bit binary (MATH1/MATHB16.EXE, NE, expectedWindowsVersion 0x030A = 3.10), so 'Windows 95 only' is an edition property, not a title property.",
+  "language": "en",
+  "publisher": "Davidson & Associates"
+ },
+ "sources": [
+  {
+   "kind": "archive",
+   "identifier": "MegaMathBlasterDisc1DavidsonAssociatesInc.1996",
+   "files": [
     {
-      "kind": "archive",
-      "identifier": "MegaMathBlasterDisc1DavidsonAssociatesInc.1996",
-      "files": [
-        {
-          "name": "MEGAMB.iso",
-          "size": 409544704,
-          "sha1": "10655a095d611e9c2a63342aa40f7a58e48238e7"
-        }
-      ],
-      "notes": "Disc 1 ISO, 409,544,704 B (item also holds MDF+MDS.zip). Range-parsed ISO root: SETUP.EXE (44,064 B) + InstallShield 3 files (_INST32I.EX_, _SETUP32.LIB, SH30W32.DLL), MEGA.Z (48,416,918 B), DATA.Z, DEFAULT.MB1, MB1EDIT.EXE, TEASER.EXE, UNINST.EXE, README.TXT (13,127 B) and folder MEGAMB/ containing MEGAMB.EXE (416,768 B), MEGAMB.DLL, MEGAMB.RES (29,802,594 B), RK32.DLL, Atlas DLLs, MSVCRT/MSVCRT40/MSVCIRT and 7 AVI movies. C8 header check (2026-12-06, compat-fixes): MEGAMB.EXE 416,768 = **PE32 i386** (magic 'PE\\0\\0' at e_lfanew, machine 0x014C, 6 sections, linker 10.1), MEGAMB.DLL 644,608 = PE32, MB1EDIT.EXE / TEASER.EXE / UNINST.EXE / RK32.DLL / ATMIDI32.DLL / ATMSG32.DLL / ATRES32.DLL / ATSND32.DLL = PE32; the only 16-bit NE files are installer stubs (SETUP.EXE 44,064 NE expecting Windows 3.10, _ISDEL.EXE 8,192 NE 3.10, _SETUP.DLL 10,752 NE 3.00). So this disc has **no Win 3.1 game payload**. C7 re-check: SH30W32.DLL 94,720 appears at the root AND in MEGAMB/, and **SH31W32.DLL 80,624 is in MEGAMB/** (the review said 'root ships both' - the sizes are right, the location is the MEGAMB folder)."
-    },
-    {
-      "kind": "archive",
-      "identifier": "mega-math-blaster",
-      "files": [
-        {
-          "name": "Mega Math Blaster (USA) (Disc 1).7z",
-          "size": 220014291,
-          "sha1": "fbbe21bc38d27ab8416cb017b43590ac20f36198"
-        },
-        {
-          "name": "Mega Math Blaster (USA) (Disc 2).7z",
-          "size": 92360674,
-          "sha1": "e11bdc960c65307990299c0908ea14af912044b4"
-        }
-      ],
-      "notes": "Complete 2-disc retail set as BIN/CUE in 7z (220,014,291 B + 92,360,674 B), ISBN 0-7849-1018-9 - the acquisition source if Disc 2 is required."
-    },
-    {
-      "kind": "archive",
-      "identifier": "math-blaster-ages-6-9-v1.0c-1997-davidson-cd",
-      "files": [
-        {
-          "name": "Math.Blaster.Ages.6-9.V1.0C.1997.Davidson.CD.7z",
-          "size": 505644750,
-          "sha1": "f75adb4c5ff1828474201734803829ac7b2fd697"
-        }
-      ],
-      "notes": "The 1997 'Ages 6-9' re-release box image (505,644,750 B in 7z) - the version a 1998-era family most likely owned. Contents NOT verifiable by Range (7z container): the payload set of the true 1997 v1.0C therefore stays unverified, unlike the 2001 re-master below."
-    },
-    {
-      "kind": "archive",
-      "identifier": "Math_Blaster_Age6-9_-_Windows95_Eng",
-      "files": [
-        {
-          "name": "MB69.bin",
-          "size": 177888816,
-          "sha1": "9ef3be0ff69e76af28055882456a1907de677af1"
-        },
-        {
-          "name": "MB69.cue",
-          "size": 70,
-          "sha1": "ae55c39dd3d75f82bf76a7e5fafd36873f706e3c"
-        }
-      ],
-      "notes": "Added 2026-12-06 (compat-fixes): smallest inspectable Ages 6-9 dump, and the one archive-leads picks as best. Cue = TRACK 01 MODE2/2352, single data track. Range-parsed: volume label MB69, system id 'APPLE COMPUTER, INC., TYPE: 0002' (Mac/PC hybrid), volSpace 75,483 blocks, **PVD creation 2001-04-27 12:07:07 -> a 2001 re-master, NOT the 1997 v1.0C**, 183 entries incl. DIRECTX/ (DirectX 8 era), ACROBAT/ (Reader 4), ATT/ (InstallAnywhere: WNSETUP.EXE 4,591,530 NE 3.10 whose strings read 'Please run this installation under Windows 3.1 or higher.'), QTWFILES/QT16.EXE + QT32.EXE, MANUAL/, SUPPORT/, TOOLS/ (MEGAMB.EXE 416,768 PE32 - the 1996 Mega engine kept as a tool - plus MEGAMB2.EXE 452,608 PE32) and MATH1/ with **MATHB16.EXE 519,920 = NE 16-bit (targetOS 0x02, otherFlags 0x00 = not Win32s, expectedWindowsVersion 0x030A = Windows 3.10, 27 segments, flags 0x030A protect-mode-only)** next to **MATHB32.EXE 653,312 = PE32**, MATHB16.INI 920, MB1EDIT.EXE 372,224 and the Atlas DLLs in both bitnesses (ATLASRES/ATMIDI/ATMSS16/ATSND4/DAMESSAG = NE expecting 3.10; ATMIDI32/ATMSS32/ATRES32/ATSND32 = PE32). Root: SETUP.EXE 44,064 (NE 3.10 stub), TEASER.EXE 46,080 (PE32), WELCOME.EXE 26,832 (NE 3.10), README.TXT 15,149, UN_MB69.EXE 908,005 (PE32). No W32S/Win32s redistributable found."
+     "name": "MEGAMB.iso",
+     "size": 409544704,
+     "sha1": "10655a095d611e9c2a63342aa40f7a58e48238e7"
     }
-  ],
-  "runtime": {
-    "candidate": "v86",
-    "guestOs": "Win95",
-    "notes": "README.TXT: 'Davidson's Mega Math Blaster for Windows 95, Version 1.0'; setup is InstallShield 32-bit and the shipped game runtime is 32-bit (MEGAMB.EXE 416,768 = PE32 i386, MEGAMB.DLL PE32, MSVCRT40/MSVCIRT). Needs a Win9x guest with VfW AVI playback. C8 (2026-12-06): the ONLY 16-bit files on the 1996 Mega disc are InstallShield stubs, so the reseller 'Windows 3.1' line is unsupported for that dump - but the 2001 Ages 6-9 re-master (Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin) ships MATHB16.EXE (NE, expects Windows 3.10) as well as MATHB32.EXE (PE32), so if that edition is chosen the DOSBox-X + Win 3.1 route becomes available for it too. Decide at C3 by actually launching, per dump. UPDATE 2026-12-07 (win9x-install, C3): the title was INSTALLED and STARTED inside the browser v86 guest (Win98 SE, 128 MiB) from ~/retro-media/math-blaster-6-9/MEGAMB.iso (sha1 verified). No shell automation was needed: Win98 Autoplay runs the disc's TEASER.EXE, one click on its [Install] button starts D:\\SETUP.EXE, and the InstallShield 3 wizard walks to 'Setup is now complete' on Enter alone (docs/adr/0012-win9x-install.md). Play is blocked by the guest's colour depth: the setup warns 'This program requires 256 colors or greater to run' and the game answers 'Microsoft DirectDraw - You must be running in 256 color mode or higher'; the game does continue and its player-select screen renders (docs/screenshots/math-blaster-6-9/06-game-player-screen-16colours.png) but with a mangled palette, so no math round was completed. Install/launch were done with SPIKE TOOLING, not through the app: the app path (builder image + factory state + launch chords) is the follow-up."
+   ],
+   "notes": "Disc 1 ISO, 409,544,704 B (item also holds MDF+MDS.zip). Range-parsed ISO root: SETUP.EXE (44,064 B) + InstallShield 3 files (_INST32I.EX_, _SETUP32.LIB, SH30W32.DLL), MEGA.Z (48,416,918 B), DATA.Z, DEFAULT.MB1, MB1EDIT.EXE, TEASER.EXE, UNINST.EXE, README.TXT (13,127 B) and folder MEGAMB/ containing MEGAMB.EXE (416,768 B), MEGAMB.DLL, MEGAMB.RES (29,802,594 B), RK32.DLL, Atlas DLLs, MSVCRT/MSVCRT40/MSVCIRT and 7 AVI movies. C8 header check (2026-12-06, compat-fixes): MEGAMB.EXE 416,768 = **PE32 i386** (magic 'PE\\0\\0' at e_lfanew, machine 0x014C, 6 sections, linker 10.1), MEGAMB.DLL 644,608 = PE32, MB1EDIT.EXE / TEASER.EXE / UNINST.EXE / RK32.DLL / ATMIDI32.DLL / ATMSG32.DLL / ATRES32.DLL / ATSND32.DLL = PE32; the only 16-bit NE files are installer stubs (SETUP.EXE 44,064 NE expecting Windows 3.10, _ISDEL.EXE 8,192 NE 3.10, _SETUP.DLL 10,752 NE 3.00). So this disc has **no Win 3.1 game payload**. C7 re-check: SH30W32.DLL 94,720 appears at the root AND in MEGAMB/, and **SH31W32.DLL 80,624 is in MEGAMB/** (the review said 'root ships both' - the sizes are right, the location is the MEGAMB folder)."
   },
-  "install": {
-    "steps": [
-      "Autorun or D:\\setup.exe; do NOT install to the root of a drive (README: the sound-card name then appears as the child's Passport name).",
-      "Choose an install option: 'Install AVI files only' or 'Full Hard Drive Installation' (README troubleshooting section).",
-      "Two discs: install/register from Disc 1; Disc 2 holds the second half of the retail set.",
-      "Launch the Mega Math Blaster / Math Blaster Ages 6-9 shortcut (installed MEGAMB.EXE); uninstall via the program group.",
-      "Verify at C4: introductory/transition AVIs and MIDI/speech audio."
-    ],
-    "executable": "MEGAMB.EXE"
-  },
-  "saves": {
-    "native": "yes",
-    "location": null,
-    "notes": "Named-player records exist: the README's installation warning is written in terms of a 'Passport name' shown in the program, and the disc ships RK32.DLL (Davidson RealKeeper). Exact file/registry locations were not verified - check the install directory and registry at C5 before promising per-child saves. C3 (2026-12-07, win9x-install): still unverified. The installer created C:\\WINDOWS\\Start Menu\\Programs\\Mega Math Blaster (Mega Math Blaster, Mega Math Blaster Editor, README, Davidson Product Sampler Setup, Uninstall - Insert CD) plus a desktop shortcut, and the installed machine round-trips through save_state()/OPFS/close/reopen/restore (docs/screenshots/math-blaster-6-9/08-installed-slot-restored-after-restart.png) - but no player ('Passport') record was created, because the title will not render a usable screen at 16 colours. RK32.DLL is on the disc; the RealKeeper file/registry locations are still unconfirmed."
-  },
-  "level": "C3",
-  "evidence": [
+  {
+   "kind": "archive",
+   "identifier": "mega-math-blaster",
+   "files": [
     {
-      "date": "2026-07-09",
-      "what": "Range-parsed MEGAMB.iso root + /MEGAMB folder and read README.TXT (13,127 B) for OS, install options and the Passport/installdir warning.",
-      "by": "research-editions"
+     "name": "Mega Math Blaster (USA) (Disc 1).7z",
+     "size": 220014291,
+     "sha1": "fbbe21bc38d27ab8416cb017b43590ac20f36198"
     },
     {
-      "date": "2026-07-09",
-      "what": "Live Archive metadata for 3 items incl. the 1997 Ages 6-9 image and the 2-disc retail set (ISBN 0-7849-1018-9).",
-      "by": "research-editions"
-    },
-    {
-      "date": "2026-07-09",
-      "what": "Alias chain verified: 'Mega Math Blaster' (1996) = 'Math Blaster Ages 6-9' (re-release 30 Oct 1997), a separate game loosely remaking Episode I; MobyGames lists the Windows/Mac platforms.",
-      "by": "research-editions"
-    },
-    {
-      "date": "2026-12-06",
-      "what": "Cross-check C7 + C8 (headers only; nothing installed or run): Range-read MEGAMB.iso PVD/root/MEGAMB folder and the first 8-32 KB of every PE/NE candidate -> MEGAMB.EXE 416,768 PE32 (machine 0x014C, linker 10.1), MEGAMB.DLL 644,608 PE32, RK32.DLL/AT*/MB1EDIT/TEASER/UNINST PE32, SETUP.EXE 44,064 NE expecting Windows 3.10 (installer stub only), _ISDEL.EXE NE, _SETUP.DLL NE 3.00; SH30W32.DLL 94,720 at root and in MEGAMB/, SH31W32.DLL 80,624 in MEGAMB/ (C7 confirmed, location corrected). Also Range-read the whole ISO-9660 tree of Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin (177,888,816 B, cue 70 B single MODE2/2352 track, volume MB69, PVD 2001-04-27) and classified MATHB16.EXE (NE, expectedWindowsVersion 0x030A), MATHB32.EXE (PE32), the 16/32-bit Atlas pairs, ATT/WNSETUP.EXE (NE, string 'Please run this installation under Windows 3.1 or higher.') and TOOLS/MEGAMB.EXE (PE32). Decoder validated against PROGMAN.EXE/GDI.EXE/USER.EXE from emularity_win31/win31_nonshell.zip (all 0x030A, matching file(1)) and the NE field layout from the WinDriver neformat.h header (offsets 0x36 targetOS / 0x37 otherFlags / 0x3E expectedWindowsVersion). Level stays C1.",
-      "by": "compat-fixes"
-    },
-    {
-      "date": "2026-12-07",
-      "what": "C3, executed in the browser (spike tooling, not the app): mirrored the 1996 Mega disc (MEGAMB.iso 409,544,704 B, sha1 10655a095d611e9c2a63342aa40f7a58e48238e7 = the recorded value), restored the upstream Win98 state, hot-plugged the ISO (Autoplay appeared 12.3 s later), clicked [Install] at guest (168,426), walked InstallShield with Enter to 'Setup is now complete' (installMs 421,243 ms wall incl. copy), verified the program group (5 objects incl. Uninstall) and a desktop shortcut, started the title (DirectDraw 256-colour refusal; player-select screen visible with a broken palette), and restored the installed slot after a full browser-process restart (restore 305-400 ms for 68.8 MB with the disc ejected; 3.4-4.9 s for 478 MB with it mounted). Screenshots docs/screenshots/math-blaster-6-9/01..08; log section 7-12 of research/win9x-notes.md; scenarios n8, n18, n20, n21, n24, n25, n27, n28, n32, n34, n35.",
-      "by": "win9x-install"
+     "name": "Mega Math Blaster (USA) (Disc 2).7z",
+     "size": 92360674,
+     "sha1": "e11bdc960c65307990299c0908ea14af912044b4"
     }
+   ],
+   "notes": "Complete 2-disc retail set as BIN/CUE in 7z (220,014,291 B + 92,360,674 B), ISBN 0-7849-1018-9 - the acquisition source if Disc 2 is required."
+  },
+  {
+   "kind": "archive",
+   "identifier": "math-blaster-ages-6-9-v1.0c-1997-davidson-cd",
+   "files": [
+    {
+     "name": "Math.Blaster.Ages.6-9.V1.0C.1997.Davidson.CD.7z",
+     "size": 505644750,
+     "sha1": "f75adb4c5ff1828474201734803829ac7b2fd697"
+    }
+   ],
+   "notes": "The 1997 'Ages 6-9' re-release box image (505,644,750 B in 7z) - the version a 1998-era family most likely owned. Contents NOT verifiable by Range (7z container): the payload set of the true 1997 v1.0C therefore stays unverified, unlike the 2001 re-master below."
+  },
+  {
+   "kind": "archive",
+   "identifier": "Math_Blaster_Age6-9_-_Windows95_Eng",
+   "files": [
+    {
+     "name": "MB69.bin",
+     "size": 177888816,
+     "sha1": "9ef3be0ff69e76af28055882456a1907de677af1"
+    },
+    {
+     "name": "MB69.cue",
+     "size": 70,
+     "sha1": "ae55c39dd3d75f82bf76a7e5fafd36873f706e3c"
+    }
+   ],
+   "notes": "Added 2026-12-06 (compat-fixes): smallest inspectable Ages 6-9 dump, and the one archive-leads picks as best. Cue = TRACK 01 MODE2/2352, single data track. Range-parsed: volume label MB69, system id 'APPLE COMPUTER, INC., TYPE: 0002' (Mac/PC hybrid), volSpace 75,483 blocks, **PVD creation 2001-04-27 12:07:07 -> a 2001 re-master, NOT the 1997 v1.0C**, 183 entries incl. DIRECTX/ (DirectX 8 era), ACROBAT/ (Reader 4), ATT/ (InstallAnywhere: WNSETUP.EXE 4,591,530 NE 3.10 whose strings read 'Please run this installation under Windows 3.1 or higher.'), QTWFILES/QT16.EXE + QT32.EXE, MANUAL/, SUPPORT/, TOOLS/ (MEGAMB.EXE 416,768 PE32 - the 1996 Mega engine kept as a tool - plus MEGAMB2.EXE 452,608 PE32) and MATH1/ with **MATHB16.EXE 519,920 = NE 16-bit (targetOS 0x02, otherFlags 0x00 = not Win32s, expectedWindowsVersion 0x030A = Windows 3.10, 27 segments, flags 0x030A protect-mode-only)** next to **MATHB32.EXE 653,312 = PE32**, MATHB16.INI 920, MB1EDIT.EXE 372,224 and the Atlas DLLs in both bitnesses (ATLASRES/ATMIDI/ATMSS16/ATSND4/DAMESSAG = NE expecting 3.10; ATMIDI32/ATMSS32/ATRES32/ATSND32 = PE32). Root: SETUP.EXE 44,064 (NE 3.10 stub), TEASER.EXE 46,080 (PE32), WELCOME.EXE 26,832 (NE 3.10), README.TXT 15,149, UN_MB69.EXE 908,005 (PE32). No W32S/Win32s redistributable found."
+  }
+ ],
+ "runtime": {
+  "candidate": "v86",
+  "guestOs": "Win95",
+  "notes": "README.TXT: 'Davidson's Mega Math Blaster for Windows 95, Version 1.0'; setup is InstallShield 32-bit and the shipped game runtime is 32-bit (MEGAMB.EXE 416,768 = PE32 i386, MEGAMB.DLL PE32, MSVCRT40/MSVCIRT). Needs a Win9x guest with VfW AVI playback. C8 (2026-12-06): the ONLY 16-bit files on the 1996 Mega disc are InstallShield stubs, so the reseller 'Windows 3.1' line is unsupported for that dump - but the 2001 Ages 6-9 re-master (Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin) ships MATHB16.EXE (NE, expects Windows 3.10) as well as MATHB32.EXE (PE32), so if that edition is chosen the DOSBox-X + Win 3.1 route becomes available for it too. Decide at C3 by actually launching, per dump. UPDATE 2026-12-07 (win9x-install, C3): the title was INSTALLED and STARTED inside the browser v86 guest (Win98 SE, 128 MiB) from ~/retro-media/math-blaster-6-9/MEGAMB.iso (sha1 verified). No shell automation was needed: Win98 Autoplay runs the disc's TEASER.EXE, one click on its [Install] button starts D:\\SETUP.EXE, and the InstallShield 3 wizard walks to 'Setup is now complete' on Enter alone (docs/adr/0012-win9x-install.md). Play is blocked by the guest's colour depth: the setup warns 'This program requires 256 colors or greater to run' and the game answers 'Microsoft DirectDraw - You must be running in 256 color mode or higher'; the game does continue and its player-select screen renders (docs/screenshots/math-blaster-6-9/06-game-player-screen-16colours.png) but with a mangled palette, so no math round was completed. Install/launch were done with SPIKE TOOLING, not through the app: the app path (builder image + factory state + launch chords) is the follow-up."
+ },
+ "install": {
+  "steps": [
+   "Autorun or D:\\setup.exe; do NOT install to the root of a drive (README: the sound-card name then appears as the child's Passport name).",
+   "Choose an install option: 'Install AVI files only' or 'Full Hard Drive Installation' (README troubleshooting section).",
+   "Two discs: install/register from Disc 1; Disc 2 holds the second half of the retail set.",
+   "Launch the Mega Math Blaster / Math Blaster Ages 6-9 shortcut (installed MEGAMB.EXE); uninstall via the program group.",
+   "Verify at C4: introductory/transition AVIs and MIDI/speech audio."
   ],
-  "knownIssues": [
-    "'Math Blaster Ages 6-9' is Mega Math Blaster, NOT Episode I: In Search of Spot (1993 DOS / 1994 Windows) and not the 1999-2002 grade-school line - three distinct families get conflated in listings.",
-    "2-disc set: an incomplete acquisition (Disc 1 only) may refuse to run - the Archive item itself apologises for missing Disc 2.",
-    "Requires VfW AVI playback on a Win9x guest; the DOSBox-X + Windows 3.1 plan may not apply.",
-    "A 2000 'Math Blaster Ages 7-9' product (archive item mb-79) is yet another rebrand - do not merge editions.",
-    "Edition trap found 2026-12-06: the inspectable 'Ages 6-9' dump (Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin) carries a **2001-04-27 PVD** with DirectX 8 and InstallAnywhere in ATT/, i.e. a 2001 re-master, while the 1997 v1.0C image (math-blaster-ages-6-9-v1.0c-1997-davidson-cd) is 7z-only and cannot be inspected by Range. If the recipe must match what a 1998-era family owned, extract the 1997 7z first (outside the repo) rather than assuming the 2001 binary set.",
-    "The 1996 Mega disc contains no 16-bit game binary (C8): a recipe aimed at it must use the Win9x guest; the DOSBox-X + Windows 3.1 plan only applies to the 2001 Ages 6-9 re-master (MATHB16.EXE) - untested.",
-    "Needs 256 colours (measured 2026-12-07): the setup and the game both check the display depth, and the stock v86 Win98 guest carries only 'Standard PCI Graphics Adapter (VGA)' (16 colours at 640x480). The builder must install a VBE/VMware display driver and set 640x480x256 (ADR 0012 decision 5) before this title is playable.",
-    "Audio: the disc is single-data-track (no CD-DA, already recorded), and the guest emulates SB16 (`devices.sb16` present), but no audio output was verified in this run (Playwright launched with --mute-audio); C4 evidence for sound is still missing."
-  ],
-  "references": [
-    "https://archive.org/metadata/MegaMathBlasterDisc1DavidsonAssociatesInc.1996",
-    "https://archive.org/metadata/mega-math-blaster",
-    "https://archive.org/metadata/math-blaster-ages-6-9-v1.0c-1997-davidson-cd",
-    "https://mathblaster.fandom.com/wiki/Mega_Math_Blaster",
-    "https://en.wikipedia.org/wiki/Math_Blaster_Episode_I:_In_Search_of_Spot",
-    "https://elisoftware.org/wiki/Math_Blaster_Ages_6-9_(PC_and_Mac,_CD-ROM)_Davidson_-_1998_USA,_Canada_Release",
-    "https://www.mobygames.com/game/217961/mega-math-blaster/"
-  ]
+  "executable": "MEGAMB.EXE"
+ },
+ "saves": {
+  "native": "yes",
+  "location": null,
+  "notes": "Named-player records exist: the README's installation warning is written in terms of a 'Passport name' shown in the program, and the disc ships RK32.DLL (Davidson RealKeeper). Exact file/registry locations were not verified - check the install directory and registry at C5 before promising per-child saves. C3 (2026-12-07, win9x-install): still unverified. The installer created C:\\WINDOWS\\Start Menu\\Programs\\Mega Math Blaster (Mega Math Blaster, Mega Math Blaster Editor, README, Davidson Product Sampler Setup, Uninstall - Insert CD) plus a desktop shortcut, and the installed machine round-trips through save_state()/OPFS/close/reopen/restore (docs/screenshots/math-blaster-6-9/08-installed-slot-restored-after-restart.png) - but no player ('Passport') record was created, because the title will not render a usable screen at 16 colours. RK32.DLL is on the disc; the RealKeeper file/registry locations are still unconfirmed."
+ },
+ "level": "C3",
+ "evidence": [
+  {
+   "date": "2026-07-09",
+   "what": "Range-parsed MEGAMB.iso root + /MEGAMB folder and read README.TXT (13,127 B) for OS, install options and the Passport/installdir warning.",
+   "by": "research-editions"
+  },
+  {
+   "date": "2026-07-09",
+   "what": "Live Archive metadata for 3 items incl. the 1997 Ages 6-9 image and the 2-disc retail set (ISBN 0-7849-1018-9).",
+   "by": "research-editions"
+  },
+  {
+   "date": "2026-07-09",
+   "what": "Alias chain verified: 'Mega Math Blaster' (1996) = 'Math Blaster Ages 6-9' (re-release 30 Oct 1997), a separate game loosely remaking Episode I; MobyGames lists the Windows/Mac platforms.",
+   "by": "research-editions"
+  },
+  {
+   "date": "2026-12-06",
+   "what": "Cross-check C7 + C8 (headers only; nothing installed or run): Range-read MEGAMB.iso PVD/root/MEGAMB folder and the first 8-32 KB of every PE/NE candidate -> MEGAMB.EXE 416,768 PE32 (machine 0x014C, linker 10.1), MEGAMB.DLL 644,608 PE32, RK32.DLL/AT*/MB1EDIT/TEASER/UNINST PE32, SETUP.EXE 44,064 NE expecting Windows 3.10 (installer stub only), _ISDEL.EXE NE, _SETUP.DLL NE 3.00; SH30W32.DLL 94,720 at root and in MEGAMB/, SH31W32.DLL 80,624 in MEGAMB/ (C7 confirmed, location corrected). Also Range-read the whole ISO-9660 tree of Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin (177,888,816 B, cue 70 B single MODE2/2352 track, volume MB69, PVD 2001-04-27) and classified MATHB16.EXE (NE, expectedWindowsVersion 0x030A), MATHB32.EXE (PE32), the 16/32-bit Atlas pairs, ATT/WNSETUP.EXE (NE, string 'Please run this installation under Windows 3.1 or higher.') and TOOLS/MEGAMB.EXE (PE32). Decoder validated against PROGMAN.EXE/GDI.EXE/USER.EXE from emularity_win31/win31_nonshell.zip (all 0x030A, matching file(1)) and the NE field layout from the WinDriver neformat.h header (offsets 0x36 targetOS / 0x37 otherFlags / 0x3E expectedWindowsVersion). Level stays C1.",
+   "by": "compat-fixes"
+  },
+  {
+   "date": "2026-12-07",
+   "what": "C3, executed in the browser (spike tooling, not the app): mirrored the 1996 Mega disc (MEGAMB.iso 409,544,704 B, sha1 10655a095d611e9c2a63342aa40f7a58e48238e7 = the recorded value), restored the upstream Win98 state, hot-plugged the ISO (Autoplay appeared 12.3 s later), clicked [Install] at guest (168,426), walked InstallShield with Enter to 'Setup is now complete' (installMs 421,243 ms wall incl. copy), verified the program group (5 objects incl. Uninstall) and a desktop shortcut, started the title (DirectDraw 256-colour refusal; player-select screen visible with a broken palette), and restored the installed slot after a full browser-process restart (restore 305-400 ms for 68.8 MB with the disc ejected; 3.4-4.9 s for 478 MB with it mounted). Screenshots docs/screenshots/math-blaster-6-9/01..08; log section 7-12 of research/win9x-notes.md; scenarios n8, n18, n20, n21, n24, n25, n27, n28, n32, n34, n35.",
+   "by": "win9x-install"
+  },
+  {
+   "date": "2026-12-07",
+   "what": "C3 held, no advance. Display-driver attempt (ADR 0016): the guest's stock driver was read directly for the first time - Device Manager calls the card 'Standard Display Adapter (VGA)' and Driver File Details says C:\\WINDOWS\\SYSTEM\\vga.drv, Microsoft, file version 4.10.1998 (docs/screenshots/math-blaster-6-9/09). v86's device is PCI 1234:1111 (QEMU std VGA / Bochs DISPI) with 8 MB VRAM and bpp 8/15/16/24/32 implemented, so 256 colours needs a driver, not an emulator option; baseline measured as dispi enabled=false with exactly 16 distinct on-screen colours (13-desktop-16colour-baseline.png). JHRobotics vmdisp9x 1.2025.0.119b (MIT, licence.txt read from the release zip; zip sha256 e0d698a6..., published floppy sha256 96eed45b...) was delivered on a 1.44 MB FAT12 image built by the new dependency-free spikes/win9x/fat.mjs and verified in the guest (dir a: lists it). The Update Driver wizard was driven by keyboard to the file-copy step (10-vmdisp9x-select-device.png, 11-vmdisp9x-copying-files.png); two blockers found - the published INF's bare 'PCI\\VEN_1234&DEV_1111' id is not in a Win98 PCI compatible-id list, so only the VESA class line matches (make-driver-floppy.sh adds '...&SUBSYS_11001AF4&REV_00'), and a hard CPU reset while the copy is pending makes Win98 restore its registry backup, losing the install (12-registry-checker-rollback.png). No DirectDraw refusal was cleared and no math round was entered: level stays C3. Audio: SB16/AW-E32 enumerated at IRQ 5, output unverified (runs are --mute-audio). No player save, no save/restart round trip tested this session - both still need 256 colours.",
+   "by": "win9x-display"
+  }
+ ],
+ "knownIssues": [
+  "'Math Blaster Ages 6-9' is Mega Math Blaster, NOT Episode I: In Search of Spot (1993 DOS / 1994 Windows) and not the 1999-2002 grade-school line - three distinct families get conflated in listings.",
+  "2-disc set: an incomplete acquisition (Disc 1 only) may refuse to run - the Archive item itself apologises for missing Disc 2.",
+  "Requires VfW AVI playback on a Win9x guest; the DOSBox-X + Windows 3.1 plan may not apply.",
+  "A 2000 'Math Blaster Ages 7-9' product (archive item mb-79) is yet another rebrand - do not merge editions.",
+  "Edition trap found 2026-12-06: the inspectable 'Ages 6-9' dump (Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin) carries a **2001-04-27 PVD** with DirectX 8 and InstallAnywhere in ATT/, i.e. a 2001 re-master, while the 1997 v1.0C image (math-blaster-ages-6-9-v1.0c-1997-davidson-cd) is 7z-only and cannot be inspected by Range. If the recipe must match what a 1998-era family owned, extract the 1997 7z first (outside the repo) rather than assuming the 2001 binary set.",
+  "The 1996 Mega disc contains no 16-bit game binary (C8): a recipe aimed at it must use the Win9x guest; the DOSBox-X + Windows 3.1 plan only applies to the 2001 Ages 6-9 re-master (MATHB16.EXE) - untested.",
+  "Needs 256 colours (measured 2026-12-07): the setup and the game both check the display depth, and the stock v86 Win98 guest carries only 'Standard PCI Graphics Adapter (VGA)' (16 colours at 640x480). The builder must install a VBE/VMware display driver and set 640x480x256 (ADR 0012 decision 5) before this title is playable.",
+  "Audio: the disc is single-data-track (no CD-DA, already recorded), and the guest emulates SB16 (`devices.sb16` present), but no audio output was verified in this run (Playwright launched with --mute-audio); C4 evidence for sound is still missing.",
+  "256-colour blocker (2026-12-07, ADR 0016): the v86 guest boots its PCI 1234:1111 display with vga.drv (16 colours), so the title's DirectDraw requirement cannot be met until a vmdisp9x-based guest image is built. The install route is proven to the file-copy step; its INF needs the full PCI id and the restart must be done by Windows."
+ ],
+ "references": [
+  "https://archive.org/metadata/MegaMathBlasterDisc1DavidsonAssociatesInc.1996",
+  "https://archive.org/metadata/mega-math-blaster",
+  "https://archive.org/metadata/math-blaster-ages-6-9-v1.0c-1997-davidson-cd",
+  "https://mathblaster.fandom.com/wiki/Mega_Math_Blaster",
+  "https://en.wikipedia.org/wiki/Math_Blaster_Episode_I:_In_Search_of_Spot",
+  "https://elisoftware.org/wiki/Math_Blaster_Ages_6-9_(PC_and_Mac,_CD-ROM)_Davidson_-_1998_USA,_Canada_Release",
+  "https://www.mobygames.com/game/217961/mega-math-blaster/"
+ ]
 }

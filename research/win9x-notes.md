@@ -425,3 +425,225 @@ Honesty line: everything above was installed **with the spike's own driver scrip
 The app-side path is builder-produced (ADR 0012's artifact layout); the milestone-6 checkbox "installer runs
 in the browser" is now demonstrated, and "child presses one button and plays" still waits on a 256-colour,
 1:1-pointer guest build.
+
+## 13. Part 3 (2026-12-07, worker `win9x-display`): the 256-colour attempt, in full
+
+Task: give the guest a ≥256-colour display driver, snapshot that as a base image, then play
+Mega Math Blaster and DK My Amazing Human Body into real activities and test their native saves.
+**Outcome: the driver install was driven to within one dialog of success twice, and never once
+came up in 256 colours. Both titles therefore stay where ADR 0012 left them (C3 / C2) and the
+256-colour guest is still the blocker.** Everything below is measured; the numbers are reproducible
+with the scenarios named.
+
+### 13.1 The emulated hardware was never the problem
+
+`window.__spike.vgaInfo()` (new in `boot-v86.html`) reads v86's own VGA device, which is more honest
+than a screenshot:
+
+```
+MODE[before] dispi enabled=false 0x0x32 dispi=0x0 vram=8388608 canvas=640x480 pciIds="34 12 11 11"
+             on-screen colours=16          # exactly 16: the Standard-VGA ceiling
+```
+
+* `pciIds 34 12 11 11` = PCI **1234:1111**, i.e. QEMU standard VGA / Bochs DISPI, exactly the device
+  `vmdisp9x`'s `[Qemu]` section is written for. Source: `src/vga.js` at the pinned commit
+  (`pci_space = [0x34,0x12,0x11,0x11, 0x03,0x01, …]`, subsystem bytes `F4 1A 00 11` = 1AF4:1100,
+  revision 0x00 → Win9x sees `PCI\VEN_1234&DEV_1111&SUBSYS_11001AF4&REV_00`).
+* DISPI (ports 1CE/1CF) is implemented and asserts bpp ∈ {4,8,15,16,24,32}, `MAX_XRES 2560`,
+  `MAX_YRES 1600`; `VGA_MAX_MEMORY_SIZE` is 256 MB and this harness already asks for
+  `vga_memory_size: 8 MB` (`vramBytes=8388608`), so no v86 option has to change.
+* `svga_version = 45253` = `0xB0C5` — the Bochs VBE identity is already answering reads.
+* `src/vga.js` even carries a comment about a Windows 9x VBE driver: *"XXX hack to make cmd.exe work
+  on Win9x with vbemp driver"*, i.e. running a VBE display driver in this guest is a known-good
+  configuration upstream.
+
+So the guest needs **a driver, not more memory**, and the stock driver was read directly for the
+first time (ADR 0012 could only infer it): *Driver File Details* →
+**`C:\WINDOWS\SYSTEM\vga.drv`, Provider Microsoft Corporation, file version 4.10.1998**, plus
+`vmm32.vxd` (`docs/screenshots/math-blaster-6-9/09-stock-driver-file-details.png`). The Device
+Manager calls the device **"Standard Display Adapter (VGA)"** (ADR 0012 wrote "Standard PCI Graphics
+Adapter (VGA)" — that is the Windows 2000 name).
+
+### 13.2 Driver choice: vmdisp9x (MIT), and the one line its INF must change
+
+Chose **JHRobotics vmdisp9x 2D driver v1.2025.0.119b** over VBEMP 9x:
+
+| | vmdisp9x | VBEMP 9x |
+| --- | --- | --- |
+| licence | MIT, verified by reading `licence.txt` inside the release zip | "free for non-commercial", no OSI licence text in the download → not shippable in a product recipe |
+| QEMU std VGA / Bochs VBE | native `[Qemu]` section (`qemumini.drv` + `qemumini.vxd`, mini-VDD, DirectDraw via VMHal9x) | generic VBE through the INT 10h BIOS |
+| shape of the distribution | ships a ready **1.44 MB FAT12 floppy image** (1,474,560 B) and a 355,886 B zip | Windows installer + ISO |
+| sources | <https://github.com/JHRobotics/vmdisp9x> (README, `releases/latest`, `src/vga.js` cross-check) | <https://bearwindows.zcm.com.au/vbe9x.htm> |
+
+Downloaded (outside the repo, `~/retro-media/_drivers/vmdisp9x/`, sha256 as published by GitHub):
+
+```
+vmdisp9x-2d.zip  355,886  e0d698a6089347a6a619ed439c092f247392fbafac6b342f4651c1380911fb23
+vmdisp9x-2d.ima 1,474,560 96eed45b78672d94f8a90dfa7806dd95a71c2114d22c568ec857a07efd174a63
+```
+
+**The blocker inside the INF.** `[Mfg.VM]` offers
+`%QemuStd.DeviceDesc%=Qemu, PCI\VEN_1234&DEV_1111`, but a Win98 PCI device's *compatible-ID list* is
+`VEN/DEV/SUBSYS/REV`, `VEN/DEV/SUBSYS`, `VEN/DEV/CC_ccccc`, `VEN/DEV/CC_cccc` — never a bare
+`VEN&DEV`. Measured consequence: Have Disk against that disk offered only
+**"VESA ISA Adapter"** (matched through the class line `PCI\CC_0300`), and answered a full-path
+query with *"The specified location does not contain information about your hardware"*
+(`docs/screenshots/math-blaster-6-9/10-vmdisp9x-select-device.png`). `make-driver-floppy.sh` therefore
+adds the line the guest can actually match:
+
+```
+%QemuStd.DeviceDesc%=Qemu, PCI\VEN_1234&DEV_1111&SUBSYS_11001AF4&REV_00
+```
+
+After that patch the guest **did** start installing the `[Qemu]` section: at the next boot the PnP
+wizard ran with the caption `%QemuStd.DeviceDesc%` (the string table was mid-parse) and asked for
+`qemumini.vxd` from the disk labelled `VMDISP9X` — see 13.4. The same script rewrites
+`[SourceDisksNames]` to an 11-character label (`VMDISP9X`) that a FAT volume can actually carry, and
+copies the INF to **`OEMSETUP.INF`**, the file name Win9x's Have Disk looks for on a disk root.
+
+### 13.3 Getting files into the guest: two working routes, and a FAT12 writer of our own
+
+This box has no `mtools`/`mformat`, no `mkisofs`/`genisoimage`/`xorriso` and no sudo, so the task's
+"second CD ISO or a FAT floppy" option had to be built from scratch. New tool
+**`spikes/win9x/fat.mjs`** (no dependencies) writes and reads 1.44 MB FAT12 images:
+
+```
+$ node fat.mjs mk ~/retro-media/_drivers/vmdisp9x/vmdisp9x-2d-mk.ima --label VMDISP9X … 15 files …
+  payload 695,908 B, cluster-aligned 699,904 B, root 15/224 entries, FAT space left 757,760 B
+```
+
+and the guest agrees, for an image holding 18 of those files (`docs/screenshots/dk-human-body/09-driver-floppy-in-guest.png`):
+
+```
+Volume Serial Number is 1234-5678      Directory of A:\
+BOXVMINI DRV 15,534  BOXVMINI VXD 21,063  LICENSE TXT 1,088  QEMUMINI DRV/VXD 15,534/21,123
+README TXT 13,335    TRAY3D EXE 52,224    VERSION TXT 91     VESAMINI DRV/VXD 15,618/26,331
+VESAMODE EXE 50,176  VMDISP9X DLL 39,936  VMDISP9X INF 11,495  VMHAL486/VMHAL9X 151,552/386,048
+VMWSMINI DRV/VXD 15,596/42,671  INSTALL BAT 174
+18 File(s)  879,589 bytes        0 Dir(s)  573,440 bytes free
+```
+
+(The image written later by `make-driver-floppy.sh` holds 21 files, sha256 `8d22e62b…33bf3`; it was
+checked offline with `fat.mjs ls`/`cat`, not re-mounted, so the in-guest proof above is for the
+18-file variant of the same writer.)
+
+Three real bugs were found and fixed while writing it, each of which is a trap for the next
+implementation: (1) a FAT12 entry is 12 bits — masking the *value* with `0xFF` truncated every chain
+entry ≥ `0x100` and every `0xFFF` end-of-chain to `0xFF`, and Win98 answered that with
+*"General failure reading drive A"*; (2) end-of-chain must be ≥ `0xFF8`, not `0xFF`; (3) the standard
+1.44 MB layout is **1 sector/cluster with a 9-sector FAT**, and the DOS 3.31+ extended BPB signature
+`0x29` belongs at offset `0x26`, not `0x24`. A volume-label directory entry (attribute `0x08`) also
+occupies root entry 0, so file entries must start at 1. Upstream's published `.ima` reading correctly
+in the same guest (`dir a:` → volume `JHR`, 17 files, 879,415 bytes) was the control that proved the
+guest, not v86, was rejecting my first images.
+
+`set_fda({url})` hot-inserts after a state restore (13 ms, `fdcInfo()` confirms
+`type:4, hasBuffer:true, bytes:1474560, tracks:80, heads:2, sectors:18`); the floppy is *not* part of
+a saved state's drive contents, so every scenario that reboots has to re-insert it before the first
+`Enter`.
+
+### 13.4 How far the Device Manager walk gets, and the two ways it dies
+
+Keyboard-only, no coordinate guesswork (all five steps verified in `shots/n3*`, `shots/z*`):
+
+```
+Win+R → control sysdm.cpl,,1                       System Properties, Device Manager tab
+Tab, Down×3, Right, Down                            tree focus → "Display adapters" → the adapter
+Tab, Enter                                          Properties → "Standard Display Adapter (VGA) Properties"
+Ctrl+Tab, Tab, Enter                                Driver tab → Update Driver…
+Enter, Down, Enter                                  wizard: intro → "Display a list…" → manufacturer/model
+Alt+H, Enter                                        Have Disk → Install From Disk (field pre-filled "A:\") → scan
+Down, Enter                                         Select Device → Show all devices → OK
+Shift+Tab, Enter                                    "Update Driver Warning" → Yes
+Enter, Enter                                        Next → Finish  →  Copying Files…
+```
+
+Two distinct failures, both recorded:
+
+1. **A missing file on the source disk.** The `[Qemu]`/`[VESA]` copy lists need
+   `qemumini.drv`, `qemumini.vxd`, `vmdisp9x.dll`, `vmhal486.dll`, `vmhal9x.dll`. My first floppy
+   omitted `vmdisp9x.dll` (a file-list slip when I swapped the patched INF in), and the wizard
+   stopped at *"The file 'vmdisp9x.dll' on VMDISP9X cannot be found"* with the correct label already
+   matched (`docs/screenshots/math-blaster-6-9/11-vmdisp9x-copying-files.png`). The hda dirty-block
+   count at that point had already risen 23,894 → 26,382 (≈1.2 MB), so the copy was really running.
+2. **A hard CPU reset during a pending copy loses the install.** To reboot without a Windows
+   shutdown dialog I used `emulator.restart()` (the API exists in this build,
+   `Q.prototype.restart → v86.restart`). Twice, the next boot came back as
+   *"Microsoft Registry Checker — You Have Restored a Good Registry: Windows found an error in your
+   system files and restored a recent backup of the files to fix the problem"*
+   (`docs/screenshots/math-blaster-6-9/12-registry-checker-rollback.png`), i.e. Win98 rolled the
+   registry back to the pre-install copy. **A display-driver install must be restarted by Windows
+   itself (Start ▸ Shut Down ▸ Restart), never by resetting the emulator mid-copy.** That is a
+   builder-recipe requirement, not a v86 bug.
+
+The third route tried — skipping the wizard entirely with `regedit /s vm.reg` (the INF's
+`[Qemu.AddReg]`+`[VM.AddReg]` written out against `Services\Class\Display\0000`) plus
+`INF_SYS.BAT` — also ended in the Registry Checker screen. The hand-written registry edit is
+probably wrong about the *driver-key index* (0000 vs 0001) or about a value the class manager
+validates; before anyone retries it, export the key from the guest (`regedit /e a:\out.reg
+"HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\Class\Display"`) and read the floppy back —
+v86 keeps floppy writes in the drive buffer, and `fdcInfo()`/`fat.mjs cat` can pull it out, which
+makes the guest→host path as easy as the host→guest path.
+
+### 13.5 Dialog geometry: what had to be built to click at all
+
+ADR 0012's pointer work holds (0.5 CSS px per guest px, park by over-travel, diff-based locating),
+but two more things are needed for *dialogs*:
+
+* Win98 cascades every dialog, so a coordinate read off one screenshot is wrong in the next run
+  (the same wizard appeared at guest `(124,131)` and at `(127,89)` in runs two minutes apart).
+  New harness probe **`titleBars()`** finds an active title bar as a run of ≥200 navy pixels and
+  merges the caption-induced breaks; scenarios then click `bar + offset`, and the offsets are stable
+  because a dialog's own layout is fixed.
+* The residual aim error is **vertical** and up to ~20 px, because the diff-locator sometimes locks
+  onto a dialog's own repaint instead of the pointer (`moveTo(284,41)` reported `err (4,-1)`,
+  `err (4,-15)` across fixups). A 22-px-tall button is marginal. Keyboard activation is the reliable
+  path, and Enter on the default button works throughout the wizard — with the one trap that
+  **the focus ring starts on `Cancel`** in the Update Driver Wizard, so Enter must never be the first
+  keystroke there; `Shift+Tab` moves `No → Yes` on the confirmation box.
+* `Start ▸ Run` by accelerator is flaky; **Win+R is not** (`chord(["win"],"r")`, used by every
+  scenario here).
+
+### 13.6 Audio
+
+An SB16 really is enumerated in the guest — Computer ▸ Properties ▸ *IRQ* lists
+**"Sound Blaster 16 or AW-E32 or compatible" at IRQ 05**, `Standard Floppy Disk Controller` at 06,
+`Realtek RTL8029(AS) PCI Ethernet NIC`, `Intel 82371SB PCI Bus Master IDE Controller`
+(`docs/screenshots/dk-human-body/10-guest-sb16-irq-map.png`). v86 implements `devices.sb16` and the
+three dumps remain single-data-track, so no CD-DA is involved. **Nothing audible was verified**:
+every run here uses Chromium's `--mute-audio`, and capturing the guest's PCM output would need the
+harness to tap `speaker`/`sb16` — an explicit, still-open task, not a claim.
+
+### 13.7 Storage and disk floor
+
+Slot sizes seen in this session (raw, CD ejected, floppy inserted — the floppy costs 1.44 MB):
+
+| slot | bytes | note |
+| --- | --- | --- |
+| `m69-native` (handoff base) | 69,370,756 | unchanged; the handoff file `~/retro-media/tmp/m69-native-installed-state.bin.zst` is intact |
+| post-wizard, pre-restart | 73,475,936 | +4.1 MB raw: the driver files in the dirty hda blocks |
+| after a boot with a pending copy | 78,766,496 … 83,753,404 | registry churn, then the rollback |
+| `vminst` (hand-registry route) | 81,138,784 | rolled back at boot; deleted |
+
+All intermediate slots except the handoff base were deleted (`opfs-prune.mjs`); OPFS is back to
+66 MB. `df -h ~` floor this session: **4.3 GB free** (never below the 4 GB rule); nothing new was
+downloaded except the 1.8 MB of driver artifacts, and no game media was copied twice.
+
+### 13.8 Level, and what the next worker should do
+
+* `math-blaster-6-9`: **C3** (unchanged). It boots to its own player screen in 16 colours and refuses
+  DirectDraw; no math round was entered, because the guest still cannot do 256 colours.
+* `dk-human-body`: **C2** (unchanged). Not re-installed in this session (the disc's chain —
+  QuickTime 2.1.2 from the disc, then setup — is ~5 minutes of wizard, and the title cannot render on
+  the guest that exists).
+* Next steps, in the order that will pay: (1) rebuild the floppy with `make-driver-floppy.sh` — run
+  at the end of this session, it now emits the complete 21-file image every copy list needs
+  (4 `.drv`, 4 `.vxd`, `vmdisp9x.dll`, `vmhal486/9x.dll`, `tray3d.exe`, `vesamode.exe`, the three
+  text files, patched `VMDISP9X.INF` + `OEMSETUP.INF`, `INSTALL.BAT`, `INF_SYS.BAT`, `vm.reg`;
+  sha256 `8d22e62b…33bf3`, upstream's own floppy `96eed45b…74a63` alongside it), (2) run
+  `scenarios/n32-install.mjs`, (3) when the copy is done, restart **through
+  Windows** (Ctrl+Esc, `u`, Restart) and only then snapshot the base slot, (4) `n34-verify.mjs` reads
+  DISPI and photographs the palette dropdown, (5) only then gameplay and native saves. If the wizard
+  stays stubborn, the deterministic builder path is 13.4's `regedit /e` export first, `vm.reg` second.
+* Honesty line for this session: no screenshot in this document shows a game in 256 colours, because
+  no such state was ever reached.

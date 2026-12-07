@@ -9,6 +9,10 @@
  * Script verbs (semicolon separated):
  *   cdrom                 hot-plug CD_URL/CD_SIZE
  *   eject                 eject_cdrom()
+ *   fda [path]            ADR 0016: hot-insert a floppy (FDA_URL) into drive A:
+ *   ejectfda              eject the floppy
+ *   mode                  log the VGA/DISPI truth: is the guest in >16 colours?
+ *   cmd TEXT              Ctrl+Esc, 'r' (Start ▸ Run), type TEXT, Enter
  *   click x,y[,waitMs]    single click at guest px
  *   dbl   x,y[,waitMs]    double click
  *   rclick x,y[,waitMs]   right click
@@ -26,6 +30,7 @@ export default async function (ctx) {
   const in2 = makeInput(ctx);
   const CD = { url: process.env.CD_URL ?? "/media/math-blaster-6-9/MEGAMB.iso",
                size: Number(process.env.CD_SIZE ?? 409544704) };
+  const FDA = process.env.FDA_URL ?? "/media/_drivers/vmdisp9x/vmdisp9x-2d-mk.ima";
   const L = process.env.LABEL ?? "sc";
   const num = (k, d) => Number(process.env[k] ?? d);
   const top = async () => JSON.stringify((await in2.stats()).top).slice(0, 130);
@@ -46,6 +51,43 @@ export default async function (ctx) {
       switch (verb) {
         case "cdrom": await ev((o) => window.emulator.set_cdrom(o), CD); log(`${tag} cdrom inserted`); break;
         case "eject": await ev(() => { window.emulator.eject_cdrom(); return true; }); log(`${tag} ejected`); break;
+        case "fda": {
+          const url = arg || FDA;
+          const t = Date.now();
+          const r = await ev((u) => window.__spike.insertFloppy(u), url);
+          log(`${tag} floppy ${url} inserted in ${Date.now() - t} ms: ${JSON.stringify(r)}`);
+          break;
+        }
+        case "ejectfda": await ev(() => window.__spike.ejectFloppy()); log(`${tag} floppy ejected`); break;
+        case "fdc": log(`${tag} fdc ${JSON.stringify(await ev(() => window.__spike.fdcInfo()))}`); break;
+        case "bars": { const b = await ev(() => window.__spike.titleBars()); ctx.metrics.bars = b;
+          log(`${tag} titlebars ${JSON.stringify(b)}`); break; }
+        case "dbtn": {                       // click (dx,dy) inside the frontmost dialog
+          const [dx, dy, w] = arg.split(/[\s,]+/).map(Number);
+          const b = await ev(() => window.__spike.titleBars());
+          if (!b.length) { log(`${tag} dbtn: NO title bar found`); break; }
+          const bar = b[b.length - 1];
+          const a = await in2.click(bar.x + dx, bar.y + dy, { wait: w ?? 8000 });
+          log(`${tag} dbtn +(${dx},${dy}) on bar(${bar.x},${bar.y},${bar.w}) -> ${JSON.stringify(a)}`, await top());
+          break;
+        }
+        case "mode": {
+          const v = await ev(() => window.__spike.vgaInfo());
+          const c = await ev(() => window.__spike.colorDepth());
+          log(`${tag} vga ${JSON.stringify(v)} colours ${JSON.stringify(c)}`);
+          break;
+        }
+        case "cmd": {
+          await in2.chord([process.env.RUN_KEY === "menu" ? "ctrl" : "win"], process.env.RUN_KEY === "menu" ? "esc" : "r", 150);
+          await ctx.page().waitForTimeout(process.env.RUN_KEY === "menu" ? 1400 : 2600);
+          if (process.env.RUN_KEY === "menu") { await in2.key("r", 1, 400); await ctx.page().waitForTimeout(900); }
+          await in2.type(arg, 40);                       // per-key: \ : . must survive
+          await ctx.page().waitForTimeout(500);
+          await shot(`${L}-${tag}-cmd-${++n}`);
+          await in2.key("enter", 1, 6000);
+          log(`${tag} cmd "${arg}"`, await top());
+          break;
+        }
         case "park": await in2.park(); break;
         case "click": case "dbl": case "rclick": {
           const ns = arg.split(/[\s,]+/).map(Number).filter((v) => !Number.isNaN(v));
@@ -69,6 +111,7 @@ export default async function (ctx) {
           break;
         }
         case "text": await in2.typeFast(arg, 45); log(`${tag} text "${arg}"`, await top()); break;
+        case "type": await in2.type(arg, 45); log(`${tag} type "${arg}"`, await top()); break;
         case "wait": await ctx.page().waitForTimeout(Number(arg)); break;
         case "log": log(`${tag} log`, await top()); break;
         case "shot": await shot(`${L}-${tag}-${arg || ++n}`); break;

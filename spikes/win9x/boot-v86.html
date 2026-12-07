@@ -127,6 +127,117 @@ window.__spike = {
     for (const m of mods.slice().reverse()) await send(brk(m));
     return true;
   },
+  // What is the display actually running as? v86's VGA exposes the Bochs VBE
+  // (DISPI) registers; a Windows driver that programs them flips svga_enabled and
+  // sets svga_bpp. This is the honest answer to "is the guest in 256 colours?"
+  // independent of any screenshot.
+  vgaInfo: () => {
+    try {
+      const v = window.emulator.v86.cpu.devices.vga;
+      const cs = [...document.querySelectorAll("#screen_container canvas")]
+        .filter((k) => k.offsetParent !== null && k.width > 8);
+      const c = cs[cs.length - 1];
+      return {
+        enabled: !!v.svga_enabled, w: v.svga_width, h: v.svga_height, bpp: v.svga_bpp,
+        dispi: v.dispi_enable_value, version: v.svga_version,
+        vramBytes: v.vga_memory_size,
+        canvas: c ? { w: c.width, h: c.height } : null,
+        pciIds: [0, 1, 2, 3].map((i) => v.pci_space[i].toString(16).padStart(2, "0")).join(" "),
+      };
+    } catch (e) { return { err: String(e) }; }
+  },
+  // How many distinct colours is the screen actually showing? 16-colour VGA text
+  // modes top out around 20; a 256-colour desktop does not.
+  colorDepth: () => {
+    // v86 keeps one <canvas> per screen it has created; after a mode change the visible
+    // one is not necessarily the last, so take every visible canvas and report the widest
+    // colour count (measured: sampling the wrong canvas said "13 colours" while the
+    // desktop was plainly in high colour).
+    const list = [...document.querySelectorAll("#screen_container canvas")]
+      .filter((k) => k.offsetParent !== null && k.getBoundingClientRect().width > 8)
+      .map((c0) => ({ c: c0, area: Math.round(c0.getBoundingClientRect().width *
+                                              c0.getBoundingClientRect().height),
+                      w: c0.width, h: c0.height }))
+      .sort((a, b) => b.area - a.area);            // v86 keeps one canvas per screen it
+    if (!list.length) return { err: "no canvas", canvases: 0 };   // has ever created
+    const c = list[0].c;
+    const t = document.createElement("canvas"); t.width = c.width; t.height = c.height;
+    const g = t.getContext("2d", { willReadFrequently: true });
+    g.drawImage(c, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const seen = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      const k = (d[i] >> 3 << 10) | (d[i + 1] >> 3 << 5) | (d[i + 2] >> 3);
+      seen.set(k, (seen.get(k) || 0) + 1);
+    }
+    const n = d.length / 4;
+    const top = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
+      .map(([k, cnt]) => ({ rgb: [(k >> 10 & 31) << 3, (k >> 5 & 31) << 3, (k & 31) << 3].join(","),
+                            pct: +(100 * cnt / n).toFixed(2) }));
+    return { colors: seen.size, pct8bit: +((seen.size * 100) / 256).toFixed(1),
+             canvases: list.map((x) => `${x.w}x${x.h}@${x.area}`), top };
+  },
+  fdcInfo: () => {
+    try {
+      const f = window.emulator.v86.cpu.devices.fdc;
+      const dbg = window.__spikeDebug || [];
+      return { drives: f.drives.map((d) => ({ name: d.name, type: d.drive_type, media_changed: d.media_changed,
+        hasBuffer: !!d.buffer, bytes: d.buffer ? d.buffer.get_byteLength?.() ?? d.buffer.byteLength ?? null : null,
+        tracks: d.max_track, heads: d.max_head, sectors: d.max_sect, readonly: d.read_only })),
+        cmos: f.cpu.devices.rtc.cmos_read(0x10), log: dbg.slice(-6) };
+    } catch (e) { return { err: String(e) }; }
+  },
+  // Where is the frontmost dialog? Win98 draws an active title bar as a solid navy
+  // (0,0,128) bar, so a run of >=200 navy pixels is a title bar. Dialogs cascade, so
+  // coordinates read off one screenshot are wrong in the next run; the scenario measures
+  // the bar first and clicks (offset) from it. Returns rows bottom-up (last = frontmost
+  // in practice for the wizard, which is the lowest window on screen).
+  titleBars: () => {
+    const cs = [...document.querySelectorAll("#screen_container canvas")]
+      .filter((k) => k.offsetParent !== null && k.width > 8);
+    const c = cs[cs.length - 1];
+    if (!c) return [];
+    const t = document.createElement("canvas"); t.width = c.width; t.height = c.height;
+    const g = t.getContext("2d", { willReadFrequently: true });
+    g.drawImage(c, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const navy = (x, y) => { const i = (y * c.width + x) * 4;
+      return d[i] < 40 && d[i + 1] < 40 && d[i + 2] > 96 && d[i + 2] < 190; };
+    const out = [];
+    for (let y = 8; y < c.height - 4; y++) {
+      let x = 0, best = null;
+      while (x < c.width) {
+        if (!navy(x, y)) { x++; continue; }
+        let x2 = x; while (x2 + 1 < c.width && navy(x2 + 1, y)) x2++;
+        const w = x2 - x + 1;
+        if (w >= 200 && (!best || w > best.w)) best = { x, w, y };
+        x = x2 + 1;
+      }
+      if (best) out.push(best);
+    }
+    // One title bar spans several scanlines (16 px) and its run is broken by the icon
+    // and the caption text, so merge rows whose x/width agree and take the TOP y — the
+    // buttons are measured from the top of the bar, and picking the bottom row lands the
+    // click 15 px too low (measured: the wizard's Next button is only 21 px tall).
+    const bars = [];
+    for (const b of out) {
+      const prev = bars[bars.length - 1];
+      const overlap = prev && Math.max(prev.x, b.x) < Math.min(prev.x + prev.w, b.x + b.w);
+      if (prev && overlap && b.y - prev.y <= 24) {
+        prev.h = b.y - prev.y + 1;
+        prev.w = Math.max(prev.w, b.w);
+        prev.x = Math.min(prev.x, b.x);          // the caption text bites into the run
+        continue;
+      }
+      bars.push({ x: b.x, y: b.y, w: b.w, h: 1 });
+    }
+    return bars;
+  },
+  async insertFloppy(url) {
+    await window.emulator.set_fda({ url });
+    return window.__spike.fdcInfo();
+  },
+  ejectFloppy: () => { window.emulator.v86.cpu.devices.fdc.drives[0].eject_disk(); return true; },
   memInfo: () => {
     const out = {};
     try {
@@ -158,6 +269,8 @@ window.__spike = {
     if (o.cdrom) opt.cdrom = { url: o.cdrom, size: o.cdromSize };
     if (o.stateUrl) opt.initial_state = { url: o.stateUrl };
     if (o.stateOpfs) opt.initial_state = { buffer: await opfsRead(o.stateOpfs) };
+    // A driver/inject floppy (ADR 0016): v86 reads `fda` as a raw FAT image.
+    if (o.fda) opt.fda = { url: o.fda };
     const emu = window.emulator = new V86(opt);
     await loaded(emu);
     emu.mouse_set_enabled(true);
@@ -175,6 +288,7 @@ window.__spike = {
     const opt = baseOptions(o);
     opt.hda = hdaParts();
     if (o.cdrom) opt.cdrom = { url: o.cdrom, size: o.cdromSize };
+    if (o.fda) opt.fda = { url: o.fda };
     opt.initial_state = { buffer: state };
     const emu = window.emulator = new V86(opt);
     await loaded(emu);

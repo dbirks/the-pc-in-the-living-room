@@ -67,3 +67,32 @@ sha1 `10655a09…38e7`) and `~/retro-media/dk-human-body/DKMMMAHB.iso` (624,304,
 sha1 `7b5cdb44…57a14`), both matching `research/compatibility/`. Always
 `eject_cdrom()` before `save_state()`: the mounted disc is copied into the slot byte
 for byte (478 MB with, 69 MB without — see `research/win9x-notes.md` §12).
+
+## Third shift (2026-12-07, worker `win9x-display`, ADR 0016): 256 colours
+
+The guest still renders 16 colours (`vga.drv`), so neither title can play. What this shift added is
+the machinery to fix it and the two things that actually block it.
+
+```bash
+bash make-driver-floppy.sh                    # fetch vmdisp9x (MIT), patch its INF, write the floppy
+node fat.mjs ls ~/retro-media/_drivers/vmdisp9x/vmdisp9x-2d-mk.ima
+node server.mjs &                             # PORT=9733 (the OPFS slots live on that origin)
+node drive.mjs scenarios/n32-install.mjs --port 9733 --profile .p-n9x     # the wizard walk
+node drive.mjs scenarios/n34-verify.mjs --port 9733 --profile .p-n9x SLOT=drv RESTART=1
+node drive.mjs scenarios/n37-reg.mjs --port 9733 --profile .p-n9x         # no-dialog builder route
+```
+
+| new file | what |
+| --- | --- |
+| `fat.mjs` | dependency-free FAT12 **reader and writer** (1.44 MB, 1 sector/cluster, DOS 3.31+ extended BPB, volume label). This box has no mtools/mkisofs/sudo, and the guest can only be fed through a floppy or an ISO. `mk`, `ls`, `cat`. The guest→host direction works too: `regedit /e a:\x.reg` in the guest, `node fat.mjs cat` here |
+| `make-driver-floppy.sh` | vmdisp9x zip → patched INF (adds `PCI\VEN_1234&DEV_1111&SUBSYS_11001AF4&REV_00`, 11-char volume label, `OEMSETUP.INF`, `INSTALL.BAT`/`INF_SYS.BAT`, `vm.reg`) → `fat.mjs mk`. Verifies its own patches |
+| `scenarios/n31-driver.mjs` | first install walk (Device Manager + Display Properties); kept for its screenshots |
+| `scenarios/n32-install.mjs` | the walk that reaches the file copy: `Win+R`, tree by keyboard, Properties/Driver tab/Update Driver by Tab+Enter, `Alt+H` Have Disk (leave the field at `A:\`!), Show all devices, `j`/`q` for JHRobotics ▸ QEMU STD VGA PCI Adapter |
+| `scenarios/n33-reboot.mjs`, `n34-verify.mjs`, `n36-complete.mjs`, `n37-reg.mjs` | restart + measure (`vgaInfo`/`colorDepth`), the boot-time copy dialogs, and the no-dialog `regedit /s vm.reg` route |
+| `boot-v86.html` (extended) | `vgaInfo()` (DISPI truth: enabled/width/height/bpp/vram/PCI ids), `colorDepth()` (distinct colours per canvas — 16 means stock VGA), `fdcInfo()`, `titleBars()` (where is the frontmost dialog; Win98 cascades, so no coordinate is stable between runs), `insertFloppy()/ejectFloppy()`, `fda` boot option |
+| `scenarios/n28-script.mjs` (extended) | verbs `fda`, `ejectfda`, `fdc`, `mode`, `bars`, `dbtn dx,dy` (click relative to the detected title bar), `type` (per-key, survives `\ : .`), and `cmd` now uses **Win+R** (the Start menu's `R` accelerator is flaky) |
+
+Two traps, both in ADR 0016: the published INF's bare `VEN&DEV` id is not in a Win98 PCI
+compatible-id list, so the QEMU driver only appears after that file is patched; and resetting the
+CPU while a driver copy is pending makes Win98 restore its registry backup — restart through
+Windows (Ctrl+Esc, Shut Down, Restart), then snapshot.
