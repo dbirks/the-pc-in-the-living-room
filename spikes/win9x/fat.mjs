@@ -20,6 +20,7 @@
  */
 import { readFileSync, writeFileSync, statSync } from "node:fs";
 import { basename } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const BPS = 512, SPC = 1, RSVD = 1, NFAT = 2, ROOTENT = 224, SECTS = 2880;  // standard 1.44 MB layout
 const FATSECT = 9;                              // FAT12 over 158 clusters
@@ -183,6 +184,10 @@ export function readDir(buf) {
   return { type, bps, spc, totalSects: tot, entries: out, get, clusterChain };
 }
 
+// CLI guard: n38 imports readDir, and this file used to dispatch on argv at import time,
+// so every importing scenario printed "usage: node fat.mjs …" and got no emulator.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) cli();
+function cli() {
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 if (cmd === "mk") {
@@ -217,4 +222,5 @@ if (cmd === "mk") {
   process.stdout.write(r.clusterChain(e.cluster).subarray(0, e.size));
 } else {
   console.log("usage: node fat.mjs ls|cat|mk <image> [...]");
+}
 }

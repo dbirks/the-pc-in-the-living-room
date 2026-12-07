@@ -237,6 +237,53 @@ window.__spike = {
     await window.emulator.set_fda({ url });
     return window.__spike.fdcInfo();
   },
+  // ADR 0016 update: the guest→host direction. set_fda({url}) hands drive A: a plain
+  // ArrayBuffer backing store (libv86's `z` class, whose .set writes straight into .buffer),
+  // so files the guest writes to A: live in the page and come back out of
+  // emulator.get_disk_fda() — no writable server side needed. fat.mjs parses it host-side.
+  // Proven against HKLM\Enum\PCI (n38) — this is how the guest's own words about its
+  // hardware get read, instead of inferring them from v86's source.
+  floppyImage() {
+    const d = window.emulator.v86.cpu.devices.fdc.drives[0];
+    if (!d || !d.buffer) return null;
+    return d.buffer.get_from_cache ? d.buffer.get_from_cache(0, d.buffer.byteLength) : null;
+  },
+  // Frame diff for the input-vs-idle evidence rule (ADR 0016 update §14): freeze(), wait,
+  // change() -> how much of the screen moved on its own; then act(), change(reset) ->
+  // how much moved under input. Reported as a percentage of pixels.
+  freeze() {
+    const cs = [...document.querySelectorAll("#screen_container canvas")]
+      .filter((k) => k.offsetParent !== null && k.width > 8);
+    const c = cs[cs.length - 1];
+    if (!c) return { err: "no canvas" };
+    const t = document.createElement("canvas"); t.width = c.width; t.height = c.height;
+    const g = t.getContext("2d", { willReadFrequently: true });
+    g.drawImage(c, 0, 0);
+    window.__frz = { d: g.getImageData(0, 0, c.width, c.height), w: c.width, h: c.height };
+    return { w: c.width, h: c.height };
+  },
+  change(eps = 40) {
+    const f = window.__frz;
+    if (!f) return { err: "not frozen" };
+    const cs = [...document.querySelectorAll("#screen_container canvas")]
+      .filter((k) => k.offsetParent !== null && k.width > 8);
+    const c = cs[cs.length - 1];
+    const t = document.createElement("canvas"); t.width = c.width; t.height = c.height;
+    const g = t.getContext("2d", { willReadFrequently: true });
+    g.drawImage(c, 0, 0);
+    const b = g.getImageData(0, 0, c.width, c.height);
+    if (b.width !== f.w || b.height !== f.h) return { err: `size changed ${f.w}x${f.h} -> ${b.width}x${b.height}`, resized: true };
+    const a = f.d.data, o = b.data;
+    let n = 0, changed = 0, minX = 1e9, minY = 1e9, maxX = -1, maxY = -1;
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+      const i = (y * f.w + x) * 4;
+      n++;
+      if (Math.abs(a[i] - o[i]) + Math.abs(a[i + 1] - o[i + 1]) + Math.abs(a[i + 2] - o[i + 2]) <= eps) continue;
+      changed++; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    return { pct: +(100 * changed / n).toFixed(3), changed, n,
+             bbox: maxX < 0 ? null : { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 } };
+  },
   ejectFloppy: () => { window.emulator.v86.cpu.devices.fdc.drives[0].eject_disk(); return true; },
   memInfo: () => {
     const out = {};

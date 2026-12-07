@@ -1,7 +1,10 @@
 # 0016. 256 colours in the v86 guest: vmdisp9x (MIT) is the driver, and three things the builder must get right
 
-Status: Accepted (driver, delivery media and install route chosen on evidence; **256 colours not
-yet achieved in-browser** — this ADR records the choice and the recipe, not a green checkbox)
+Status: Accepted, **with two measured corrections and one remaining blocker** (see "Update —
+2026-12-07, second attempt" at the end): the driver and licence choice stands, the INF hardware-ID
+fix in this ADR was wrong (`REV_02`, read from the guest, not `REV_00` inferred from v86's source),
+and the install route it prescribes cannot work because the device that owns the desktop is a
+root-enumerated legacy ISA VGA, not the PCI device. **256 colours still not achieved in-browser.**
 Date: 2026-12-07
 Refines: 0012 (decision 5 was "the builder must set 640×480×256 with a real display driver"; this
 ADR names the driver, the licence, the media, the exact INF change and the two failure modes). It
@@ -171,3 +174,72 @@ advertise a Win9x title as playable** — that gate is the point of this ADR.
 * Commands: `bash spikes/win9x/make-driver-floppy.sh`; `node spikes/win9x/drive.mjs
   scenarios/n32-install.mjs --port 9733 --profile .p-n9x`; `scenarios/n34-verify.mjs` (DISPI +
   palette dropdown); `scenarios/n37-reg.mjs` (the no-dialog builder route, rolled back).
+
+
+## Update — 2026-12-07, second attempt (`win9x-256`)
+
+Append-only: nothing above is rewritten. Full log: `research/win9x-notes.md` §14. This section
+corrects two measured claims, kills one, and narrows the blocker to a single test.
+
+**Corrected: the hardware ID.** The guest's own registry (`HKLM\Enum\PCI\VEN_1234&DEV_1111&
+SUBSYS_11001AF4&REV_02\BUS_00&DEV_02&FUNC_00`, exported with `regedit /e` and read back over the
+floppy) reports
+
+```
+HardwareID    = PCI\VEN_1234&DEV_1111&SUBSYS_11001AF4&REV_02, …&SUBSYS_11001AF4,
+                …&REV_02&CC_0300, …&CC_030000, …&CC_0300
+CompatibleIDs = PCI\VEN_1234&DEV_1111&REV_02, PCI\VEN_1234&DEV_1111, …&CC_030000, …&CC_0300
+Driver        = DISPLAY\0001     Mfg = Anapa Corp.
+```
+
+so the revision is **0x02, not the 0x00 this ADR inferred from `src/vga.js`**, and a bare
+`PCI\VEN_1234&DEV_1111` *is* in the compatible list. `make-driver-floppy.sh` now patches all
+three forms so the revision byte can never matter again.
+
+**Killed: "the INF matches no compatible-ID".** True of the patched line, irrelevant in practice,
+because **the device the wizard edits is not the PCI device.** `HKLM\Enum\Root\*PNP0900\0000`
+(`DetFunc=*:DETECTVGA`, `InfName=MSDISP.INF`, `Driver=Display\0000`) is the first/primary display,
+and `Class\Display\0000` is `MSDISP.INF [VGA]` / `DEFAULT\drv=vga.drv` /
+`DEFAULT\Mode=4,640,480` — the measured 16 colours. The PCI instance (`DISPLAY\0001`, an **Anapa
+VBE Miniport already installed in the upstream image**, `DEFAULT\Mode=8,640,480`, 201 MODES
+subkeys, `C:\WINDOWS\SYSTEM\VBEMP.DRV` 18,464 B + `VBE.VXD` 5,317 B) is a *second* adapter that
+owns no screen. The wizard's own Models list says all of this out loud
+(`docs/screenshots/math-blaster-6-9/21-…png`). **So the `%VESAISA.DeviceDesc%=VESA, *PNP0900` line
+this ADR dismissed as a class-line accident is the only correct offer in that INF** for the device
+in front of us, and `ExtModeSwitch=1` (not `[Qemu]`) is the knob for a VBE miniport that enumerates
+no modes.
+
+**Confirmed, and made cheap: the rollback trap is about the reset, not the edit.** Four
+`user.exe,ExitWindowsExec` restarts across three driver keys left no Registry Checker screen and
+the keys intact. §"What a parent does" step 7 stands.
+
+**New blocker, and the recipe it invalidates.** Four Update Driver walks (Enter-only, Enter on
+the warning, `Alt+Y`, click-row-then-`Alt+Y`) left `Class\Display\0000` byte-identical at 42,673
+bytes: nothing was installed. The no-dialog route *does* take — writing the Anapa, `[VESA]` and
+`[Qemu]` shapes into key `0000` all survived two reboots each, and Display Properties then reads
+`Default Monitor on VBE Miniport - Standard PCI Graphics Adapter (VGA)` — yet `svga_enabled` never
+went true and the screen kept 16 colours
+(`…/20-settings-tab-driver-swapped-still-16-colours.png`, `…/24-desktop-after-two-reboots-16-colours.png`).
+Windows rebuilds that key from `C:\WINDOWS\INF\OTHER\*.INF` at boot (`EnumDriverStack=
+enumfile.dll,EnumDisplayDriverStack`), so **a class-key edit changes what Windows says, not what
+the VDD loads**; and re-binding the device to key `0001`, and ticking *Remove from this hardware
+profile* on the ISA adapter (both tried, both verified in the export), did not move the primary
+either — Win98 re-creates the legacy device on the next boot.
+
+**Therefore decisions 3 and 4 ("patch the INF, walk the wizard") are not the route as written, and
+the milestone-6 gate now rests on one measurement, not on a driver choice:**
+
+> Can v86's Bochs-VBE/DISPI path be programmed from inside this guest at all?
+> `a:\vesamode.exe 100` (vmdisp9x's own INT 10h AX=4F02 setter, on `make-fix-floppy.sh`'s image)
+> inside a DOS box, then read `__spike.vgaInfo()`. Prepared as `scenarios/n59-vesamode.mjs`, not
+> run — budget. If `dispi enabled=true 800x600x8`: the hardware works and the fix is to demote
+> `Enum\Root\*PNP0900` **offline**, in the saved state before Windows boots, so the PCI instance
+> enumerates first. If it stays `false`: v86 cannot do 256 colours for a Win9x guest, and this ADR
+> should be superseded by one that routes milestone 6's titles to DOS/Windows 3.1 editions or a
+> different emulator.
+
+Tooling added for the next attempt: `__spike.floppyImage()` (guest→host, the reason this section
+is written from the guest's words), `make-fix-floppy.sh` (the four `.reg` shapes, `REG_SZ` types
+copied from the export, and the `.bat` that applies one), scenarios `n38, n40, n42, n44…n49,
+n52…n59`, `node fat.mjs` usable as an import (its CLI is now main-module-guarded), and
+`opfs-prune.mjs` no longer deletes positional arguments when `--delete` is absent.

@@ -96,3 +96,41 @@ Two traps, both in ADR 0016: the published INF's bare `VEN&DEV` id is not in a W
 compatible-id list, so the QEMU driver only appears after that file is patched; and resetting the
 CPU while a driver copy is pending makes Win98 restore its registry backup — restart through
 Windows (Ctrl+Esc, Shut Down, Restart), then snapshot.
+
+## Fourth shift (2026-12-07, worker `win9x-256`): the guest's own registry, and why the wizard cannot work
+
+**256 colours still not reached.** What changed is the *diagnosis*, read out of the guest instead of
+inferred from v86's source, thanks to a new guest→host channel. Raw log: `research/win9x-notes.md` §14;
+decision text: ADR 0016 "Update — 2026-12-07, second attempt".
+
+```bash
+bash make-driver-floppy.sh                    # INF now patched with REV_02 (the ID the guest reports)
+bash make-fix-floppy.sh                       # the no-dialog floppy: 4 .reg shapes + the .bat that applies one
+node fat.mjs ls ~/retro-media/_drivers/vmdisp9x/fixdisp.ima
+node server.mjs &                             # PORT=9733 (the OPFS slots live on that origin)
+node opfs-prune.mjs                                            # list only (positional args no longer delete!)
+SLOT=m69-native node drive.mjs scenarios/n38-hwid.mjs --port 9733 --profile .p-n9x     # export+pull HKLM\Enum\PCI
+SLOT=m69-native node drive.mjs scenarios/n40-probe.mjs --port 9733 --profile .p-n9x \
+     COMMANDS='dir c:\windows\system\vbemp.*||copy c:\windows\system.ini a:\sys.ini' DEVMGR=1 PULL=sys.ini
+SLOT=m69-native FIX=qemu node drive.mjs scenarios/n47-dosfix.mjs --port 9733 --profile .p-n9x \
+     SNAP_SLOT=q8 SECOND=1 DESK=1                             # the route that *takes*: reg import + Windows restart
+SLOT=m69-native LABEL=n59 node drive.mjs scenarios/n59-vesamode.mjs --port 9733 --profile .p-n9x   # NOT RUN: the gate
+```
+
+| new file | what |
+| --- | --- |
+| `boot-v86.html` (extended) | **`floppyImage()`** — the guest→host direction: `set_fda({url})` gives A: a plain ArrayBuffer, so `regedit /e a:\x.reg` can be pulled out and parsed by `fat.mjs`. Also `freeze()`/`change()` (frame-diff % for the input-vs-idle evidence rule) |
+| `make-fix-floppy.sh` | builds `fixdisp.ima`: `vesa0/qemu0/vbemp0/vbemp1.reg` written *from the exported shape* (same keys, same REG_SZ types), `bind0/1.reg`, and `FIXVESA/FIXQEMU/FIXVBEMP/VBEMP1/FIXBIND.BAT` |
+| `fat.mjs` (fixed) | its CLI ran on import and printed `usage:` into every scenario that imported `readDir`; now main-module-guarded |
+| `opfs-prune.mjs` (fixed) | `--delete` absent used to mean "delete every positional argument" (`indexOf` → `-1` → `slice(0)`); deletion is now opt-in and stops at the next flag |
+| `scenarios/n38-hwid.mjs` | exports `HKLM\Enum\PCI` and `Class\Display` and prints the hardware IDs found — the run that produced the `REV_02` correction |
+| `scenarios/n40-probe.mjs` | run any DOS command in the guest, redirect to A:, pull it back, print it (`COMMANDS='a||b'`, `DEVMGR=1`, `PULL=file`). No `&` in `/k` lines: DOS answers *"Too many parameters - &"* and leaves the file empty |
+| `scenarios/n41-driver.mjs`, `n44`, `n45`, `n46-pickrow.mjs` | four Update Driver walks, each verified by re-export: **key `0000` never changed** (42,673 B byte-identical). Findings in the file comments: the warning's default is **No** (use `Alt+Y`), and `titleBars()` matches the navy *selected list row* as a title bar, so modal detection by bar *count* lies |
+| `scenarios/n47-dosfix.mjs` | **the route that takes**: insert `fixdisp.ima`, run `a:\fix*.bat`, export the key, restart through Windows, re-export, reboot again. `FIX=vbemp\|vesa\|qemu\|vbemp1\|bind`. All three drivers persisted across two reboots; DISPI never asserted |
+| `scenarios/n48-readsettings.mjs`, `n49-palette.mjs`, `n54-settings.mjs`, `n55-dropisa.mjs` | read the Settings tab (it *does* name the swapped driver), try the palette combo, switch tabs with `Ctrl+Shift+Tab` instead of geometry, and tick *Remove from this hardware profile* on the ISA adapter (ticked, confirmed on film, and Win98 re-created the device on reboot) |
+| `scenarios/n59-vesamode.mjs` | **written, not run — the next worker starts here.** `a:\vesamode.exe 100` (vmdisp9x's own INT 10h AX=4F02 setter, inside a DOS box) then `vgaInfo()`: separates "Windows never asked" from "v86 cannot do this at all", which decides whether to supersede ADR 0016 or fix the enumeration order offline |
+
+Media, all outside the repo: `~/retro-media/_drivers/vmdisp9x/fixdisp.ima` (1,474,560 B, sha256
+`8dd569a2…c368`) and the regenerated `vmdisp9x-2d-mk.ima` (`cc198d68…3014`). Every intermediate v86
+state slot made here (`drv, drv2, vesa8, vb8, pal256, vesamit, bind1, s256, dropisa, vbe1, q8`) was
+deleted with `opfs-prune.mjs --delete`; OPFS is back to the 69 MB `m69-native` handoff base.

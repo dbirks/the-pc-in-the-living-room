@@ -25,10 +25,19 @@ echo "zip sha256 $(sha256sum "$ZIP" | cut -c1-64)"
 rm -rf "$SRC"; mkdir -p "$SRC"; bsdtar -xf "$ZIP" -C "$SRC"
 
 # two edits to the MIT driver disk, both required on v86
+# The hardware ID line below is the string the GUEST enumerates, read out of its own
+# registry (regedit /e of HKLM\Enum\PCI, pulled back over the floppy by scenarios/n38):
+#   HardwareID = PCI\VEN_1234&DEV_1111&SUBSYS_11001AF4&REV_02, ...&SUBSYS_11001AF4,
+#                ...&REV_02&CC_0300, ...&CC_030000, ...&CC_0300
+# ADR 0016 patched in REV_00, inferred from src/vga.js's revision byte; the guest says
+# REV_02, so that patch could never match on this build. All three usable forms are
+# listed so the wizard's compatible-ID filter finds the [Qemu] section whatever the
+# revision byte turns out to be.
 sed -e 's/1="VMDisp9x Display Driver for Win9x Disk",,0/1="VMDISP9X",,0/' \
-    -e 's|^\(%QemuStd.DeviceDesc%=Qemu, PCI\\VEN_1234&DEV_1111\)|%QemuStd.DeviceDesc%=Qemu, PCI\\VEN_1234\&DEV_1111\&SUBSYS_11001AF4\&REV_00\r\n\1|' \
+    -e 's|^\(%QemuStd.DeviceDesc%=Qemu, PCI\\VEN_1234&DEV_1111\)|%QemuStd.DeviceDesc%=Qemu, PCI\\VEN_1234\&DEV_1111\&SUBSYS_11001AF4\&REV_02\r\n%QemuStd.DeviceDesc%=Qemu, PCI\\VEN_1234\&DEV_1111\&SUBSYS_11001AF4\&REV_00\r\n%QemuStd.DeviceDesc%=Qemu, PCI\\VEN_1234\&DEV_1111\&SUBSYS_11001AF4\r\n\1|' \
     "$SRC/vmdisp9x.inf" > "$MEDIA/vmdisp9x.inf"
-grep -q 'SUBSYS_11001AF4' "$MEDIA/vmdisp9x.inf" || { echo "hardware-id patch failed"; exit 1; }
+grep -q 'SUBSYS_11001AF4&REV_02' "$MEDIA/vmdisp9x.inf" || { echo "hardware-id patch failed (REV_02)"; exit 1; }
+grep -q 'SUBSYS_11001AF4&REV_00' "$MEDIA/vmdisp9x.inf" || { echo "hardware-id patch failed (REV_00)"; exit 1; }
 grep -q '1="VMDISP9X"' "$MEDIA/vmdisp9x.inf" || { echo "volume-label patch failed"; exit 1; }
 cp "$MEDIA/vmdisp9x.inf" "$MEDIA/oemsetup.inf"       # the name Have Disk looks for on a disk root
 printf '@echo off\r\nrem copies the driver to the hard disk (ADR 0016 builder step)\r\nif not exist c:\\vmx md c:\\vmx\r\ncopy a:\\*.* c:\\vmx\\ >nul\r\necho vmdisp9x copied to c:\\vmx\r\n' > "$MEDIA/INSTALL.BAT"

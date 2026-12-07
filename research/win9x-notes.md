@@ -647,3 +647,159 @@ downloaded except the 1.8 MB of driver artifacts, and no game media was copied t
   stays stubborn, the deterministic builder path is 13.4's `regedit /e` export first, `vm.reg` second.
 * Honesty line for this session: no screenshot in this document shows a game in 256 colours, because
   no such state was ever reached.
+
+## 14. Part 4 (2026-12-07, worker `win9x-256`: the driver install, in the guest's own words)
+
+Task: finish ADR 0016 — persistent 256 colours, then play Mega Math Blaster and DK My Amazing
+Human Body. **Outcome: 256 colours still not reached, so both titles keep their levels (C3 / C2)
+and neither was re-run.** What this session adds is the reason, taken from the guest's own
+registry rather than from v86's source, plus a guest→host channel that makes that possible.
+Everything below is measured; `scenarios/n38, n40, n42, n44…n49, n52…n59` are the runs.
+
+### 14.1 A guest→host channel, so the guest can be *read* instead of guessed
+
+`set_fda({url})` hands drive A: a plain ArrayBuffer backing store (libv86's `z` buffer class,
+whose `.set` writes straight into `.buffer`), so files the guest writes to A: stay in the page
+and come back out whole. New probe **`__spike.floppyImage()`** (`boot-v86.html`) returns the
+1,474,560-byte image and `fat.mjs`'s reader parses it host-side. Insert, `regedit /e`, pull:
+
+```
+$ SLOT=m69-native node drive.mjs scenarios/n38-hwid.mjs --port 9733 --profile .p-n9x
+[drive]   ~/.cache/rl-work/win9x-256/PCI.REG: 17602 B
+[drive]   ~/.cache/rl-work/win9x-256/DISP.REG: 42673 B
+```
+
+Two bugs found on the way, both fixed in files of this task: `opfs-prune.mjs` deleted its
+positional arguments when `--delete` was absent (`indexOf` → `-1` → `slice(0)`), and `fat.mjs`
+ran its argv CLI **at import time**, so importing `readDir` printed `usage:` into the scenario
+and exited — now guarded by a `pathToFileURL(process.argv[1])` main-module check.
+
+### 14.2 What the guest actually enumerates, and why ADR 0016's patch could not match
+
+`HKLM\Enum\PCI\VEN_1234&DEV_1111&SUBSYS_11001AF4&REV_02\BUS_00&DEV_02&FUNC_00`:
+
+```
+"HardwareID"    = PCI\VEN_1234&DEV_1111&SUBSYS_11001AF4&REV_02, …&SUBSYS_11001AF4,
+                  …&REV_02&CC_0300, …&CC_030000, …&CC_0300
+"CompatibleIDs" = PCI\VEN_1234&DEV_1111&REV_02, PCI\VEN_1234&DEV_1111, …&CC_030000, …&CC_0300
+"DeviceDesc"    = VBE Miniport - Standard PCI Graphics Adapter (VGA)
+"Driver"        = DISPLAY\0001        "Mfg" = Anapa Corp.
+```
+
+Three corrections to ADR 0016:
+
+1. **The revision is `REV_02`, not `REV_00`.** 0016 §"What was measured" 1 inferred `REV_00`
+   from the revision byte in `src/vga.js` and patched the INF with it; the guest reports 0x02,
+   so that patch matched nothing and every later conclusion built on it ("the published INF is
+   invisible to the compatible filter") is unfalsified but not what blocked us. The INF patch
+   in `make-driver-floppy.sh` now writes all three forms the guest reports (REV_02, REV_00,
+   SUBSYS-only) so the revision byte can't matter again.
+2. **A bare `PCI\VEN_1234&DEV_1111` *is* in this guest's CompatibleIDs list** — 0016's premise
+   that a PCI compatible-id list never contains the bare form is wrong for Win98 SE here, so
+   the *published* INF would match the PCI device untouched.
+3. **The device the wizard edits is not the PCI device at all.** `HKLM\Enum\Root\*PNP0900\0000`
+   says `HardwareID=*PNP0900`, `DetFunc=*:DETECTVGA`, `InfName=MSDISP.INF`,
+   `Driver=Display\0000` — a **root-enumerated legacy ISA VGA**, and `Class\Display\0000`
+   (the first/primary key) is `MSDISP.INF [VGA]`, `DEFAULT\drv=vga.drv`,
+   `DEFAULT\Mode=4,640,480`. *That* is the desktop, and it is why Have Disk offered
+   "VESA ISA Adapter": `%VESAISA.DeviceDesc%=VESA, *PNP0900` is the INF's **correct** line for
+   this device, which 0016 §13.2 dismissed as a class-line accident. The PCI instance
+   (`DISPLAY\0001`, Anapa VBE Miniport, `DEFAULT\Mode=8,640,480`, 201 MODES subkeys) is a
+   *second* display adapter that owns no screen.
+
+And the driver files are already in the image: `dir c:\windows\system\v*emp*` →
+**`VBEMP.DRV 18,464 B 02-14-14`**, `dir c:\windows\system\vbe.*` → **`VBE.VXD 5,317 B`**
+(`n42`). v86's shipped Win98 guest came with a VBE miniport installed on the PCI instance.
+
+### 14.3 The wizard was never going to work, and four runs prove it
+
+Runs n41 (Enter-only), n44 (Enter on the warning), n45 (Alt+Y), n46 (click the row, then
+Alt+Y) — each followed by `regedit /e` of `Class\Display` and a pull. The export came back
+**byte-identical, 42,673 B, `InfPath=MSDISP.INF`, `DEFAULT\Mode=4,640,480`, every time**: no
+copy, no re-bind, nothing. Two traps cost a run each and are now in the code comments:
+
+* the **"Update Driver Warning" defaults to No**. ADR 0016 §13.5's Shift+Tab-then-Enter moved
+  the ring to Yes but the next Enter went to the wizard behind it; `Alt+Y` is the right key.
+  Detection must not use the *count* of `titleBars()` rows either — the probe reports the
+  wizard's **navy selected list-row** as a title bar (`{x:140,y:210,w:219,h:1}`, 15 px tall)
+  while the real caption is `{x:127,y:89,w:435,h:18}`, so "is a modal up" lies. Sorted by `y`
+  and take `[0]`, or check `h >= 8`.
+* ADR 0016 §13.4's *other* failure mode is now confirmed as **avoidable, not inherent**: the
+  registry edits below survived two `user.exe,ExitWindowsExec` restarts each, with no Registry
+  Checker screen at all. Hard-reset-mid-copy was the whole problem; the rule stands.
+
+The wizard is also offering the wrong thing to begin with: a **PCI** model to an **ISA** device.
+Its own Models list says so — `Standard Display Adapter (VGA) [4-23-1999]` and
+`VBE Miniport - Standard Graphics Adapter (VGA) [2-14-2014]`
+(`docs/screenshots/math-blaster-6-9/21-…png`).
+
+### 14.4 The no-dialog route: it takes, it persists, and it still isn't 256 colours
+
+Following 0016's advice (export first, then edit), `make-fix-floppy.sh` writes
+`vesa0.reg`/`qemu0.reg`/`vbemp0.reg`/`vbemp1.reg` from the *exported* shape — same keys, same
+REG_SZ types (`"RefreshRate"="-1"`, `"DDC"="1"` are strings in the guest) — and `n47-dosfix.mjs`
+applies `a:\fix*.bat`, restarts through Windows, and re-exports. Results:
+
+| run | FIX= | `Class\Display\0000` after **two** Windows restarts | DISPI | distinct on-screen colours |
+| --- | --- | --- | --- | --- |
+| n47b | `vbemp` | `ANAPAC~1.INF [PCIVID]`, `Mode=8,640,480`, `drv=vbemp.drv`, `minivdd=vbe.vxd` | `enabled=false` | 14 → 15 |
+| n53 | `vesa` (MIT) | `VMDISP9X [VESA]`, `drv=vesamini.drv` | `enabled=false` | 15 |
+| n58 | `qemu` (MIT, DISPI direct) | `VMDISP9X [Qemu]`, `drv=qemumini.drv` | `enabled=false` | 15 |
+
+So the class key is now *whatever we want it to be, durably* — `docs/screenshots/
+math-blaster-6-9/20-settings-tab-driver-swapped-still-16-colours.png` shows Display Properties
+saying `Display: Default Monitor on VBE Miniport - Standard PCI Graphics Adapter (VGA)` with
+`Colors: 16 Colors` — and v86's `svga_enabled` still never goes true, so no mode was ever
+programmed. Two things follow:
+
+* Windows writes these keys itself at boot (`EnumDriverStack=enumfile.dll,EnumDisplayDriverStack`
+  rebuilds `Class\Display` from `C:\WINDOWS\INF\OTHER\*.INF`). The hand-written `vm.reg` that
+  0016 §13.4 blamed on a bad index was probably fine; it just never got a clean shutdown.
+  **A class-key edit that skips the class installer changes what Windows *says*, not what the
+  VDD loads.**
+* Binding the *device* rather than the key was also tried (n52: `Enum\Root\*PNP0900\0000` →
+  `Driver=Display\0001`, verified in the export, survived a reboot): still `enabled=false`.
+  So was ticking **"Remove from this hardware profile"** on the ISA adapter's General tab
+  (n55/n56 — the tick is visible in `…/23-remove-from-hardware-profile-ticked.png`, and after a
+  clean restart Win98 had re-created the device: `Display\0000`, `MSDISP.INF`, 15 colours).
+  **Win98 will not give up its primary legacy VGA from inside the running desktop.**
+
+`ExtModeSwitch=1` (let the driver switch modes itself instead of via the VBIOS — the documented
+answer when a VBE driver loads but enumerates no modes) **was run but is void**: my own image
+named it `FIXVBEMP1.BAT`, which truncates to `FIXVBEMP.BAT` in 8.3 and collided with the other
+batch, so `n57` applied the wrong file and the key came back unchanged. The generator now names
+it `VBEMP1.BAT` (verified unique in `fat.mjs ls`) — that single retry is cheap and still open.
+
+### 14.5 The one next experiment, and why it comes before any driver choice
+
+Every hypothesis left makes the same measurement unnecessary if this one says "no":
+
+> **Can v86's Bochs-VBE/DISPI path be programmed from inside the emulated guest at all?**
+> `a:\vesamode.exe 100` — vmdisp9x's own mode-setter, on `fixdisp.ima`, calls `INT 10h AX=4F02`
+> from a DOS box inside Windows, with no Windows display plumbing in the way. Read
+> `__spike.vgaInfo()` immediately after. Prepared as `scenarios/n59-vesamode.mjs` (not run:
+> the session ran out of budget). `dispi enabled=true 800x600x8` ⇒ the hardware path works and
+> the remaining problem is Win98's install plumbing (fix: install a *PCI* driver by removing
+> `Enum\Root\*PNP0900` **offline**, i.e. in the saved state before Windows ever boots with it,
+> or set `ConfigFlags` so the PCI instance enumerates first). Still `enabled=false` ⇒ v86's
+> VBE path is unusable from this guest, milestone 6's Win9x titles need a different emulator
+> or a DOS/Win3.1 edition, and ADR 0016 should be superseded on that evidence.
+
+### 14.6 Levels, storage, honesty
+
+* `math-blaster-6-9` **C3** unchanged; `dk-human-body` **C2** unchanged. Neither was re-run:
+  the guest's rendered depth did not change, and 0012/0016 already recorded the DirectDraw
+  refusal and the never-appearing DK window on exactly this configuration.
+* Slots: every intermediate slot from this session (`drv`, `drv2`, `vesa8`, `vb8`, `pal256`,
+  `vesamit`, `bind1`, `s256`, `dropisa`, `vbe1`, `q8`, `vesa8`) was deleted; OPFS is back to the
+  69,370,756 B `m69-native` handoff base, and the only new media under `~/retro-media/` is
+  `_drivers/vmdisp9x/fixdisp.ima` (1,474,560 B, sha256 `8dd569a2…c368`) plus the regenerated
+  `vmdisp9x-2d-mk.ima` (`cc198d68…3014`, INF now with the REV_02 line). Scratch
+  (`~/.cache/rl-work/win9x-256`) deleted. `df -h ~` floor this session: **3.3 GB free** — the
+  floor is shared with four other workers (their scratch was 794 MB + 673 MB at one point); my
+  own footprint peaked at one 78 MB slot plus 1.4 MB of images and was pruned to zero.
+* Honest negative result: this session did **not** achieve the task's step 1, therefore not
+  step 2 either. It did move the blocker from "the INF's hardware ID is wrong" (0016) to "the
+  desktop belongs to a root-enumerated legacy ISA VGA that Win98 will not hand over, and the
+  VBE mode switch never reaches the hardware" — which is a different, smaller, and testable
+  claim, and 14.5 is the test.
