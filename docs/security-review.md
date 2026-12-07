@@ -16,6 +16,14 @@ crash-asserting to a normal passing test that asserts the *new* behaviour, and
 says why. The prose of every finding is preserved as written; the fix pass is documented
 in `docs/adr/0011-serving-hardening.md`.
 
+**Status (truth-up, 2026-12-07, catalog/parent pass).** Two rows were left "Open" here only
+because their files belonged to another worker in the fix pass — **SEC-SW-DECODE** and
+**SEC-HOST-QUERY**. Both are now Fixed with commits and asserted by their own tests; the
+Status column and the CSP bullet below say so. Nothing else in the column changed: re-read
+every "Fixed" row against the code (`server/serve.mjs`, `server/archive-relay.mjs`,
+`src/lib/installer.ts`, `src/lib/saves.ts`, `src/lib/auth.ts`, `src/admin/AdminLayout.tsx`,
+`.gitignore`) and each still holds.
+
 **Threat model** (unchanged, from `docs/adr/0006-relay-and-serving.md`): the box sits on a home
 LAN; there is no auth and no accounts; the relay is reachable by anything that can reach the
 page; the "attacker" is (a) any device on the LAN, (b) a hostile or misconfigured Archive.org
@@ -85,9 +93,9 @@ ss -ltnp | grep 9547
 | SEC-SAVE-ORPHAN | low | `src/lib/saves.ts:253-260` | Entries for a game id that is not installed are imported anyway — hidden rows/files under a foreign id that a later install of that id will happily restore. | `tests/security/saves-import.test.ts › SEC-SAVE-ORPHAN` | `if (!(await db.games.get(entry.gameId))) { warnings.push('… not installed, skipped'); continue; }` | Fixed — an entry whose game id is not installed is skipped and reported |
 | SEC-SAVE-NODIGEST | low | `src/lib/saves.ts:226-300` (format, doc block at the top) | RLS1 carries no per-entry checksum, unlike every download in the app. A truncated or tampered archive is imported silently and later restored into a running game. | `tests/security/saves-import.test.ts › SEC-SAVE-NODIGEST` | Format 2: `sha1` per entry (streamed while writing) + show it in /admin/saves. Keep reading format 1, with a warning line. | Fixed — RLS2 carries a SHA-256 per entry and import verifies it; RLS1 still imports, with a warning |
 | SEC-SAVE-LABEL | low | `src/lib/saves.ts:264`, `src/admin/Saves.tsx` | The `label` from an imported archive is stored verbatim. Every render path I audited puts it into React text children, so it is escaped — but it is also a candidate export file name, where escaping does not apply. | `tests/security/saves-import.test.ts › SEC-SAVE-LABEL` | Sanitise on import (`replace(/[^\P{C}\s]/gu,'').slice(0,120)`) and never use a save label in a file name. | Fixed — control characters stripped, whitespace collapsed, clamped to 120 chars; labels are never used as file names |
-| SEC-SW-DECODE | low | `src/sw.ts:150-166`, `:168-186` | `decodePath()` validates each raw segment, then `readOpfsFile()` splits the *joined decoded* path again — so `%2e%2e%2f` slips a `..` past the validator and into `getDirectoryHandle('..')`. Browsers reject that name, so nothing escapes (test shows 404 and no foreign bytes), but the validator is not what stops it. | `tests/security/service-worker.test.ts › SEC-SW-DECODE` | Reject any decoded segment still containing `/` (`if (decoded.includes('/')) return null`) and validate the final segment list in one place. | Open — `src/sw.ts` belongs to another worker this pass; exact patch in the milestone-7 report NOTES |
+| SEC-SW-DECODE | low | `src/sw.ts:150-166`, `:168-186` | `decodePath()` validates each raw segment, then `readOpfsFile()` splits the *joined decoded* path again — so `%2e%2e%2f` slips a `..` past the validator and into `getDirectoryHandle('..')`. Browsers reject that name, so nothing escapes (test shows 404 and no foreign bytes), but the validator is not what stops it. | `tests/security/service-worker.test.ts › SEC-SW-DECODE` | Reject any decoded segment still containing `/` (`if (decoded.includes('/')) return null`) and validate the final segment list in one place. | Fixed — commit `1617f61`: every decoded segment is rejected for `/`, `\\`, NUL, `..` or a drive name *before* any handle lookup, so nothing reaches `getDirectoryHandle` twice-decoded; `tests/security/service-worker.test.ts › SEC-SW-DECODE` now asserts the rejection |
 | SEC-SW-ROOTS | low (accepted) | `src/sw.ts:48` | `SERVED_ROOTS = ['games','saves']` makes every save a plain same-origin URL (`/opfs/saves/<game>/<ts>.bin`), readable by anything that can run on this origin — including a hostile HTML file if SEC-R-CT/SEC-SRV-HEADERS are not fixed. `jsdos/` (the runtime's own bundle cache) is correctly *not* served. | `tests/security/service-worker.test.ts › SEC-SW-ROOTS` | Keep it (the child's "Keep going" needs it); fix SEC-R-CT + CSP instead. | Accepted — the child's "Keep going" needs it; SEC-R-CT + the relay's sandbox CSP close the path it depended on |
-| SEC-HOST-QUERY | low | `public/scummvm-host.js:54-55`, `:68` | The host page validates `gameDir`, `target` and `engine`, but `home` and `extraArgs` come straight from the URL fragment into `savepath=` in the generated ini and into the engine command line. Impact is confined to that iframe's own IDBFS (the page bails when not framed, and messages need origin+source), but it is the one place where fragment text reaches a command line. | `tests/security/hygiene.test.ts › SEC-HOST-QUERY` | Validate `home` against `^/[A-Za-z0-9._/-]{0,64}$` and `extraArgs` against a fixed allow-list of flag names (or drop both from the fragment contract). | Open — `public/scummvm-host.js` belongs to another worker this pass; exact patch in the milestone-7 report NOTES |
+| SEC-HOST-QUERY | low | `public/scummvm-host.js:54-55`, `:68` | The host page validates `gameDir`, `target` and `engine`, but `home` and `extraArgs` come straight from the URL fragment into `savepath=` in the generated ini and into the engine command line. Impact is confined to that iframe's own IDBFS (the page bails when not framed, and messages need origin+source), but it is the one place where fragment text reaches a command line. | `tests/security/hygiene.test.ts › SEC-HOST-QUERY` | Validate `home` against `^/[A-Za-z0-9._/-]{0,64}$` and `extraArgs` against a fixed allow-list of flag names (or drop both from the fragment contract). | Fixed — commit `0c9fbb9`: `home` is checked against `^/[A-Za-z0-9._/-]{0,64}$` plus a no-dot-segment rule, and every `extraArgs` token must be on `EXTRA_ARGS_ALLOW_LIST` (a rejected flag is dropped and logged); the page also lost its inline handlers, so the CSP needs no `script-src-attr` exception any more — `tests/security/hygiene.test.ts › SEC-HOST-QUERY` (two tests) |
 | SEC-GIT-IGNORE | low | `.gitignore` | `dev-dist/` (vite-plugin-pwa dev worker output) and the spike profile dirs are not ignored; SEC-GIT-PROFILE above. | `tests/security/hygiene.test.ts › SEC-GIT-IGNORE` (`it.fails`) | Add `dev-dist/` and `/spikes/**/.p*/`. | Fixed by the git-hygiene pass |
 | (carried) | low | `docs/adr/0006-relay-and-serving.md:82`, ADR 0003 follow-up 4 | No politeness/rate limit toward Archive.org (≥1.1 s between upstream requests is still not implemented) and `.part` files have no TTL, so abandoned installs hold disk until the parent retries. Both already recorded in ADR 0006 "Risks to test next"; unchanged by this review. | — | Implement a token bucket in `createRelayHandler` + a GC pass over `*.part*` in /admin/storage. | Unchanged — IA politeness and `.part` GC stay with the /admin/storage work |
 
@@ -306,8 +314,10 @@ Status column above is the summary; what the fix pass changed in practice:
 * **CSP** — measured, not copied from §CSP above. Two differences from the proposal: the
   app needs `'unsafe-eval'` (js-dos 8.5.4's own loader `eval.call(window, glueSource)` —
   the game does not boot without it) and it needs `connect-src … blob: data:` plus
-  `style-src 'unsafe-inline'`. The ScummVM host page gets `script-src-attr 'unsafe-inline'`
-  for its one inline `oncontextmenu` (patching that into `scummvm-host.js` is a follow-up).
+  `style-src 'unsafe-inline'`. The ScummVM host page *used* to need `script-src-attr
+  'unsafe-inline'` for one inline `oncontextmenu`; that follow-up is done — the handler
+  lives in `public/scummvm-host.js` now, so `cspFor()` answers one policy for every path
+  including `/scummvm-host.html` (commit `0c9fbb9`).
   With that policy, `e2e/play-dos.spec.ts` passes against `node server/serve.mjs` and a
   scripted install-and-play of both runtimes logs **zero** CSP violations.
 * **Relay** — `Content-Type: application/octet-stream` + `Content-Disposition: attachment`
@@ -328,13 +338,15 @@ Status column above is the summary; what the fix pass changed in practice:
 * **Gate** — 600 000 iterations with a silent upgrade on the next correct password, and the
   admin guard re-checked on route change, every interaction and every visibility change.
 
-Still open, both because the files belong to another worker this pass: **SEC-SW-DECODE** and
-**SEC-HOST-QUERY** (exact patches in the worker's report). **SEC-SRV-RANGE**, **SEC-GATE-LEN**
-and the two ADR-carried politeness/GC items are unchanged. **SEC-GATE-TOKEN** and
+`SEC-SW-DECODE` and `SEC-HOST-QUERY`, the two rows this pass left open on purpose, are
+fixed and asserted since (`1617f61`, `0c9fbb9` — see the Status column). **SEC-SRV-RANGE**,
+**SEC-GATE-LEN** and the two ADR-carried politeness/GC items are unchanged. **SEC-GATE-TOKEN** and
 **SEC-SW-ROOTS** stay accepted: the gate protects a 7-year-old, not an attacker with devtools
 (everything it hides is readable from the same browser), and the child's "Keep going" needs
 `/opfs/saves/**` — the reason it was risky was a hostile file becoming a document on our
 origin, which the relay's octet-stream + `sandbox` + the CSP now prevent.
 
-`pnpm typecheck` is red only on `vite.config.ts(67,9): 'outDir' does not exist in type
-'DevOptions'` — another worker's in-flight edit, outside this review's file list.
+`pnpm typecheck` was red on exactly one line at the time of this review —
+`vite.config.ts(67,9): 'outDir' does not exist in type 'DevOptions'`, another worker's
+in-flight edit outside this review's file list. It is green again as of the 2026-12-07
+truth-up above.

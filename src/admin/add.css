@@ -61,6 +61,42 @@
   align-items: flex-start;
 }
 
+/* Cover picture and text side by side; the card keeps its column below. */
+.add__card-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.add__card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The Archive item tile, or the letter placeholder when it cannot load (no
+   coverFrom, an offline box, an item without a tile). Same box either way. */
+.add__card-cover {
+  flex: 0 0 auto;
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f1f2f4;
+}
+
+.add__card-cover--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9aa1a9;
+  font-size: 26px;
+  font-weight: 700;
+}
+
 .add__card-title {
   font-size: 16px;
   font-weight: 650;
@@ -206,6 +242,14 @@
 }
 
 /* ---------- install progress ---------- */
+
+/* One quiet line under the file list: what "installed" could not be proven with.
+   See unverifiedFilesOf() in src/lib/installer.ts (SEC-INST-HASH). */
+.add__unverified {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 10px 0 0;
+}
 
 .add__state {
   display: inline-block;

@@ -3,14 +3,15 @@
  * rendered live with useLiveQuery (docs/ARCHITECTURE.md "Install pipeline").
  * The install itself runs in lib/installer.ts; this screen only reads the row,
  * converts state + file bytes into the four steps from design.md
- * (Download · Check files · Set up · Ready), and offers Pause/Resume/Cancel.
+ * (Download · Check files · Set up · Ready), says out loud when the source
+ * published no checksum (SEC-INST-HASH), and offers Pause/Resume/Cancel.
  * Speed is measured here from bytesDone deltas between row updates.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
-import { cancelInstall, pauseInstall, resumeInstall } from '../lib/installer';
+import { cancelInstall, pauseInstall, resumeInstall, unverifiedFilesOf } from '../lib/installer';
 import type { InstallRecord, InstallState } from '../lib/types';
 import './admin.css';
 import './add.css';
@@ -54,6 +55,9 @@ export default function InstallProgress() {
 
   const totalBytes = install?.files.reduce((sum, file) => sum + file.size, 0) ?? 0;
   const doneBytes = install?.files.reduce((sum, file) => sum + file.bytesDone, 0) ?? 0;
+  // Files whose bytes we hashed ourselves because the source published nothing
+  // (installer.ts records the flag); the parent has a right to see that.
+  const unverifiedCount = unverifiedFilesOf(install).length;
   const state: InstallState | undefined = install?.state;
   const updatedAt = install?.updatedAt;
   const running = state === 'downloading' || state === 'verifying' || state === 'building';
@@ -182,6 +186,12 @@ export default function InstallProgress() {
             })}
           </div>
         </>
+      ) : null}
+
+      {unverifiedCount > 0 ? (
+        <p className="add__unverified" data-testid="install-unverified">
+          {unverifiedCount} file(s) had no published checksum — downloaded size was checked
+        </p>
       ) : null}
 
       {install?.state === 'error' ? (

@@ -1,14 +1,15 @@
 /**
- * AddGames + InstallProgress. Installer, archive.ts and the curated recipes
- * are mocked (the real installer/archive workers are mid-edit elsewhere); the
- * database is fake-indexeddb, so liveQuery works exactly as in the browser.
+ * AddGames + InstallProgress. Installer pipeline functions, archive.ts and the curated
+ * recipes are mocked (the real installer/archive workers are mid-edit elsewhere); the
+ * install row's `unverified` flag is read through the real helper. The database is
+ * fake-indexeddb, so liveQuery works exactly as in the browser.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { Recipe } from '../../src/catalog/types';
 import type { ArchiveItemMetadata, ArchiveSearchHit } from '../../src/lib/archive';
-import type { GameRecord, InstallRecord } from '../../src/lib/types';
+import type { GameRecord, InstallFileRecord, InstallRecord } from '../../src/lib/types';
 import { clearAllTables, db } from '../../src/lib/db';
 import AddGames from '../../src/admin/AddGames';
 import InstallProgress from '../../src/admin/InstallProgress';
@@ -17,6 +18,9 @@ const mockRecipes = vi.hoisted(() => [] as unknown[]);
 const archive = vi.hoisted(() => ({
   searchArchive: vi.fn(),
   getItemMetadata: vi.fn(),
+  // The Recommended card asks for the tile URL; mirror the real shape so the
+  // assertion is about the card using it, not about archive.ts.
+  thumbnailRelayUrl: vi.fn((identifier: string) => `/api/archive/download/${identifier}/__ia_thumb.jpg`),
 }));
 const installer = vi.hoisted(() => ({
   startInstall: vi.fn(),
@@ -30,7 +34,12 @@ vi.mock('../../src/catalog/recipes', () => ({
   getRecipe: (id: string) => (mockRecipes as Recipe[]).find((r) => r.id === id),
 }));
 vi.mock('../../src/lib/archive', () => archive);
-vi.mock('../../src/lib/installer', () => installer);
+// The install row's `unverified` flags are read through the real helper; only the
+// pipeline functions are fakes here (installer.ts is exercised by its own tests).
+vi.mock('../../src/lib/installer', async () => {
+  const actual = await vi.importActual<typeof import('../../src/lib/installer')>('../../src/lib/installer');
+  return { ...actual, ...installer };
+});
 
 function curatedRecipe(overrides: Partial<Recipe> = {}): Recipe {
   return {
@@ -91,6 +100,22 @@ function install(overrides: Partial<InstallRecord> & { gameId: string }): Instal
   return { state: 'downloading', files: [], updatedAt: Date.now(), ...overrides };
 }
 
+/**
+ * A completed file row the way src/lib/installer.ts writes it for a source with no
+ * published checksum: our own sha1 plus the `unverified` flag (NotedInstallFileRecord).
+ */
+function flagged(name: string): InstallFileRecord {
+  return {
+    name,
+    url: `/api/archive/download/x/${name}`,
+    size: 100,
+    bytesDone: 100,
+    done: true,
+    sha1: '0'.repeat(40),
+    unverified: true,
+  } as InstallFileRecord;
+}
+
 /** Routes that mirror src/routes.tsx, with stubs to catch navigation. */
 function renderAt(path: string): void {
   render(
@@ -144,6 +169,38 @@ describe('AddGames / Recommended', () => {
     await waitFor(() => expect(installer.startInstall).toHaveBeenCalledTimes(1));
     expect(installer.startInstall.mock.calls[0]?.[0]).toMatchObject({ id: 'msb3' });
     await waitFor(() => expect(screen.getByTestId('admin-install')).toBeTruthy());
+  });
+
+  it('loads one card cover at a time through the relay, and falls back when it cannot load', async () => {
+    mockRecipes.push(curatedRecipe({ id: 'a', title: 'Alpha Game' }));
+    mockRecipes.push(curatedRecipe({ id: 'b', title: 'Beta Game' }));
+    mockRecipes.push(curatedRecipe({ id: 'nofrom', title: 'No Cover Recipe', coverFrom: undefined }));
+    renderAt('/admin/add');
+
+    // The relay gives this client two streams and an install may hold one, so only the
+    // first card asks for its tile; the others wait their turn (letter meanwhile).
+    await waitFor(() =>
+      expect((screen.getByTestId('add-recommended-cover-a') as HTMLElement).tagName).toBe('IMG'),
+    );
+    const first = screen.getByTestId('add-recommended-cover-a') as HTMLImageElement;
+    expect(first.tagName).toBe('IMG');
+    expect(first.getAttribute('src')).toBe('/api/archive/download/MSB3/__ia_thumb.jpg');
+    expect(archive.thumbnailRelayUrl).toHaveBeenCalledWith('MSB3');
+    expect(screen.getByTestId('add-recommended-cover-b').tagName).toBe('SPAN');
+    // A recipe that names no item (our own fixture, a ScummVM demo) is always a letter.
+    expect(screen.getByTestId('add-recommended-cover-nofrom').tagName).toBe('SPAN');
+
+    // A refused or missing tile (offline box, withdrawn item) leaves the letter, not a
+    // broken image — and the slot moves on to the next card.
+    fireEvent.error(first);
+    await waitFor(() =>
+      expect((screen.getByTestId('add-recommended-cover-a') as HTMLElement).tagName).toBe('SPAN'),
+    );
+    await waitFor(() =>
+      expect((screen.getByTestId('add-recommended-cover-b') as HTMLElement).tagName).toBe('IMG'),
+    );
+    expect(screen.getByTestId('add-recommended-cover-a').textContent).toBe('A');
+    expect(screen.queryByTestId('add-recommended-msb3')).toBeNull(); // ids follow the recipe
   });
 
   it('shows Installed / Installing… instead of a button when a row exists', async () => {
@@ -251,6 +308,42 @@ describe('InstallProgress', () => {
     expect(screen.getByTestId('install-steps').textContent).toMatch(/Download/);
     fireEvent.click(screen.getByTestId('install-pause'));
     await waitFor(() => expect(installer.pauseInstall).toHaveBeenCalledWith('busy'));
+    // Nothing was flagged on this row, so the screen says nothing about checksums.
+    expect(screen.queryByTestId('install-unverified')).toBeNull();
+  });
+
+  it('says how many files had no published checksum (SEC-INST-HASH)', async () => {
+    await db.games.add(game({ id: 'busy', status: 'ready' }));
+    await db.installs.add(
+      install({
+        gameId: 'busy',
+        state: 'done',
+        files: [
+          flagged('local-game.zip'),
+          flagged('another.zip'),
+          { name: 'published.zip', url: '/api/archive/download/x/published.zip', size: 100, bytesDone: 100, done: true },
+        ],
+      }),
+    );
+    renderAt('/admin/install/busy');
+    const line = await screen.findByTestId('install-unverified');
+    expect(line.textContent).toBe('2 file(s) had no published checksum — downloaded size was checked');
+  });
+
+  it('flags an unverified file even after a Pause, where there is no Done card', async () => {
+    await db.games.add(game({ id: 'busy', status: 'installing' }));
+    await db.installs.add(
+      install({
+        gameId: 'busy',
+        state: 'paused',
+        files: [flagged('half.zip'), { name: 'b.zip', url: '/api/archive/download/x/b.zip', size: 10, bytesDone: 0, done: false }],
+      }),
+    );
+    renderAt('/admin/install/busy');
+    await waitFor(() => expect(screen.getByTestId('install-state').textContent).toBe('paused'));
+    expect(screen.getByTestId('install-unverified').textContent).toMatch(
+      /1 file\(s\) had no published checksum/,
+    );
   });
 
   it('cancels after a confirmation and returns to Add games', async () => {

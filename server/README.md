@@ -39,8 +39,17 @@ needs no access to `/api/` at all — by then the games are already in that brow
 `Content-Security-Policy` measured against the real app in Chromium,
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a `Permissions-Policy`
 that allows nothing. Every response — 200, 404, 400, 500 and the relay's — gets the set.
-`/scummvm-host.html` additionally gets `script-src-attr 'unsafe-inline'`; there is
-deliberately no `upgrade-insecure-requests`, because the box is plain `http://` on a LAN.
+There is deliberately no `upgrade-insecure-requests`, because the box is plain `http://` on a
+LAN, and there is no longer any per-path exception either: `/scummvm-host.html` used to be
+the one URL that needed `script-src-attr 'unsafe-inline'` (for a single inline
+`oncontextmenu` attribute), that handler now lives in `public/scummvm-host.js`, so
+`cspFor()` answers the same policy for every path and `CSP_HOST_PAGE` exists only as the
+place a future host-only exception would go (commit `0c9fbb9`).
+
+The policy itself, line by line, is documented above `export const CSP` in `serve.mjs` —
+including why `script-src` carries `'unsafe-eval'` next to `'wasm-unsafe-eval'` (js-dos
+8.5.4's loader `eval.call(window, glueSource)`; the game does not boot without it, measured)
+and why `img-src` allows `https://*.archive.org` while every game byte stays same-origin.
 
 Relay answers (`/api/archive/download/**`, `/api/scummvm-demo/**`) never trust the item:
 `application/octet-stream` + `Content-Disposition: attachment` + `nosniff` +

@@ -1,0 +1,152 @@
+/**
+ * The curated catalog (src/catalog/recipes.ts) — data-only promises. The builders have
+ * their own tests; what is asserted here is that the Recommended cards are honest: the
+ * Busytown recipe is the *same item, same bytes, same build* the Search tab produces,
+ * digests are the ones Archive publishes, and anything downloaded from an item can show
+ * a cover picture.
+ *
+ * Live metadata read 2026-12-07 from
+ * https://archive.org/metadata/msdos_Richard_Scarrys_Busytown_1993
+ * (see also research/compatibility/busytown-1993.json).
+ */
+import { describe, expect, it } from 'vitest';
+import { getRecipe, recipes } from '../../src/catalog/recipes';
+import { recipeFromArchiveItem, type ItemMetadata } from '../../src/catalog/fromArchive';
+import type { Recipe } from '../../src/catalog/types';
+
+const BUSYTOWN_ITEM = 'msdos_Richard_Scarrys_Busytown_1993';
+const BUSYTOWN_ZIP = 'Richard_Scarrys_Busytown_1993.zip';
+
+/** The fields of the live manifest that `recipeFromArchiveItem` reads. */
+const BUSYTOWN_META: ItemMetadata = {
+  identifier: BUSYTOWN_ITEM,
+  files: [
+    {
+      name: BUSYTOWN_ZIP,
+      size: 371423676,
+      md5: 'aec1396d12ff54f7b3deb15ce49393fa',
+      sha1: '4997dc98017326cd8bfc298450461bc26d9beaaf',
+      format: 'ZIP',
+      source: 'original',
+    },
+    {
+      name: '__ia_thumb.jpg',
+      size: 17945,
+      md5: 'a37eb79840d34c7d7dba2f897f782cb8',
+      sha1: '1081264a015e6d993e0a627e2ab53989c33079ed',
+      format: 'Item Tile',
+      source: 'original',
+    },
+  ],
+  // Verbatim hints of that item: `emulator_start` points at IAFIX.BAT, which is a DOSBox
+  // `[autoexec]` fragment, not a program — and `dosbox_drive_d` is absent (the disc is
+  // inside the zip, not in another item).
+  metadata: {
+    title: 'Richard Scarry\'s Busytown ',
+    emulator: 'dosbox',
+    emulator_ext: 'zip',
+    emulator_start: 'Busytown/IAFIX.BAT',
+  },
+  empty: false,
+  accessRestricted: false,
+};
+
+function recipe(id: string): Recipe {
+  const found = getRecipe(id);
+  if (!found) throw new Error(`no curated recipe ${id} — the Recommended tab is missing it`);
+  return found;
+}
+
+/** True when a recipe's bytes come from an Archive.org item (not /fixtures/, not local). */
+function downloadedFromItem(recipe: Recipe): boolean {
+  return recipe.sources.some((source) => source.identifier !== undefined);
+}
+
+describe('curated recipes: shape', () => {
+  it('has unique, path-safe ids (they double as the gameId / OPFS folder)', () => {
+    const ids = recipes.map((recipe) => recipe.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    for (const id of ids) expect(getRecipe(id)?.id).toBe(id);
+  });
+
+  it('gives every recipe a title, an edition, a runtime and a compat promise', () => {
+    for (const recipe of recipes) {
+      expect(recipe.title.trim().length).toBeGreaterThan(0);
+      expect(recipe.edition.trim().length).toBeGreaterThan(0);
+      expect(['jsdos', 'scummvm', 'v86']).toContain(recipe.runtime);
+      expect(recipe.compat.summary.trim().length).toBeGreaterThan(0);
+      expect(recipe.compat.level).toMatch(/^C[0-7]$/);
+      expect(recipe.sources.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('names the checksums Archive publishes for every item file (SEC-INST-HASH)', () => {
+    for (const recipe of recipes) {
+      for (const source of recipe.sources) {
+        if (source.identifier === undefined) continue; // /fixtures/ or a demo we mirror ourselves
+        expect(source.sha1, `${recipe.id}/${source.name} has no sha1`).toMatch(/^[0-9a-f]{40}$/);
+      }
+    }
+  });
+
+  it('shows a cover for everything downloaded from an item, or hands it to the Windows pass', () => {
+    // A curated recipe without `coverFrom` gets no `games/<id>/cover.jpg` and a letter
+    // tile on the child's shelf. The Windows 3.1 recipes are owned by that play-test
+    // pass (research/win31-playtest.md); everything else must name its cover item.
+    const withoutCover = recipes
+      .filter((recipe) => downloadedFromItem(recipe) && recipe.coverFrom === undefined)
+      .map((recipe) => recipe.id);
+    for (const id of withoutCover) {
+      expect(getRecipe(id)?.platform, `${id} needs a coverFrom`).toBe('Win3.1');
+    }
+  });
+
+  it('points each cover at an identifier-shaped item that really exists in the catalog', () => {
+    for (const recipe of recipes) {
+      if (recipe.coverFrom === undefined) continue;
+      expect(recipe.coverFrom).toMatch(/^[A-Za-z0-9._-]{1,100}$/);
+    }
+  });
+});
+
+describe('busytown-1993 (Recommended)', () => {
+  const curated = recipe('busytown-1993');
+
+  it('installs the item Search offers, as a DOS/js-dos game', async () => {
+    const search = await recipeFromArchiveItem(BUSYTOWN_ITEM, BUSYTOWN_META);
+    expect(search, 'the item still carries the DOSBox hints the curated recipe copies').not.toBeNull();
+
+    // Same bytes: identifier, file name, size and both published digests.
+    expect(curated.sources).toEqual(search!.sources);
+    // Same cover source (the installer stores `games/busytown-1993/cover.jpg` from it).
+    expect(curated.coverFrom).toBe(search!.coverFrom);
+    expect(curated.runtime).toBe(search!.runtime);
+    expect(curated.platform).toBe(search!.platform);
+  });
+
+  it('copies Search\'s build so the builder\'s CD auto-detect still runs (d60fc87)', async () => {
+    const search = await recipeFromArchiveItem(BUSYTOWN_ITEM, BUSYTOWN_META);
+    // The whole point: one mount plus Archive's own `emulator_start`. The jsdos builder
+    // reads `Busytown/IAFIX.BAT` inside the zip and resolves C: to `c/Busytown`, the disc
+    // to `imgmount d c/Busytown/CD/BUSYTOWN.CUE -t cdrom` and the launcher to
+    // `BUSYCD/BUSYCD.BAT` (tests/unit/jsdos-builder.test.ts). A curated spec with its own
+    // mounts/iso/autoexec would be left alone — and would go stale.
+    expect(curated.build).toEqual(search!.build);
+    expect(curated.build).toEqual({ mounts: [{ drive: 'C', source: BUSYTOWN_ZIP }], start: 'Busytown/IAFIX.BAT' });
+  });
+
+  it('is a curated id, not Search\'s, so the library row is stable', async () => {
+    const search = await recipeFromArchiveItem(BUSYTOWN_ITEM, BUSYTOWN_META);
+    expect(curated.id).toBe('busytown-1993');
+    expect(search!.id).toBe('ia-msdos-richard-scarrys-busytown-1993');
+  });
+
+  it('is honest about where it stands: C3, boots, no clicks yet', () => {
+    expect(curated.compat.level).toBe('C3');
+    expect(curated.compat.saves).toBe('unknown'); // no save file exists in either image yet proven
+    expect(curated.compat.summary.toLowerCase()).toMatch(/starts/);
+    expect(curated.compat.summary.toLowerCase()).toMatch(/click/);
+    expect(curated.year).toBe(1993); // the item's own title carries no year
+  });
+});

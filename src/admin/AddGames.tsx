@@ -1,6 +1,8 @@
 /**
  * Add games (/admin/add): three tabs.
- *  - Recommended: the curated recipes (src/catalog/recipes.ts).
+ *  - Recommended: the curated recipes (src/catalog/recipes.ts), each card showing
+ *    its cover picture (the Archive item tile through the relay; see
+ *    RecommendedCover below).
  *  - Search Archive.org: live search; an item that carries Archive's own
  *    DOSBox emulation hints installs through recipeFromArchiveItem.
  *  - From this computer: install a locally supplied file via the installer's
@@ -8,7 +10,7 @@
  * Install always routes to /admin/install/<gameId>; plain admin styling
  * (admin.css) plus the tab/card classes in add.css.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
@@ -18,6 +20,7 @@ import type { Recipe } from '../catalog/types';
 import {
   getItemMetadata,
   searchArchive,
+  thumbnailRelayUrl,
   type ArchiveItemMetadata,
   type ArchiveSearchHit,
 } from '../lib/archive';
@@ -61,6 +64,114 @@ function compatBadge(recipe: Recipe): ReactNode {
 
 function yearLabel(recipe: Recipe): string {
   return `${recipe.year ?? '—'} · ${recipe.platform}`;
+}
+
+/**
+ * One slot, shared by every Recommended card. The relay refuses a third concurrent
+ * stream from this client (`maxStreamsPerClient = 2` in server/archive-relay.mjs, and an
+ * install in flight already holds one), so a card grid that asked for all five covers in
+ * one frame would answer 503 — and could starve the install next to it. Covers therefore
+ * load one at a time: a card claims the slot, paints, gives it back, and whoever is
+ * waiting wakes up to claim it. Nothing is ever queued by a card that has gone away, so
+ * the slot cannot leak.
+ */
+const coverSlot = (() => {
+  let busy = false;
+  const sleepers = new Set<() => void>();
+  return {
+    /** Claim the slot; false means another card holds it. */
+    claim(): boolean {
+      if (busy) return false;
+      busy = true;
+      return true;
+    },
+    /** Give it back and wake everyone who is waiting for it. */
+    release(): void {
+      busy = false;
+      for (const wake of [...sleepers]) wake();
+    },
+    /** Register a card as waiting; the returned function unregisters it. */
+    watch(wake: () => void): () => void {
+      sleepers.add(wake);
+      return () => sleepers.delete(wake);
+    },
+  };
+})();
+
+/**
+ * The cover picture on a Recommended card: the item's own tile
+ * (`__ia_thumb.jpg`) through the same-origin relay, which is exactly what the
+ * installer later stores as `games/<id>/cover.jpg`. It is a convenience before the
+ * install, so it must never spoil the card: no `coverFrom`, a refused or offline relay
+ * call, or an item without a tile all fall back to the same letter placeholder the
+ * child's shelf uses.
+ */
+function RecommendedCover({ recipe }: { recipe: Recipe }): ReactNode {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  /** Handed back on load, on error or on unmount; idempotent while mounted. */
+  const release = useRef<() => void>(() => undefined);
+
+  useEffect(() => {
+    const identifier = recipe.coverFrom;
+    if (identifier === undefined) return undefined; // the card is a letter from the start
+    let cancelled = false;
+    let holding = false;
+
+    const attempt = (): void => {
+      if (cancelled || holding) return;
+      if (!coverSlot.claim()) return;
+      holding = true;
+      setUrl(thumbnailRelayUrl(identifier));
+    };
+    const unwatch = coverSlot.watch(attempt);
+    attempt();
+
+    const giveBack = (): void => {
+      if (!holding) return;
+      holding = false;
+      unwatch(); // this card has asked its last question: loaded, failed or going away
+      coverSlot.release();
+    };
+    release.current = giveBack;
+
+    return () => {
+      cancelled = true;
+      giveBack(); // painted or not, a card that goes away gives the slot back
+      unwatch();
+      release.current = () => undefined;
+    };
+  }, [recipe.id, recipe.coverFrom]);
+
+  const letter = (recipe.title.trim().slice(0, 1) || '?').toUpperCase();
+  if (recipe.coverFrom === undefined || url === null || failed) {
+    return (
+      <span
+        className="add__card-cover add__card-cover--empty"
+        data-testid={`add-recommended-cover-${recipe.id}`}
+        aria-hidden="true"
+      >
+        {letter}
+      </span>
+    );
+  }
+  const done = (): void => release.current();
+  return (
+    <img
+      className="add__card-cover"
+      data-testid={`add-recommended-cover-${recipe.id}`}
+      src={url}
+      alt=""
+      width={96}
+      height={72}
+      loading="lazy"
+      onLoad={done}
+      onError={() => {
+        done();
+        setFailed(true);
+      }}
+    />
+  );
 }
 
 /** Strip IA's description HTML to a readable excerpt. */
@@ -122,13 +233,18 @@ export default function AddGames() {
           const row = games.find((game) => game.id === recipe.id);
           return (
             <article className="add__card" data-testid={`add-recommended-${recipe.id}`} key={recipe.id}>
-              <h2 className="add__card-title">{recipe.title}</h2>
-              <p className="add__card-sub">
-                {recipe.edition} · {yearLabel(recipe)} · {formatSize(totalRecipeSize(recipe))}
-              </p>
-              <p className="add__card-sub">
-                {compatBadge(recipe)} {recipe.compat.summary}
-              </p>
+              <div className="add__card-head">
+                <RecommendedCover recipe={recipe} />
+                <div className="add__card-body">
+                  <h2 className="add__card-title">{recipe.title}</h2>
+                  <p className="add__card-sub">
+                    {recipe.edition} · {yearLabel(recipe)} · {formatSize(totalRecipeSize(recipe))}
+                  </p>
+                  <p className="add__card-sub">
+                    {compatBadge(recipe)} {recipe.compat.summary}
+                  </p>
+                </div>
+              </div>
               <div className="add__card-actions admin__actions">
                 {row === undefined ? (
                   <button
