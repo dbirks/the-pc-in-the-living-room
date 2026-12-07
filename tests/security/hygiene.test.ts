@@ -39,13 +39,23 @@ describe('repository hygiene', () => {
   //     the whole rule was written to plug. Nothing else matching MEDIA is allowed,
   //     and the first test pins the exact tracked list, so a new fixture is a
   //     deliberate one-line edit rather than a file somebody dropped in.
-  const ALLOWED_BINARY_FIXTURES = ['fixtures/dos-counter/COUNTER.COM', 'public/fixtures/dos-counter.zip'];
+  //   * `fixtures/dos-mouse/` — our own 1 KB INT 33h test program (source, build
+  //     script and the built MOUSE.COM), which `public/fixtures/dos-mouse.zip`
+  //     carries to the installer; `e2e/play-dos.spec.ts` plays it to prove pointer
+  //     input reaches a guest (docs/adr/0014-jsdos-mouse.md).
+  const ALLOWED_BINARY_FIXTURES = [
+    'fixtures/dos-counter/COUNTER.COM',
+    'fixtures/dos-mouse/MOUSE.COM',
+    'public/fixtures/dos-counter.zip',
+    'public/fixtures/dos-mouse.zip',
+  ];
   const SERVED_FIXTURE_DIR = 'public/fixtures/';
   const FIXTURE_CAP = 1 * MB;
 
   /** A MEDIA-named path this repo is allowed to carry, at the size it has on disk. */
   function mediaAllowed(path: string, size: number): boolean {
     if (path.startsWith('fixtures/dos-counter/')) return true; // the fixture and its source
+    if (path.startsWith('fixtures/dos-mouse/')) return true; // idem, for the mouse
     if (ALLOWED_BINARY_FIXTURES.includes(path)) return true;
     return path.startsWith(SERVED_FIXTURE_DIR) && size <= FIXTURE_CAP; // capped, see above
   }
@@ -59,9 +69,13 @@ describe('repository hygiene', () => {
   }
 
   it('tracks no game media, OS image, browser profile or save file', () => {
-    const offenders = tracked().filter((p) => MEDIA.test(p) && !mediaAllowed(p, sizeOf(p)));
+    // Work tree, not index: the fixture files below are usually added and
+    // committed in one go by the orchestrator, and a binary that is sitting in the
+    // tree untracked is just as much a finding as one that is tracked.
+    const inTree = [...new Set([...tracked(), ...untracked()])];
+    const offenders = inTree.filter((p) => MEDIA.test(p) && !mediaAllowed(p, sizeOf(p)));
     expect(offenders).toEqual([]);
-    expect(tracked().filter((p) => MEDIA.test(p)).sort()).toEqual([...ALLOWED_BINARY_FIXTURES].sort());
+    expect(inTree.filter((p) => MEDIA.test(p)).sort()).toEqual([...ALLOWED_BINARY_FIXTURES].sort());
   });
 
   it(`keeps every file under ${SERVED_FIXTURE_DIR} at or below ${FIXTURE_CAP / MB} MB (the directory allowance)`, () => {
@@ -156,16 +170,49 @@ describe('scummvm host bridge (public/scummvm-host.js + src/runtime/scummvm.ts)'
     expect(html).not.toMatch(/src=["']https?:|href=["']https?:/);
   });
 
-  it('SEC-HOST-QUERY (low): the host validates gameDir/target/engine but not home/extraArgs', () => {
-    // A crafted same-origin link (/scummvm-host.html#gameDir=…&target=…&engine=scumm
-    // &home=%2f&extraArgs=…) reaches the page before any parent exists; the host
-    // does bail out when it is not in a frame and re-checks origin/source for
-    // messages, so the blast radius is the iframe's own IDBFS — but `savepath=`
-    // and the engine command line come straight from the fragment, so validate
-    // them the same way the three above are validated.
+  it('SEC-HOST-QUERY (low, FIXED): the host validates gameDir/target/engine/home and allow-lists extraArgs', () => {
+    // The finding: `home` reached `savepath=`/the IDBFS mount and `extraArgs`
+    // reached the engine command line straight from the fragment. The fix (this
+    // pass): `home` is checked like the other three — an absolute path, fixed
+    // character class, no dot segments — and `extraArgs` is filtered against a
+    // fixed flag allow-list, on the host page *and* again by the parent before
+    // the fragment is even built.
     expect(host).toContain('check(/^games');
-    expect(host).toContain("var home = query.get('home')");
-    expect(host).not.toContain(", home, 'home'");
-    expect(host).not.toContain(", extraArgs, 'extraArgs'");
+    expect(host).toContain(", home, 'home'");
+    expect(host).toMatch(/\/\^\\\/\[A-Za-z0-9\._\/-\]\{0,64\}\$\//); // the home regex
+    expect(host).toContain("checkNoDotSegments(home, 'home')");
+    expect(host).toContain('EXTRA_ARGS_ALLOW_LIST');
+    expect(host).toMatch(/extraArgs[\s\S]{0,400}EXTRA_ARGS_ALLOW_LIST\.indexOf\(arg\)/);
+    expect(parent).toContain('EXTRA_ARG_ALLOW_LIST');
+    expect(parent).toContain('allowedExtraArgs(');
+    // The two sides must not drift apart: same tokens, listed once each.
+    const hostFlags = [...host.matchAll(/'(--[a-z-]+)'/g)].map((m) => m[1]!);
+    const parentBlock = /EXTRA_ARG_ALLOW_LIST[^;]*\[([^\]]*)\]/.exec(parent)?.[1] ?? '';
+    const parentFlags = [...parentBlock.matchAll(/'(--[a-z-]+)'/g)].map((m) => m[1]!);
+    expect(parentFlags.length).toBeGreaterThan(0);
+    for (const flag of parentFlags) expect(hostFlags, `${flag} not in the host allow-list`).toContain(flag);
+  });
+
+  it('SEC-HOST-QUERY (fixed): no inline event handler survives on the host page, so the CSP needs no script-src-attr exception', () => {
+    // The one `oncontextmenu="…"` attribute is what forced
+    // `script-src-attr 'unsafe-inline'` onto /scummvm-host.html (ADR 0011's
+    // measurements). It now lives in scummvm-host.js, and the host page's
+    // policy constant is the plain app CSP — what the server really sends is
+    // asserted live against the real headers in serve.test.ts.
+    expect(html).not.toMatch(/\son[a-z]+\s*=/i);
+    expect(host).toContain("addEventListener('contextmenu'");
+    const serve = readFileSync(join(process.cwd(), 'server', 'serve.mjs'), 'utf8');
+    expect(serve).toMatch(/export const CSP_HOST_PAGE = CSP;/);
+  });
+
+  it('the host only ever presses allow-listed game keys for the child (openLoadScreen, docs/adr/0010)', () => {
+    // send-key is a new parent→host command; its blast radius is “the game's
+    // own panel opens”, so the keys are a fixed list, matched by a fixed shape
+    // of message, behind the same origin+source gate as everything else.
+    expect(host).toContain('KEY_ALLOW_LIST');
+    expect(host).toContain("data.type === 'send-key'");
+    expect(host).toMatch(/KEY_ALLOW_LIST = \{ l: 'KeyL', s: 'KeyS' \}/);
+    expect(parent).toContain("type: 'send-key', key: 'l'");
+    expect(parent).toContain('openLoadScreen');
   });
 });

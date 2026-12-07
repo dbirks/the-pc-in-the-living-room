@@ -362,12 +362,17 @@ describe('save generation', () => {
 
 describe('scummvmLaunchOf', () => {
   it('reads what the builder wrote', () => {
+    // '--theme=modern' is what the *builder* records (its own check only
+    // rejects spaced/empty tokens); the runtime-side allow-list (SEC-HOST-
+    // QUERY follow-up) then drops it from the launch, as tested in
+    // tests/unit/scummvm-hardening.test.ts. '--mute' is allow-listed, so it
+    // travels unchanged.
     expect(
       scummvmLaunchOf({
         gameDir: 'games/putt-putt-moon/bundle/game',
         target: 'puttmoon',
         engine: 'scumm',
-        extraArgs: ['--theme=modern'],
+        extraArgs: ['--mute', '--theme=modern'],
       }),
     ).toEqual({
       gameDir: 'games/putt-putt-moon/bundle/game',
@@ -375,7 +380,7 @@ describe('scummvmLaunchOf', () => {
       engine: 'scumm',
       platform: 'dos',
       language: 'en',
-      extraArgs: ['--theme=modern'],
+      extraArgs: ['--mute'],
     });
   });
 

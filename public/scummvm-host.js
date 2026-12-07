@@ -6,7 +6,13 @@
  * before the emulator does.
  *
  * URL: /scummvm-host.html?gameDir=games/<id>/bundle/game&target=<scummvm game id>
- *      [&engine=scumm&platform=dos&language=en&extraArgs=…&restore=1&resumeSlot=4]
+ *      [&engine=scumm&platform=dos&language=en&home=/home/web_user&extraArgs=…&restore=1&resumeSlot=4]
+ *
+ * Every fragment parameter that reaches the engine's command line, ini or IDBFS
+ * mount point is validated here (docs/security-review.md SEC-HOST-QUERY):
+ * `gameDir`, `target`, `engine`, `home`, and each `extraArgs` token against a
+ * fixed flag allow-list (`EXTRA_ARGS_ALLOW_LIST`); `extraArgs` is no longer
+ * free-form. `send-key` messages carry only the keys of `KEY_ALLOW_LIST`.
  *
  * `resumeSlot=N` is what makes "Keep going" continue the game instead of
  * replaying its opening (docs/adr/0010-scummvm-autoresume.md): it becomes
@@ -41,7 +47,7 @@
  *   DATA_PATH "/data", HOME "/home/web_user", IDBFS mounted there with
  *   autoPersist, saves below $HOME/saves, main exported as `__main_argc_argv`.
  */
-/* global window, document, console, Response, Request, TextEncoder, URL, URLSearchParams, setTimeout, clearTimeout, setInterval, clearInterval, requestAnimationFrame */
+/* global window, document, console, Response, Request, TextEncoder, URL, URLSearchParams, KeyboardEvent, setTimeout, clearTimeout, setInterval, clearInterval, requestAnimationFrame */
 
 (function () {
   'use strict';
@@ -58,7 +64,36 @@
   var platform = query.get('platform') || 'dos';
   var language = query.get('language') || 'en';
   var home = query.get('home') || '/home/web_user';
-  var extraArgs = (query.get('extraArgs') || '').split(' ').filter(nonEmpty);
+
+  /**
+   * The only command-line flags this page will hand to the engine. Exact
+   * tokens, no values: nothing that chooses a file, a path or a slot — the
+   * `--theme=…`-style flags that take values stay out on purpose (SEC-HOST-QUERY:
+   * free text from the fragment must never reach the command line). Unknown or
+   * malformed tokens are dropped and reported, never passed on.
+   */
+  var EXTRA_ARGS_ALLOW_LIST = [
+    '--mute',
+    '--no-mute',
+    '--aspect-ratio',
+    '--no-aspect-ratio',
+  ];
+  var extraArgs = (query.get('extraArgs') || '')
+    .split(' ')
+    .filter(nonEmpty)
+    .filter(function (arg) {
+      if (EXTRA_ARGS_ALLOW_LIST.indexOf(arg) !== -1) return true;
+      log('dropped extraArgs flag outside the allow-list: ' + JSON.stringify(arg));
+      return false;
+    });
+
+  /**
+   * Keys the parent may ask us to press for the child (`send-key`). HE games
+   * open their own save/load panel on S and L and own their slots, which is
+   * what makes "Continue my game" possible without touching the engine's
+   * private save API (docs/adr/0010). Anything else is dropped.
+   */
+  var KEY_ALLOW_LIST = { l: 'KeyL', s: 'KeyS' };
 
   /** The slot "Keep going" asks the engine to load at start-up, or null. */
   function resumeSlotOf(raw) {
@@ -122,6 +157,10 @@
     !check(/^games\/[A-Za-z0-9._-]+\/bundle\/game$/, gameDir, 'gameDir') ||
     !check(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, target, 'target') ||
     !check(/^[a-z0-9_]{1,16}$/, engine, 'engine') ||
+    // SEC-HOST-QUERY: `home` is the IDBFS mount point and the ini's `savepath=`;
+    // a plain absolute POSIX path below 65 chars, no dot segments, nothing else.
+    !check(/^\/[A-Za-z0-9._/-]{0,64}$/, home, 'home') ||
+    !checkNoDotSegments(home, 'home') ||
     !canvas
   ) {
     return;
@@ -156,6 +195,15 @@
     if (pattern.test(value)) return true;
     fail('refusing unsafe ' + name + ' parameter');
     return false;
+  }
+
+  /** `/a/../b` passes the character class; a path must still have no dot segments. */
+  function checkNoDotSegments(value, name) {
+    var ok = value.split('/').every(function (segment) {
+      return segment !== '.' && segment !== '..';
+    });
+    if (!ok) fail('refusing unsafe ' + name + ' parameter');
+    return ok;
   }
 
   window.__scummvmHostFail = fail;
@@ -842,11 +890,59 @@
       exportSaves();
     } else if (data.type === 'focus') {
       focusCanvas();
+    } else if (data.type === 'send-key') {
+      sendKey(data.key);
     } else if (data.type === 'quit') {
       quit();
     }
   });
 
+  /**
+   * Press a game key for the child, through the DOM the engine's SDL backend
+   * listens on. Synthetic (untrusted) events reach Emscripten's SDL2 handlers
+   * exactly as real ones do — the same way Escape already travels the other
+   * direction — and only the keys of KEY_ALLOW_LIST are ever dispatched.
+   */
+  function sendKey(key) {
+    var code = typeof key === 'string' ? KEY_ALLOW_LIST[key.toLowerCase()] : undefined;
+    if (!code) {
+      log('send-key rejected: ' + JSON.stringify(key));
+      return;
+    }
+    var letter = key.toLowerCase();
+    focusCanvas();
+    var target = canvas || document;
+    var types = ['keydown', 'keypress', 'keyup'];
+    for (var i = 0; i < types.length; i += 1) {
+      var type = types[i];
+      try {
+        target.dispatchEvent(
+          new KeyboardEvent(type, {
+            key: letter,
+            code: code,
+            keyCode: letter.toUpperCase().charCodeAt(0),
+            which: letter.toUpperCase().charCodeAt(0),
+            charCode: type === 'keypress' ? letter.charCodeAt(0) : 0,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      } catch (err) {
+        log('send-key failed: ' + err);
+        return;
+      }
+    }
+  }
+
+
+  // Right-click must not open the browser menu over the game canvas. This used
+  // to be an inline `oncontextmenu` attribute; it lives here so the page can
+  // ship under the plain app CSP without a script-src-attr 'unsafe-inline'
+  // exception (docs/security-review.md, CSP follow-up in docs/adr/0011's
+  // measurements).
+  canvas.addEventListener('contextmenu', function (event) {
+    event.preventDefault();
+  });
 
   // Escape belongs to the app, not to the game (src/child/PlayScreen.tsx).
   document.addEventListener(

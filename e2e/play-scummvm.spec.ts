@@ -21,6 +21,13 @@
  *
  * Screenshots are compared in the page (createImageBitmap + a 2D canvas): raw
  * PNG bytes would flag encoder noise, a per-pixel comparison does not.
+ *
+ * The run also asserts **zero CSP violations** in the app frame and the host
+ * iframe: `public/scummvm-host.html` lost its inline `oncontextmenu` handler
+ * (and with it the server's `script-src-attr 'unsafe-inline'` exception for
+ * that page, docs/security-review.md SEC-HOST-QUERY follow-up), so a CSP
+ * regression surfaces here as the directive that broke, not as a quietly
+ * right-clickable or unbootable game.
  */
 import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -44,6 +51,18 @@ test.beforeAll(async () => {
   context = await chromium.launchPersistentContext(PROFILE, {
     viewport: { width: 1280, height: 800 },
     headless: true,
+  });
+  // Record CSP violations in every document, top frame and ScummVM host
+  // iframe alike (addInitScript runs in each new frame's world).
+  await context.addInitScript(() => {
+    const w = window as unknown as { __cspViolations?: string[] };
+    w.__cspViolations = [];
+    document.addEventListener('securitypolicyviolation', (event) => {
+      const e = event as SecurityPolicyViolationEvent;
+      w.__cspViolations?.push(
+        `${e.effectiveDirective} blocked ${String(e.blockedURI).slice(0, 100)} (sample: ${String(e.sample).slice(0, 80)})`,
+      );
+    });
   });
   page = context.pages()[0] ?? (await context.newPage());
   page.setDefaultTimeout(30_000);
@@ -83,6 +102,24 @@ test('the Putt-Putt demo installs, plays, animates and pauses', async () => {
     await expect(page.getByTestId('done-overlay')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('done-keep-playing').click();
     await expect(page.getByTestId('done-overlay')).toHaveCount(0);
+  });
+
+  await test.step('the tightened CSP runs the demo with zero violations', async () => {
+    // /scummvm-host.html now answers under the plain app CSP (no
+    // script-src-attr 'unsafe-inline'; the contextmenu guard is a JS listener
+    // since the SEC-HOST-QUERY fix). The engine needs wasm-unsafe-eval, the
+    // fetch mapping needs connect-src 'self', and none of it may trip: any
+    // violation must fail here with the directive name, not look like a
+    // broken game to a child.
+    await page.waitForTimeout(3000); // a few more engine frames worth of fetches
+    for (const frame of page.frames()) {
+      if (!frame.url().startsWith(BASE)) continue;
+      const violations = await frame.evaluate(() => {
+        const w = window as unknown as { __cspViolations?: string[] };
+        return Array.isArray(w.__cspViolations) ? w.__cspViolations : ['(recorder missing)'];
+      });
+      expect(violations, `CSP violations in ${frame.url().slice(0, 90)}`).toEqual([]);
+    }
   });
 
   await test.step('Home goes back to the shelf and stops the game', async () => {

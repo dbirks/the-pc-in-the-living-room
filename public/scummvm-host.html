@@ -58,7 +58,11 @@
 </head>
 
 <body>
-  <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+  <!-- No inline event handlers on purpose: scummvm-host.js adds the
+       contextmenu guard, so the server can serve this page with the plain
+       app CSP (no script-src-attr 'unsafe-inline' exception —
+       docs/security-review.md SEC-HOST-QUERY follow-up). -->
+  <canvas id="canvas" tabindex="-1"></canvas>
 
   <div id="download-modal">
     <div id="download-modal-title">

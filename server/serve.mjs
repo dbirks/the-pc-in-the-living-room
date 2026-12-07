@@ -117,15 +117,15 @@ export const CSP = [
 ].join('; ');
 
 /**
- * `public/scummvm-host.html` carries one inline event handler
- * (`<canvas oncontextmenu="return false">`), which `script-src` without `'unsafe-inline'`
- * blocks — measured, one violation per right-click-guarded page load. Rather than let
- * inline handlers into the whole app, the host iframe (a document of its own, with its own
- * headers, and no secrets: it only ever runs the vendored emulator) gets
- * `script-src-attr 'unsafe-inline'`. The cleaner fix — moving that attribute into
- * `scummvm-host.js` — is filed as a follow-up in docs/security-review.md.
+ * The policy for the ScummVM host iframe. It used to carry an extra
+ * `script-src-attr 'unsafe-inline'` for the page's single inline `oncontextmenu`
+ * attribute (measured: one violation per page load without it). That handler now
+ * lives in `scummvm-host.js` as a plain `addEventListener`, so the host page runs
+ * under the very same policy as the app itself and this constant exists only as
+ * the one place a future host-only exception would go (SEC-HOST-QUERY follow-up,
+ * docs/security-review.md).
  */
-export const CSP_HOST_PAGE = `${CSP}; script-src-attr 'unsafe-inline'`;
+export const CSP_HOST_PAGE = CSP;
 
 /** The policy for one response path. */
 export function cspFor(pathname) {

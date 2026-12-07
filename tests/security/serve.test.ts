@@ -222,6 +222,21 @@ describe('serve.mjs: static file handling', () => {
     expect(res.body).toContain('console.log');
   });
 
+  // SEC-HOST-QUERY follow-up: /scummvm-host.html used to be the one path that
+  // needed `script-src-attr 'unsafe-inline'` (its inline oncontextmenu handler,
+  // measured one violation per load without the exception). The handler moved
+  // into scummvm-host.js, so the host iframe now answers under the exact same
+  // policy as every other response — and nothing may quietly re-add the
+  // exception without an explicit test change here.
+  it('the ScummVM host page is served under the plain app CSP: no script-src-attr exception', async () => {
+    writeFileSync(join(root, 'scummvm-host.html'), '<canvas id="canvas"></canvas>\n');
+    const host = await get('/scummvm-host.html');
+    expect(host.status).toBe(200);
+    const app = await get('/');
+    expect(host.headers['content-security-policy']).toBe(app.headers['content-security-policy']);
+    expect(host.headers['content-security-policy']).not.toContain('script-src-attr');
+  });
+
   it('SEC-SRV-BIND (med, FIXED): the default bind is 127.0.0.1, so /api/ is not open to the LAN', async () => {
     const addrs = Object.values(networkInterfaces())
       .flatMap((list) => list ?? [])

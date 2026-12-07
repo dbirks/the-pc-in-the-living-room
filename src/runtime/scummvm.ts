@@ -21,6 +21,11 @@
  *    and, when Asyncify is idle, calls `Engine::pauseEngineIntern(this, true)`
  *    through the exported symbol, which is what pauses the mixer. Game logic
  *    keeps running behind the overlay; that is documented, not hidden.
+ *  * **Resume hint.** An HE game only loads through its own panel
+ *    (docs/adr/0010), so the adapter exposes `openLoadScreen()` — press `L`
+ *    inside the engine, the child taps a bag. The exported
+ *    `openLoadScreen(runningGame)` helper is what the child UI calls; the
+ *    picture button around it belongs to src/child.
  *
  * Verified against the pinned build (sha256 of `scummvm.wasm`
  * a4ca318330ce5c5bbbc824885f5f833bd014af9ea77d13e80467fd7f7fa70372, build string
@@ -88,6 +93,16 @@ export const MIN_STATE_BYTES = 1024;
  * A green error box is worse for a 7-year-old than the opening cutscene, so the
  * launch parameter stays off until a title is measured to take it; the slot we
  * recorded is still what a future build (or a non-HE engine) continues.
+ *
+ * Follow-up pass (this file's sibling probes, 2026-12-08) ruled out the two
+ * theories that could still have made it clean: it is *not* a disk-space report
+ * (`hasRoomLeft` no longer exists in the pinned v2026.4.0 sources and Emscripten's
+ * statfs default is ~2 GB free, not zero; HE has no disk query opcode), and the
+ * fused `-x5` command line is the same `ConfMan` `save_slot` code path as the ini
+ * key. Upstream restricts HE ≥ 62 titles to their own panel precisely for this
+ * (r42675, "Fix bug #1726909 … by restricting HE games to their original
+ * load/save interface", ticket #3210). The child flow is therefore the
+ * `openLoadScreen()` hint below, not an engine-level load.
  */
 export const AUTO_RESUME_ON_KEEP_GOING = false;
 
@@ -234,6 +249,31 @@ interface ScummvmLaunch {
   extraArgs: string[];
 }
 
+/**
+ * The command-line flags the host page will accept in `extraArgs` (SEC-HOST-QUERY:
+ * fragment text must not free-ly reach the engine's command line). Exact tokens,
+ * no values — nothing that names a file, a path or a slot. The host page filters
+ * the same list again; a token missing here never even reaches the fragment.
+ */
+export const EXTRA_ARG_ALLOW_LIST: readonly string[] = [
+  '--mute',
+  '--no-mute',
+  '--aspect-ratio',
+  '--no-aspect-ratio',
+];
+
+/** `extraArgs` as they may travel to the host page: the allow-list only, deduplicated. */
+export function allowedExtraArgs(args: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const arg of args) {
+    if (!EXTRA_ARG_ALLOW_LIST.includes(arg) || seen.has(arg)) continue;
+    seen.add(arg);
+    kept.push(arg);
+  }
+  return kept;
+}
+
 /** The launch config the builder wrote; null when it is not ours to run. */
 export function scummvmLaunchOf(launch: LaunchConfig): ScummvmLaunch | null {
   const gameDir = launch['gameDir'];
@@ -249,7 +289,9 @@ export function scummvmLaunchOf(launch: LaunchConfig): ScummvmLaunch | null {
     engine: text('engine', 'scumm'),
     platform: text('platform', 'dos'),
     language: text('language', 'en'),
-    extraArgs: Array.isArray(rawArgs) ? rawArgs.filter((arg): arg is string => typeof arg === 'string') : [],
+    extraArgs: Array.isArray(rawArgs)
+      ? allowedExtraArgs(rawArgs.filter((arg): arg is string => typeof arg === 'string'))
+      : [],
   };
 }
 
@@ -537,6 +579,19 @@ class ScummvmGame implements RunningGame {
     this.send({ type: 'pause' });
   }
 
+  /**
+   * Press `L` inside the engine: on Humongous games that opens the game's own
+   * Load panel, listing the child's slots (docs/adr/0010: the panel is the only
+   * loader an HE game honours, so “continue my game” means “get the child to
+   * that panel without them having to read or know the key”). Idempotent enough
+   * for a child to tap twice; the UI around this button belongs to the child
+   * screens (docs/design.md), this is only the adapter half.
+   */
+  openLoadScreen(): void {
+    if (this.stopped || this.exited) return; // keystrokes go nowhere after the engine is gone
+    this.send({ type: 'send-key', key: 'l' });
+  }
+
   resume(): void {
     if (this.stopped) return;
     this.send({ type: 'resume' });
@@ -661,6 +716,24 @@ async function start(options: StartOptions): Promise<RunningGame> {
 }
 
 export const scummvmRuntime: Runtime = { kind: 'scummvm', start };
+
+/**
+ * Press the engine's Load key on a running game, when that runtime has a
+ * game-owned load screen to open (ScummVM/Humongous: `L`). The child UI calls
+ * this instead of narrowing on the runtime class; `false` means “this runtime
+ * has nothing to open”, which is the answer for js-dos and v86.
+ *
+ * This is the adapter half of the post-*Keep going* hint; the picture button
+ * that calls it belongs to src/child (docs/design.md), and the engine-side
+ * reason it exists at all is docs/adr/0010: an HE game only loads through its
+ * own panel, and start-up auto-load is answered by that panel's own error box.
+ */
+export function openLoadScreen(game: RunningGame): boolean {
+  const candidate = game as Partial<ScummvmGame>;
+  if (typeof candidate.openLoadScreen !== 'function') return false;
+  candidate.openLoadScreen();
+  return true;
+}
 
 /** The slot one generation wants continued, or null when it does not say. */
 async function readResumeSlot(record: SaveRecord): Promise<number | null> {
