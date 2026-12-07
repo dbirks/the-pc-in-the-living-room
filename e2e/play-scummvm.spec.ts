@@ -7,7 +7,10 @@
  * password → Add games → Install → approve → shelf tile → play. Then the two
  * things that decide whether a ScummVM game works for a child: the picture
  * really changes when you click in it, and Esc opens our overlay instead of
- * reaching the game.
+ * reaching the game. Then Home and a restart, because "Keep going" is the whole
+ * promise: the last step asserts what the generation recorded and what the host
+ * page was told — docs/adr/0010 says why the slot is recorded but not (yet)
+ * passed to a Humongous engine.
  *
  * Like e2e/play-dos.spec.ts this drives its own **persistent context on disk**
  * (`profiles/play-scummvm`, gitignored) rather than the `page` fixture: the
@@ -20,7 +23,7 @@
  * PNG bytes would flag encoder noise, a per-pixel comparison does not.
  */
 import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 const RECIPE = 'putt-putt-moon-demo';
@@ -88,6 +91,51 @@ test('the Putt-Putt demo installs, plays, animates and pauses', async () => {
     await page.getByTestId('done-home').click();
     await expect(page.getByTestId('child-home')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('iframe.runtime-scummvm')).toHaveCount(0);
+  });
+
+  await test.step('Keep going continues a slot, if this demo can save at all', async () => {
+    // Home already saved: what came back is the fact that matters here. ADR 0004
+    // recorded ScummVM's own menu refusing the demo ("This game does not support
+    // saving from the menu"), and the demo has no Humongous save panel of its
+    // own, so for the demo the honest outcome is "no generation" — asserted
+    // below rather than skipped. docs/adr/0010 and screenshots 31..34 carry the
+    // keep-going run, which needs a game that can save: the retail one.
+    const slot = await newestGenerationSlot(page, RECIPE);
+    if (slot === null) {
+      test.info().annotations.push({
+        type: 'issue',
+        description: 'the Putt-Putt demo writes no save file, so keep-going has no slot to continue in CI',
+      });
+      await page.getByTestId(`shelf-tile-${RECIPE}`).click();
+      await expect(page.getByTestId('play-screen')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('ready-keep-going')).toHaveCount(0); // straight into loading
+      await page.getByTestId('play-home').click();
+      // Home lands on the done overlay first (it is what saves), and the shelf is
+      // one big button away.
+      await expect(page.getByTestId('done-overlay')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+      await page.getByTestId('done-home').click();
+      await expect(page.getByTestId('child-home')).toBeVisible({ timeout: 30_000 });
+      return;
+    }
+
+    // A real restart: a new document, the same profile, the same IndexedDB.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByTestId(`shelf-tile-${RECIPE}`).click({ timeout: 60_000 });
+    await expect(page.getByTestId('get-ready')).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('ready-keep-going').click();
+    await expect(page.getByTestId('play-home')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+    const frame = await page.waitForSelector('iframe.runtime-scummvm');
+    const src = (await frame.getAttribute('src')) ?? '';
+    // The generation is the durable answer (it names the slot to continue); whether
+    // the launch also *tells the engine* that slot is AUTO_RESUME_ON_KEEP_GOING's
+    // job, and it is off: docs/adr/0010 measured a Humongous game answering a
+    // start-up load with its own "Saveload Error" box. Read straight from the
+    // source so this assertion cannot drift away from the flag.
+    const autoResume = /AUTO_RESUME_ON_KEEP_GOING = (true|false)/.exec(
+      readFileSync('src/runtime/scummvm.ts', 'utf8'),
+)?.[1] === 'true';
+    expect(src, 'the restore was handed to the host page').toContain('restore=1');
+    expect(src.includes(`resumeSlot=${slot}`), 'the slot is passed to the engine exactly when the flag says so').toBe(autoResume);
   });
 });
 
@@ -182,6 +230,55 @@ async function playFromShelf(target: Page): Promise<void> {
   await expect(target).toHaveURL(new RegExp(`/play/${RECIPE}`));
   // The very first visit needs one reload for the worker to take control.
   await expect(target.getByTestId('play-screen')).toBeVisible({ timeout: 60_000 });
+}
+
+// ---------------------------------------------------------------------------
+// the newest generation's slot, read out of OPFS the way the runtime reads it
+// ---------------------------------------------------------------------------
+
+/**
+ * `slot` of the newest "SCSV" generation of one game, or null when the child has
+ * no save. Read straight from OPFS (`saves/<gameId>/<createdAt>.bin`), because
+ * the whole point of the assertion is what the *stored generation* says.
+ */
+async function newestGenerationSlot(target: Page, gameId: string): Promise<number | null> {
+  return await target.evaluate(async (id) => {
+    const root = await navigator.storage.getDirectory();
+    let saves;
+    try {
+      saves = await root.getDirectoryHandle('saves');
+    } catch {
+      return null;
+    }
+    let game;
+    try {
+      game = await saves.getDirectoryHandle(id);
+    } catch {
+      return null;
+    }
+    let newest: { name: number; bytes: Uint8Array } | null = null;
+    for await (const [name, handle] of (game as FileSystemDirectoryHandle & {
+      entries: () => AsyncIterableIterator<[string, FileSystemHandle]>;
+    }).entries()) {
+      if (!name.endsWith('.bin') || handle.kind !== 'file') continue;
+      const file = await (handle as FileSystemFileHandle).getFile();
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const created = Number(name.slice(0, -4));
+      if (newest === null || created > newest.name) newest = { name: created, bytes };
+    }
+    if (newest === null || newest.bytes.byteLength < 8) return null;
+    const head = new TextDecoder().decode(newest.bytes.subarray(0, 4));
+    if (head !== 'SCSV') return null;
+    const view = new DataView(newest.bytes.buffer, newest.bytes.byteOffset, newest.bytes.byteLength);
+    const length = view.getUint32(4, false);
+    if (8 + length > newest.bytes.byteLength) return null;
+    try {
+      const manifest = JSON.parse(new TextDecoder().decode(newest.bytes.subarray(8, 8 + length))) as { slot?: number };
+      return typeof manifest.slot === 'number' ? manifest.slot : null;
+    } catch {
+      return null;
+    }
+  }, gameId);
 }
 
 // ---------------------------------------------------------------------------

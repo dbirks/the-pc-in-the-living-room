@@ -36,6 +36,10 @@ import type { RunningGame, Runtime, StartOptions } from './types';
 export interface ScummvmSaveFile {
   name: string;
   bytes: ArrayBuffer;
+  /** Size in bytes, when the host page reported it. */
+  size?: number;
+  /** Last write, milliseconds since the epoch — what "newest slot" is decided by. */
+  mtime?: number;
 }
 
 /** Manifest of our save generation ("SCSV"): one game directory, N files. */
@@ -43,7 +47,14 @@ export interface ScummvmSaveArchive {
   format: 1;
   runtime: 'scummvm';
   target: string;
-  files: Array<{ name: string; size: number; offset: number }>;
+  /**
+   * The engine slot "Keep going" should load: the newest slot in `files`, as a
+   * plain number so the launch code never has to re-parse a file name. Absent
+   * in generations written before docs/adr/0010; treated as "no slot".
+   */
+  slot?: number;
+  /** `mtime` is each file's last write in ms: what "newest slot" is decided by. */
+  files: Array<{ name: string; size: number; offset: number; mtime?: number }>;
 }
 
 export const SAVE_ARCHIVE_MAGIC = 'SCSV';
@@ -56,18 +67,52 @@ const STOP_GRACE_MS = 500;
 const EXPORT_TIMEOUT_MS = 15_000;
 const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
+/**
+ * Below this a "save file" is not a game state: the retail Putt-Putt's panel
+ * leaves a 36-byte `puttmoon-puttmoon.sg0` beside the 24 KB save, and loading
+ * that slot fails (which would put the child straight back into the intro).
+ */
+export const MIN_STATE_BYTES = 1024;
+
+/**
+ * Whether "Keep going" tells the engine which slot to load at start-up.
+ *
+ * The whole pipeline is implemented and measured (docs/adr/0010): the slot is
+ * recorded in the generation, the host page seeds the save and names the file
+ * `Engine::loadGameState()` opens, and the ini carries `save_slot`. On the one
+ * Humongous title we have, the *engine* accepts that load and the *game's own
+ * scripted save panel* then answers with its "Saveload Error. Disk Full? Press
+ * Enter to continue." box — the glitch class that makes upstream refuse menu
+ * save/load for HE games outright (`ScummEngine::canSaveGameStateCurrently`,
+ * "HE games are limited to original load and save interface only … bug #3210").
+ * A green error box is worse for a 7-year-old than the opening cutscene, so the
+ * launch parameter stays off until a title is measured to take it; the slot we
+ * recorded is still what a future build (or a non-HE engine) continues.
+ */
+export const AUTO_RESUME_ON_KEEP_GOING = false;
+
 // ---------------------------------------------------------------------------
 // the save archive (a tiny sibling of saves.ts' "RLS1")
 // ---------------------------------------------------------------------------
 
 /** Pack the files of one save into the blob that goes into OPFS. */
-export function packScummvmSaves(target: string, files: readonly ScummvmSaveFile[]): Blob {
+export function packScummvmSaves(
+  target: string,
+  files: readonly ScummvmSaveFile[],
+  slot: number | null = newestScummvmSlot(files, target),
+): Blob {
   const manifest: ScummvmSaveArchive = { format: 1, runtime: 'scummvm', target, files: [] };
+  if (slot !== null) manifest.slot = slot;
   const parts: BlobPart[] = [];
   let offset = 0;
   for (const file of files) {
     const size = file.bytes.byteLength;
-    manifest.files.push({ name: file.name, size, offset });
+    const entry: ScummvmSaveArchive['files'][number] = { name: file.name, size, offset };
+    // The write time belongs to the generation: IDBFS stamps every file we seed
+    // with *now*, so without carrying the real time forward, the next Home could
+    // not tell a slot the child just saved from one we restored a second ago.
+    if (typeof file.mtime === 'number' && file.mtime > 0) entry.mtime = file.mtime;
+    manifest.files.push(entry);
     parts.push(file.bytes);
     offset += size;
   }
@@ -80,7 +125,11 @@ export function packScummvmSaves(target: string, files: readonly ScummvmSaveFile
 }
 
 /** Read a generation written by packScummvmSaves; throws on anything else. */
-export function unpackScummvmSaves(buffer: ArrayBuffer): { target: string; files: ScummvmSaveFile[] } {
+export function unpackScummvmSaves(buffer: ArrayBuffer): {
+  target: string;
+  files: ScummvmSaveFile[];
+  slot: number | null;
+} {
   if (buffer.byteLength < ARCHIVE_HEADER_BYTES) throw new Error('save archive is too small');
   const bytes = new Uint8Array(buffer);
   const magic = new TextDecoder().decode(bytes.subarray(0, SAVE_ARCHIVE_MAGIC.length));
@@ -98,15 +147,78 @@ export function unpackScummvmSaves(buffer: ArrayBuffer): { target: string; files
   if (manifest.format !== 1 || manifest.runtime !== 'scummvm' || !Array.isArray(manifest.files)) {
     throw new Error(`unsupported ScummVM save archive format ${String(manifest.format)}`);
   }
+  const slot = typeof manifest.slot === 'number' && Number.isInteger(manifest.slot) && manifest.slot >= 0 && manifest.slot <= 99
+    ? manifest.slot
+    : null;
   const files: ScummvmSaveFile[] = [];
   for (const entry of manifest.files) {
     const name = entry.name.split('/').pop() ?? '';
     if (!NAME_PATTERN.test(name)) continue; // never trust a path from a save file
     if (!Number.isInteger(entry.offset) || !Number.isInteger(entry.size) || entry.size < 0) continue;
     if (entry.offset + entry.size > buffer.byteLength - payloadStart) continue;
-    files.push({ name, bytes: buffer.slice(payloadStart + entry.offset, payloadStart + entry.offset + entry.size) });
+    files.push({
+      name,
+      bytes: buffer.slice(payloadStart + entry.offset, payloadStart + entry.offset + entry.size),
+      size: entry.size,
+      mtime: typeof entry.mtime === 'number' && entry.mtime > 0 ? entry.mtime : 0,
+    });
   }
-  return { target: manifest.target, files };
+  return { target: manifest.target, files, slot };
+}
+
+// ---------------------------------------------------------------------------
+// slots: which saved game "Keep going" continues
+// ---------------------------------------------------------------------------
+
+/**
+ * The slot a save file belongs to, or null when the name is not a slot at all
+ * (`timestamps`, `puttmoon-temp.sgs`).
+ *
+ * Humongous panels name their files `<target>-<target>.sg<slot>`; the engine's
+ * own start-up load opens `<target>.s<slot, two digits>` (and `.c<slot>` for its
+ * temporary state), so both shapes are read. Slot numbers are 0..99
+ * (`ScummMetaEngine::getMaximumSaveSlot`). With a `target`, a file of another
+ * game's is rejected too — the host page already filters by prefix, this keeps
+ * the check honest wherever the function is used.
+ */
+export function scummvmSlotOf(name: string, target?: string): number | null {
+  const lower = name.split('/').pop()?.toLowerCase() ?? '';
+  if (target !== undefined && !lower.startsWith(target.toLowerCase())) return null;
+  const match = /\.(?:sg|s|c)(\d{1,3})$/.exec(lower);
+  if (match === null) return null;
+  const slot = Number(match[1]);
+  return Number.isInteger(slot) && slot >= 0 && slot <= 99 ? slot : null;
+}
+
+/**
+ * The slot to continue: the newest save file that is a slot at all.
+ *
+ * Mtime decides, because the child's own panel reuses slot numbers — the highest
+ * slot is not the most recently played one. Files below `MIN_STATE_BYTES` are
+ * not candidates: the retail game's panel leaves a 36-byte
+ * `puttmoon-puttmoon.sg0` next to the real 24 KB save, and continuing that slot
+ * would fail and put the child back in the intro.
+ */
+export function newestScummvmSlot(files: readonly ScummvmSaveFile[], target?: string): number | null {
+  let best: { slot: number; mtime: number; size: number } | null = null;
+  for (const file of files) {
+    const slot = scummvmSlotOf(file.name, target);
+    if (slot === null) continue;
+    const size = typeof file.size === 'number' && Number.isFinite(file.size) ? file.size : file.bytes.byteLength;
+    if (size < MIN_STATE_BYTES) continue;
+    const mtime = typeof file.mtime === 'number' && Number.isFinite(file.mtime) ? file.mtime : 0;
+    // A slot saved over an earlier one is newer when its mtime is; ties (one
+    // second resolution filesystems, mtime-less imports) go to the bigger file,
+    // then to the higher slot, so the answer is at least stable.
+    if (
+      best === null ||
+      mtime > best.mtime ||
+      (mtime === best.mtime && (size > best.size || (size === best.size && slot > best.slot)))
+    ) {
+      best = { slot, mtime, size };
+    }
+  }
+  return best === null ? null : best.slot;
 }
 
 // ---------------------------------------------------------------------------
@@ -149,7 +261,7 @@ export function scummvmLaunchOf(launch: LaunchConfig): ScummvmLaunch | null {
  * the iframe would show the app itself. A fragment is never sent to the server,
  * so the request stays exactly the cached URL.
  */
-function hostUrl(launch: ScummvmLaunch, restoring: boolean): string {
+function hostUrl(launch: ScummvmLaunch, restoring: boolean, resumeSlot: number | null): string {
   const params = new URLSearchParams({
     gameDir: launch.gameDir,
     target: launch.target,
@@ -158,6 +270,10 @@ function hostUrl(launch: ScummvmLaunch, restoring: boolean): string {
     language: launch.language,
     restore: restoring ? '1' : '0',
   });
+  // `-x <slot>` in the engine's command line, via the host page: the SCUMM engine
+  // reads `save_slot` before its boot script runs, which is the difference
+  // between "the files came back" and "I am where I was" (docs/adr/0010).
+  if (resumeSlot !== null) params.set('resumeSlot', String(resumeSlot));
   if (launch.extraArgs.length > 0) params.set('extraArgs', launch.extraArgs.join(' '));
   return `${HOST_PAGE}#${params.toString()}`;
 }
@@ -229,7 +345,7 @@ type HostMessage = {
   text?: string;
   code?: number;
   count?: number;
-  files?: Array<{ name: string; bytes?: ArrayBuffer; size?: number }>;
+  files?: Array<{ name: string; bytes?: ArrayBuffer; size?: number; mtime?: number }>;
 };
 
 class ScummvmGame implements RunningGame {
@@ -353,6 +469,10 @@ class ScummvmGame implements RunningGame {
     }
     if (type === 'exited') {
       this.exited = true;
+      // An engine that leaves before it ever painted (a bad command line, a
+      // refused game) must not leave the child on the loading screen for the
+      // whole boot timeout.
+      this.failed(new Error('the game ended before it started'));
       void logEvent('warn', 'ScummVM: the engine ended the session on its own', {
         gameId: this.gameId,
         detail: { code: data?.code ?? null },
@@ -365,7 +485,12 @@ class ScummvmGame implements RunningGame {
       const files: ScummvmSaveFile[] = [];
       for (const entry of data?.files ?? []) {
         if (typeof entry.name !== 'string' || !entry.bytes) continue;
-        files.push({ name: entry.name.split('/').pop()!, bytes: entry.bytes });
+        files.push({
+          name: entry.name.split('/').pop()!,
+          bytes: entry.bytes,
+          size: typeof entry.size === 'number' ? entry.size : entry.bytes.byteLength,
+          mtime: typeof entry.mtime === 'number' ? entry.mtime : 0,
+        });
       }
       settle?.(files);
       return;
@@ -430,13 +555,16 @@ class ScummvmGame implements RunningGame {
   /**
    * Ask for the game's own save files. None (the child never opened the save
    * screen) is a normal answer and gives no generation.
+   *
+   * The newest slot goes into the generation as `slot`, which is what "Keep
+   * going" launches the engine at — see docs/adr/0010-scummvm-autoresume.md.
    */
   async save(): Promise<SaveRecord | null> {
     if (this.stopped || this.exited) return null;
     const files = await this.exportSaves();
     if (files.length === 0) return null;
     const thumb = await this.screenshot();
-    const blob = packScummvmSaves(this.launch.target, files);
+    const blob = packScummvmSaves(this.launch.target, files, newestScummvmSlot(files, this.launch.target));
     return await addSave(this.gameId, 'fs', blob, thumb ?? undefined);
   }
 
@@ -507,7 +635,15 @@ async function start(options: StartOptions): Promise<RunningGame> {
     running.failed(new Error(`the game did not start within ${Math.round(BOOT_TIMEOUT_MS / 1000)} s`));
   }, BOOT_TIMEOUT_MS);
 
-  iframe.src = hostUrl(launch, restore !== undefined);
+  // "Keep going" continues *a slot*, so the slot has to be in the host page's
+  // command line — which means reading the generation's manifest before the
+  // frame exists. A generation we cannot read launches from its beginning, and
+  // sendRestore() is where that failure is reported to the child.
+  // AUTO_RESUME_ON_KEEP_GOING: see its comment — measured, the game's own save
+  // panel rejects the load today, so the slot is recorded but not passed on.
+  const resumeSlot = restore === undefined || !AUTO_RESUME_ON_KEEP_GOING ? null : await readResumeSlot(restore);
+
+  iframe.src = hostUrl(launch, restore !== undefined, resumeSlot);
   running.prefetchRestore();
 
   try {
@@ -525,6 +661,16 @@ async function start(options: StartOptions): Promise<RunningGame> {
 }
 
 export const scummvmRuntime: Runtime = { kind: 'scummvm', start };
+
+/** The slot one generation wants continued, or null when it does not say. */
+async function readResumeSlot(record: SaveRecord): Promise<number | null> {
+  try {
+    return unpackScummvmSaves(await (await readSave(record)).arrayBuffer()).slot;
+  } catch (err) {
+    logQuiet('scummvm: the generation holds no slot to continue', err);
+    return null;
+  }
+}
 
 registerRuntime(scummvmRuntime);
 

@@ -6,7 +6,13 @@
  * before the emulator does.
  *
  * URL: /scummvm-host.html?gameDir=games/<id>/bundle/game&target=<scummvm game id>
- *      [&engine=scumm&platform=dos&language=en&extraArgs=…&restore=1]
+ *      [&engine=scumm&platform=dos&language=en&extraArgs=…&restore=1&resumeSlot=4]
+ *
+ * `resumeSlot=N` is what makes "Keep going" continue the game instead of
+ * replaying its opening (docs/adr/0010-scummvm-autoresume.md): it becomes
+ * `save_slot=N` in the game's own ini domain, which the SCUMM engine reads
+ * before the boot script (`ScummEngine::setupScumm` -> `requestLoad`), and
+ * `ScummEngine::go()` only runs the boot script when that load did not happen.
  *
  * Four hooks, in this order:
  *
@@ -54,6 +60,26 @@
   var home = query.get('home') || '/home/web_user';
   var extraArgs = (query.get('extraArgs') || '').split(' ').filter(nonEmpty);
 
+  /** The slot "Keep going" asks the engine to load at start-up, or null. */
+  function resumeSlotOf(raw) {
+    if (!/^\d{1,2}$/.test(raw || '')) return null;
+    var slot = Number(raw);
+    return slot >= 0 && slot <= 99 ? slot : null;
+  }
+  var resumeSlot = resumeSlotOf(query.get('resumeSlot'));
+  /**
+   * The slot the engine is *told* to load, always 100 — the value that makes
+   * `ScummEngine::requestLoad()` set `_saveTemporaryState`, which is the kind of
+   * load a Humongous game's own scripted save panel performs. Measured with the
+   * retail game: `save_slot=5` (the panel's own slot number) does reach
+   * `Engine::loadGameState`, but the HE scripts then print their own
+   * "Saveload Error, Disk Full? Press Enter to continue." and wait for a key,
+   * because the game's load was not a temporary-state one. Slot 100 is loaded
+   * from `<target>.c100` (`ScummEngine::makeSavegameName(100, true)`), which is
+   * the name the alias below is written under.
+   */
+  var TEMPORARY_STATE_SLOT = 100;
+
   function nonEmpty(value) {
     return value !== '';
   }
@@ -79,6 +105,8 @@
     /** Did the parent's import-saves payload arrive at all? */
     received: query.get('restore') === '1' ? false : true,
     saveFiles: [],
+    /** the `<target>.s<NN>` copy this page wrote for `-x`, never exported again */
+    alias: '',
     bootTimer: 0,
     frameTimer: 0,
     seeded: false,
@@ -155,7 +183,7 @@
   }
 
   function iniText() {
-    return [
+    var lines = [
       '[scummvm]',
       'versioninfo=2026.4.1',
       'gui_theme=scummmodern',
@@ -173,8 +201,18 @@
       'language=' + language,
       'guioptions=' + gameGuiOptions(),
       'savepath=' + SAVE_DIR,
-      '',
-    ].join('\n');
+    ];
+    // "Keep going": the per-game `save_slot` key is the documented way to name
+    // the slot to continue (docs.scummvm.org configuration_file, and
+    // `ConfMan.registerDefault("save_slot", -1)`). The SCUMM engine reads it in
+    // `setupScumm()` — `if (ConfMan.hasKey("save_slot")) requestLoad(...)` — and
+    // `ScummEngine::go()` then skips `runBootscript()` when that load worked, so
+    // the child never sees the opening. `ConfMan.hasKey` deliberately ignores the
+    // defaults domain, which is why an absent key means "no auto-load". The
+    // command-line form `-x N` is equivalent but must come *before* the target:
+    // measured, `--path=… puttmoon -x 5` dies with "Stray argument 'puttmoon'".
+    if (resumeSlot !== null) lines.push("save_slot=" + TEMPORARY_STATE_SLOT);
+    return lines.concat(['', '']).join('\n');
   }
 
   /**
@@ -314,6 +352,7 @@
         }
         FS.mkdirTree(SAVE_DIR);
         writeSaveFiles(FS);
+        writeResumeAlias(FS);
         return syncfs(false);
       })
       .then(function () {
@@ -343,6 +382,77 @@
     state.imported = true;
     if (written > 0) post({ type: 'saves-imported', count: written, applied: true });
     return written;
+  }
+
+  /**
+   * The alias file `-x N` actually opens.
+   *
+   * Humongous games keep saving under their own names — the panel's slot 4 is
+   * `puttmoon-puttmoon.sg4` — while the engine's start-up load asks for
+   * `<target>.s04` (`ScummEngine::openSaveFileForReading` only takes the game's
+   * own name for slot 255, which the game's scripts set). The bytes are the same
+   * ScummVM save either way, so the newest slot is copied to the name the engine
+   * looks for and `-x` finds it. The copy is never exported again (it would
+   * otherwise be stored in every later generation), and Start over writes no
+   * alias at all, which is what keeps that launch clean.
+   */
+  function writeResumeAlias(FS) {
+    if (resumeSlot === null) return;
+    var files = state.saveFiles;
+    var source = null;
+    for (var i = 0; i < files.length; i += 1) {
+      var name = String(files[i].name).split('/').pop();
+      var slot = slotOfName(name);
+      if (slot !== resumeSlot) continue;
+      if (isCanonicalName(name)) return; // the engine opens this one itself
+      if (!isStateSize(files[i])) continue;
+      if (source === null || files[i].bytes.byteLength > findSaveFile(source).bytes.byteLength) source = name;
+    }
+    if (source === null) {
+      log('resume slot ' + resumeSlot + ' is not in the saved files; the game will start from its beginning');
+      post({ type: 'info', text: 'autoresume: no save for slot ' + resumeSlot });
+      return;
+    }
+    var alias = aliasName(target, TEMPORARY_STATE_SLOT);
+    state.alias = alias.toLowerCase();
+    FS.writeFile(SAVE_DIR + '/' + alias, new Uint8Array(findSaveFile(source).bytes));
+    post({ type: 'info', text: 'autoresume: ' + source + ' -> ' + alias + ', save_slot=' + TEMPORARY_STATE_SLOT });
+  }
+
+  function findSaveFile(name) {
+    var files = state.saveFiles;
+    for (var i = 0; i < files.length; i += 1) {
+      if (String(files[i].name).split('/').pop() === name) return files[i];
+    }
+    return null;
+  }
+
+  /** `puttmoon-puttmoon.sg4` / `puttmoon.s04` -> 4; anything else -> null. */
+  function slotOfName(name) {
+    var lower = String(name).toLowerCase();
+    if (lower.indexOf(SAVE_PREFIX) !== 0) return null;
+    var match = /\.(?:sg|s|c)(\d{1,3})$/.exec(lower);
+    if (!match) return null;
+    var slot = Number(match[1]);
+    return slot >= 0 && slot <= 99 ? slot : null;
+  }
+
+  /**
+   * Same rule as `MIN_STATE_BYTES` in src/runtime/scummvm.ts: a 36-byte stub is
+   * not a game state, and resuming it would fail back into the intro.
+   */
+  function isStateSize(file) {
+    return (typeof file.size === 'number' ? file.size : file.bytes.byteLength) >= 1024;
+  }
+
+  /** The name form `Engine::loadGameState(slot)` opens by itself. */
+  function isCanonicalName(name) {
+    return new RegExp('^' + SAVE_PREFIX + '\\.[sc]\\d{2,3}$').test(String(name).toLowerCase());
+  }
+
+  /** The name `Engine::loadGameState(slot)` opens: `.s<slot>` normally, `.c<slot>` for slot 100. */
+  function aliasName(gameTarget, slot) {
+    return gameTarget + '.' + (slot === TEMPORARY_STATE_SLOT ? 'c' : 's') + (slot < 10 ? '0' : '') + slot;
   }
 
   function boot() {
@@ -617,11 +727,14 @@
    * `<target>-<target>.sg<slot>` (plus `timestamps`, which belongs to the save
    * manager, and a `puttmoon-temp.sgs` while the panel is open). Everything that
    * starts with the target is this game's, everything else stays put.
+   *
+   * `mtime` travels with every file: the parent decides which slot is the newest
+   * one, and without the modification time it cannot tell a slot the child saved
+   * five minutes ago from one they saved last week (docs/adr/0010).
    */
   function exportSaves() {
     var FS = fs();
-    var files = [];
-    var buffers = [];
+    var found = [];
     try {
       var names = FS.readdir(SAVE_DIR) || [];
       for (var i = 0; i < names.length; i += 1) {
@@ -636,14 +749,40 @@
         }
         if (!FS.isFile(stat.mode)) continue;
         var bytes = FS.readFile(SAVE_DIR + '/' + name);
-        var buffer = bytes.buffer;
-        buffers.push(buffer);
-        files.push({ name: name, bytes: buffer, size: bytes.length });
+        found.push({ name: name, buffer: bytes.buffer, size: bytes.length, mtime: mtimeOf(FS, stat), slot: slotOfName(name) });
       }
     } catch (err) {
       log('no saves yet: ' + err);
     }
+
+    // One slot, one file: an `<target>.s<NN>` we wrote to resume a slot the child
+    // saved as `<target>-<...>.sg<slot>` would otherwise be stored twice in every
+    // later generation, and the panel only ever lists the game's own name.
+    var ownName = {};
+    for (var f = 0; f < found.length; f += 1) {
+      if (found[f].slot !== null && !isCanonicalName(found[f].name)) ownName[found[f].slot] = true;
+    }
+    var files = [];
+    var buffers = [];
+    for (var g = 0; g < found.length; g += 1) {
+      var entry = found[g];
+      if (entry.slot !== null && isCanonicalName(entry.name) && ownName[entry.slot] === true) continue;
+      files.push({ name: entry.name, bytes: entry.buffer, size: entry.size, mtime: entry.mtime });
+      buffers.push(entry.buffer);
+    }
     post({ type: 'saves', files: files }, buffers);
+  }
+
+  /** Milliseconds since the epoch, from whatever shape this FS build reports. */
+  function mtimeOf(FS, stat) {
+    if (!stat) return 0;
+    var value = stat.mtimeMs !== undefined ? stat.mtimeMs : stat.mtime;
+    if (value instanceof Date) return value.getTime();
+    var number = Number(value);
+    if (!isFinite(number) || number <= 0) return 0;
+    // Emscripten's `FS.stat().mtime` is in seconds when it is a small number and
+    // in milliseconds when it is not; the two differ by a factor of 1000.
+    return number < 1e11 ? Math.round(number * 1000) : Math.round(number);
   }
 
   function focusCanvas() {

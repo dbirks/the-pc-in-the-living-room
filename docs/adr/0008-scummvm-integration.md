@@ -1,6 +1,6 @@
 # 0008. ScummVM in the app: host iframe, OPFS game data, save round trip
 
-Status: Accepted
+Status: Accepted; known gap 2 investigated by 0010 (auto-resume is implemented and measured, and stays off for HE games)
 Date: 2026-12-06
 Supersedes: — (extends `0004-scummvm.md`, which stays accepted; this ADR records how the spike's findings are wired into the product and what measuring the product added)
 

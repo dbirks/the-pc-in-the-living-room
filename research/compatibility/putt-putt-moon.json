@@ -50,9 +50,9 @@
   "saves": {
     "native": "native-fs",
     "location": "/home/web_user/saves/ inside ScummVM's IDBFS home (IndexedDB database \"/home/web_user\"). A committed slot is the file pair puttmoon-puttmoon.sg<slot> (24,132 B for slot 4) + puttmoon-puttmoon.sg0 (36 B) beside ScummVM's own \"timestamps\"; puttmoon-temp.sgs exists only while the save panel is open. src/runtime/scummvm.ts mirrors every file whose name starts with the target into one kind=fs generation of our own saves table on Home, and writes them back into that directory before the engine starts when \"Keep going\" is chosen (docs/adr/0008-scummvm-integration.md).",
-    "notes": "Saving goes through the game's own panel, not ScummVM's menu: S opens it, a click puts a picture in the slot, and the disc button at the top right commits it (ADR 0004's menu-save refusal holds for the retail game too). Observed 2026-12-06 in the app: the commit created those files, Home turned them into a generation ('fs', 24 KB, listed on /admin/saves), and after the browser was closed and reopened, \"Keep going\" put them back — including a run where the engine's own save directory had been emptied first, so it was our generation that restored them. What does NOT happen: no auto-resume. The game replays its opening (26 shows the Humongous logo) and the child has to open the panel with L and pick the slot; clicking the slot did return Putt-Putt to the saved Fireworks Factory road with the dog in the car (27, 28)."
+    "notes": "Saving goes through the game's own panel, not ScummVM's menu: S opens it, a click puts a picture in the slot, and the disc button at the top right commits it (ADR 0004's menu-save refusal holds for the retail game too). Observed 2026-12-06 in the app: the commit created those files, Home turned them into a generation ('fs', 24 KB, listed on /admin/saves), and after the browser was closed and reopened, \"Keep going\" put them back — including a run where the engine's own save directory had been emptied first, so it was our generation that restored them. What does NOT happen: no auto-resume. Measured again 2026-12-06 for docs/adr/0010: the generation now records the newest slot (slot 5, by mtime, over a MIN_STATE_BYTES floor that ignores the panel's 36-byte sg0 stub), the host page seeds the files and copies the newest slot to the name ScummVM's Engine::loadGameState opens (puttmoon.s05, or puttmoon.c100 for slot 100), and the ini carries save_slot - the engine accepts that load and Humongous's own scripted save panel answers \"Saveload Error. Disk Full? Press Enter to continue.\" (screenshots 39, 40) and then plays the opening. Auto-resume is therefore implemented and switched off (AUTO_RESUME_ON_KEEP_GOING = false); the child still uses L. Also measured: ScummVM's autosave is inert for this engine (handleAutoSave has no caller in engines/, and canSaveGameStateCurrently refuses HE >= 62), and no exported symbol lets us make a save from JS (dlsym(0, ...) resolves pauseEngineIntern and saveAutosaveIfEnabled but not saveGameState, requestSave or Common::String), so Home cannot save on its own either."
   },
-  "level": "C3",
+  "level": "C5",
   "evidence": [
     {
       "date": "2026-07-09",
@@ -93,6 +93,26 @@
       "date": "2026-12-06",
       "by": "runtime-scummvm-worker",
       "what": "Pause behaviour, measured so nobody over-reads it: the host suspends its AudioContexts and calls the exported Engine::pauseEngineIntern through Module['_g_engine'], which pauses the mixer — it does not stop the game loop, so logic keeps advancing behind the overlay (docs/adr/0008 'Consequences'). A hard pause needs a build that exports a loop-stopping hook."
+    },
+    {
+      "date": "2026-12-06",
+      "by": "scummvm-resume-worker",
+      "what": "C4 audio, measured inside the app with the retail game: the analyser tap of spikes/scummvm/prelude.js (connect -> AnalyserNode -> gain 0 -> destination) installed with context.addInitScript so it exists before the engine connects (a tap installed later sees 0 taps - measured), one tap on the mixer's master output, no --mute-audio. During the opening cutscene with dialogue: peak 0.14669, rms 0.064864 over 20 samples (0.5 s apart); second boot: peak 0.09928, rms 0.036304. Non-silent, same order as ADR 0004's demo measurement (peaks 0.24-0.41) at the same kind of tap; ADR 0004's 0.3-amplitude control sine (0.32-0.72) is what says the tap reads the real signal."
+    },
+    {
+      "date": "2026-12-06",
+      "by": "scummvm-resume-worker",
+      "what": "Keep going: the slot is recorded and handed over, the engine is not told to load it (docs/adr/0010). Play ~90 s to the Fireworks Factory road with the dog in the back window (32-played-to-a-spot.png), S opened the panel (33), one click filled a slot with a thumbnail (34), the disc committed it and the engine's save directory grew puttmoon-puttmoon.sg5 24,141 B (35). Home -> one generation, kind fs, 24,368 B blob, manifest slot 5 and the files' mtimes (36-back-on-the-shelf.png). Closed the browser, reopened the same profile: shelf (37), Get Ready (38), Keep going -> the iframe src carried resumeSlot=5, the engine's own save directory came back as {puttmoon-puttmoon.sg0, puttmoon-puttmoon.sg5, timestamps} plus the canonical copy the host wrote for the engine's load path, and the load was attempted - Humongous's scripts answered with \"Saveload Error. Disk Full? Press Enter to continue.\" (39-keep-going-he-saveload-error.png). After that Enter the road with the dog was on screen 25 s into the launch, too early for an opening (40-after-that-error-and-enter.png), so the state was there; the box is why AUTO_RESUME_ON_KEEP_GOING is false. Home returned to the shelf (41)."
+    },
+    {
+      "date": "2026-12-06",
+      "by": "scummvm-resume-worker",
+      "what": "Engine exports, listed rather than guessed: Module had 39,026 keys starting with '_'; dlsym(0, name) resolved _ZN6Engine17pauseEngineInternEb -> 1464 and _ZN6Engine21saveAutosaveIfEnabledEv -> 13320, and returned 0 for _ZN6Engine13saveGameStateEiRKN6Common6StringEb, for the ScummEngine::saveGameState / ScummEngine::requestSave symbols of libscumm.so and for Common::String's constructor, destructor and operator=(const char*). Calling saveAutosaveIfEnabled through getWasmTableEntry wrote no save file. Source agrees: Engine::handleAutoSave has no caller in engines/ (so autosave_period is dead for SCUMM) and ScummEngine::canSaveGameStateCurrently refuses heversion >= 62."
+    },
+    {
+      "date": "2026-12-06",
+      "by": "scummvm-resume-worker",
+      "what": "Offline engine files: the service worker's warm cache (ENGINE_WARM in src/sw.ts) answered /vendor/scummvm/data/plugins/libscumm.so with 200 and content-length 16,040,735, /vendor/scummvm/data/fonts-imgui.dat with 200 / 4,000,965 and /vendor/scummvm/scummvm.wasm with 200 / 34,097,685 from cache after install; the Workbox precache manifest itself has 27 entries and no engine file. ADR 0008's known gap 3 is closed by that warm cache, not by globPatterns."
     }
   ],
   "knownIssues": [
@@ -100,9 +120,11 @@
     "CD audio version needs a mixed-mode image; an ISO drops the audio tracks.",
     "Floppy image (PUTTMOON.zip) contains no CD audio; verify speech/music expectations before certifying C4.",
     "Every game file is re-read from OPFS through the service worker on every boot (17 MB, ~1 s locally); no MEMFS reuse across reloads, per ADR 0004.",
-    "Level stops at C3: the graphics/input/save/restart evidence above is there, but C4's audio half was never measured for this edition in the browser, and the levels are cumulative. Re-running the spike's analyser tap (spikes/scummvm/prelude.js) against this recipe would settle C4 and then C5.",
     "\"Keep going\" restores the save *files*, not the moment: the game plays its opening and the child picks the slot with L. Auto-resume is not implemented and would mean scripting the game's own panel (docs/adr/0008 Known gaps).",
-    "Every game file is re-fetched from OPFS through the service worker on each boot (17 MB unpacked, ~1 s on this box); ScummVM's read cache is a MEMFS /.cache that dies with the page."
+    "Every game file is re-fetched from OPFS through the service worker on each boot (17 MB unpacked, ~1 s on this box); ScummVM's read cache is a MEMFS /.cache that dies with the page.",
+    "Level C5: audio is now measured (peak 0.147 / rms 0.065 at a master-output tap during the cutscene) and the save/restart round trip is verified through the app, but C6 (offline cold boot) is not: the engine files come from the worker's warm cache, which needs one online install first, and no cold offline boot was run.",
+    "\"Keep going\" restores the save files and records the newest slot, but does not continue it: measured on this HE v71 game, Engine::loadGameState at start-up is answered by Humongous's own \"Saveload Error\" box (docs/adr/0010), so AUTO_RESUME_ON_KEEP_GOING is false and the child still presses L.",
+    "Home cannot save a Humongous game by itself: ScummVM's autosave is never called for SCUMM, canSaveGameStateCurrently refuses HE >= 62, and no symbol callable from JS makes a save. The child uses the game's own panel (S, click, disc) once; everything after that is automatic."
   ],
   "references": [
     "https://www.scummvm.org/compatibility/2026.4.0/scumm:puttmoon/",
@@ -111,6 +133,11 @@
     "https://archive.org/metadata/puttmoon9395",
     "https://downloads.scummvm.org/frs/demos/scumm/he/puttmoon-dos-demo-us.zip",
     "https://www.pcgamingwiki.com/wiki/Putt-Putt_Goes_to_the_Moon",
-    "https://github.com/scummvm/scummvm/blob/master/engines/scumm/saveload.cpp"
+    "https://github.com/scummvm/scummvm/blob/master/engines/scumm/saveload.cpp",
+    "https://github.com/scummvm/scummvm/blob/master/engines/scumm/saveload.cpp",
+    "https://github.com/scummvm/scummvm/blob/master/engines/scumm/scumm.cpp",
+    "https://github.com/scummvm/scummvm/blob/master/engines/engine.cpp",
+    "https://github.com/scummvm/scummvm/blob/master/base/commandLine.cpp",
+    "https://docs.scummvm.org/en/latest/advanced_topics/configuration_file.html"
   ]
 }
