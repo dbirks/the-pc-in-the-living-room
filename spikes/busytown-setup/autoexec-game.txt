@@ -1,0 +1,3 @@
+cd \BUSYCD
+BUSYCD.BAT
+echo GAME-EXITED

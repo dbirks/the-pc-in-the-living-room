@@ -1,0 +1,7 @@
+out/
+.shots/
+*.log
+mprobe.com
+mprobe.o
+profile/
+*.PRE
