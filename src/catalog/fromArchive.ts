@@ -15,6 +15,18 @@
  * Windows files) for the jsdos builder; see docs/ARCHITECTURE.md "Install
  * pipeline". Anything without those hints returns null — the UI then offers
  * no Install button rather than guessing.
+ *
+ * What this file deliberately does *not* do is CD-ROM. A CD game's disc lives
+ * inside the game zip (`Busytown/CD/BUSYTOWN.CUE` + a 440 MB `.BIN`), so the
+ * item's file list — which names only the zip — cannot tell us, and `emulator_start`
+ * points at Archive's own launcher, which for CD items is a DOSBox `[autoexec]`
+ * fragment rather than a runnable batch (running it is the black canvas we
+ * measured). The jsdos builder sees the extracted tree and the bytes of that
+ * hint, so `resolveBuildSpec()` in src/runtime/jsdos-builder.ts adds the
+ * `imgmount` and the real launcher at build time. A recipe straight from here is
+ * therefore "one mount, Archive's start string" and is honest about it: the disc
+ * handling is the builder's, and `compat` stays C1 "Not tested yet" until a
+ * play test says otherwise (research/compatibility/&lt;gameId&gt;.json).
  */
 import { getItemMetadata, type ArchiveFileEntry, type ArchiveItemMetadata } from '../lib/archive';
 import type { Recipe, SourceFile } from './types';

@@ -18,11 +18,15 @@ import { deflateSync, strToU8, unzipSync } from 'fflate';
 import type { Recipe } from '../../src/catalog/types';
 import { __resetMemoryOpfs, __setOpfsBackend, readFile, writeFile } from '../../src/lib/opfs';
 import {
+  archiveLayoutFromHint,
   autoexecLines,
   dosboxConf,
+  findCdImage,
   jsdosBuilder,
+  matchBundlePath,
   parseJsdosBuild,
   readZipIndex,
+  resolveBuildSpec,
   startLines,
 } from '../../src/runtime/jsdos-builder';
 
@@ -480,5 +484,215 @@ describe('jsdosBuilder.build', () => {
 
     await jsdosBuilder.build('unit-game', recipeFor({ mounts: [{ drive: 'C', source: 'game.zip' }] }, { 'game.zip': zip.length }));
     await expect(readFile(cached)).rejects.toThrow();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// CD layouts inside the zip: the Archive.org `IAFIX.BAT` family
+// ---------------------------------------------------------------------------
+
+/** Verbatim from `Busytown/IAFIX.BAT` in Richard_Scarrys_Busytown_1993.zip. */
+const BUSYTOWN_IAFIX = [
+  '[autoexec]',
+  'mount c .\\Games\\Busytown',
+  'imgmount d .\\Games\\Busytown\\CD\\BUSYTOWN.CUE -t cdrom',
+  'c:',
+  'cd BUSYCD',
+  '@cls',
+  '@call BUSYCD.BAT',
+  'exit',
+  '======= CD STUFF (REMOVE AFTER EDIT)',
+  '        0  2019-06-25 16:39   Busytown/BUSYCD/',
+  '440891808  2019-06-25 16:36   Busytown/CD/BUSYTOWN.BIN',
+].join('\r\n');
+
+/** Verbatim-ish from `TIncM2/IAFIX.BAT`: the game folder is the zip root itself. */
+const TIM2_IAFIX = [
+  '[autoexec]',
+  '@mount c .\\Games\\',
+  'imgmount d .\\Games\\TIncM2\\cd\\tim2.cue -t cdrom',
+  'c:',
+  'cls',
+  '@cd TIncM2',
+  'mixer cdaudio 60',
+  '@call run',
+  'exit',
+].join('\r\n');
+
+describe('archiveLayoutFromHint', () => {
+  const busytownEntries = [
+    'c/Busytown/IAFIX.BAT',
+    'c/Busytown/BUSYCD/BUSYCD.BAT',
+    'c/Busytown/BUSYCD/BT.PRE',
+    'c/Busytown/CD/BUSYTOWN.CUE',
+    'c/Busytown/CD/BUSYTOWN.BIN',
+  ];
+
+  it('follows the hint past the item folder the archive itself wrote', () => {
+    const layout = archiveLayoutFromHint(BUSYTOWN_IAFIX, busytownEntries);
+    expect(layout?.root).toBe('c/Busytown');
+    expect(layout?.image).toBe('c/Busytown/CD/BUSYTOWN.CUE');
+    expect(layout?.imageDrive).toBe('d');
+    // `cd BUSYCD` + `@call BUSYCD.BAT`, and the trailing listing / exit are gone.
+    expect(layout?.start).toBe('BUSYCD/BUSYCD.BAT');
+    expect(layout?.extra).toEqual([]);
+  });
+
+  it('keeps a mixer line and a cd folder when the mount names no folder', () => {
+    const layout = archiveLayoutFromHint(TIM2_IAFIX, [
+      'c/TIncM2/cd/tim2.cue',
+      'c/TIncM2/cd/tim2.bin',
+      'c/TIncM2/run.bat',
+    ]);
+    expect(layout?.root).toBeUndefined(); // `mount c .\Games\` → nothing to root at
+    expect(layout?.image).toBe('c/TIncM2/cd/tim2.cue');
+    expect(layout?.start).toBe('TIncM2/run');
+    expect(layout?.extra).toEqual(['mixer cdaudio 60']);
+  });
+
+  it('returns null for an ordinary batch file so its start is left alone', () => {
+    expect(archiveLayoutFromHint('@echo off\r\nGAME.EXE\r\n', ['c/GAME.EXE'])).toBeNull();
+    expect(archiveLayoutFromHint('D:\\BUSYTOWN\\BUSYTOWN.EXE /pC:\\BUSYCD\\BT.PRE\r\n', busytownEntries)).toBeNull();
+  });
+
+  it('ignores an unmount and survives a hint without an [autoexec] header', () => {
+    const layout = archiveLayoutFromHint(
+      'imgmount -u d\r\nmount c .\\Games\\Busytown\r\nimgmount d .\\Games\\Busytown\\CD\\BUSYTOWN.CUE -t cdrom\r\ncall BUSYCD.BAT\r\n',
+      busytownEntries,
+    );
+    expect(layout?.image).toBe('c/Busytown/CD/BUSYTOWN.CUE');
+    expect(layout?.start).toBe('BUSYCD.BAT');
+  });
+});
+
+describe('matchBundlePath / findCdImage', () => {
+  it('drops leading hint segments before matching', () => {
+    expect(matchBundlePath(['c/Busytown/CD/BUSYTOWN.CUE'], ['games', 'busytown', 'cd', 'busytown.cue'], false)).toBe(
+      'c/Busytown/CD/BUSYTOWN.CUE',
+    );
+    expect(matchBundlePath(['c/Busytown/CD/BUSYTOWN.CUE'], ['games', 'busytown'], true)).toBe('c/Busytown');
+    expect(matchBundlePath(['c/Busytown/CD/BUSYTOWN.CUE'], ['nope', 'busytown'], true)).toBe('c/Busytown');
+    expect(matchBundlePath(['c/a/b.bin'], ['c', 'missing.bin'], false)).toBeUndefined();
+  });
+
+  it('prefers a cue over an iso and the largest image of a kind', () => {
+    expect(
+      findCdImage([
+        { name: 'c/disc.iso', size: 500 },
+        { name: 'c/CD/SMALL.CUE', size: 10 },
+        { name: 'c/CD/BIG.CUE', size: 900 },
+        { name: 'c/DATA/STUFF.BIN', size: 1000 },
+      ]),
+    ).toBe('c/CD/BIG.CUE');
+    expect(
+      findCdImage([
+        { name: 'c/disc.iso', size: 500 },
+        { name: 'c/DATA/STUFF.BIN', size: 1000 },
+      ]),
+    ).toBe('c/disc.iso');
+    expect(findCdImage([{ name: 'c/GAME.EXE', size: 1000 }])).toBeUndefined();
+  });
+});
+
+describe('jsdosBuilder.build with a CD inside the zip', () => {
+  const busytownZip = () =>
+    makeZip([
+      { name: 'Busytown/IAFIX.BAT', content: BUSYTOWN_IAFIX, method: 8 },
+      { name: 'Busytown/BUSYCD/BUSYCD.BAT', content: 'D:\\BUSYTOWN\\BUSYTOWN.EXE /pC:\\BUSYCD\\BT.PRE\r\n', method: 8 },
+      { name: 'Busytown/BUSYCD/BT.PRE', content: 'PREF\0\0\0\0', method: 8 },
+      { name: 'Busytown/CD/BUSYTOWN.CUE', content: 'FILE "BUSYTOWN.BIN" BINARY\r\n  TRACK 01 MODE1/2352\r\n', method: 8 },
+      { name: 'Busytown/CD/BUSYTOWN.BIN', content: 'CDIMAGE', method: 0 },
+      { name: 'dosbox.conf', content: '[autoexec]\r\nmount d .\\CD\r\n', method: 8 },
+    ]);
+
+  it('mounts the disc and runs BUSYCD.BAT for the generic Search recipe', async () => {
+    const zip = busytownZip();
+    await stageSource('unit-game', 'Richard_Scarrys_Busytown_1993.zip', zip);
+    const recipe = recipeFor(
+      { mounts: [{ drive: 'C', source: 'Richard_Scarrys_Busytown_1993.zip' }], start: 'Busytown/IAFIX.BAT' },
+      { 'Richard_Scarrys_Busytown_1993.zip': zip.length },
+    );
+    // The spec the builder resolves is what the app would show a curious parent.
+    const spec = await resolveBuildSpec('unit-game', recipe);
+    expect(spec.mounts).toEqual([
+      { drive: 'C', source: 'Richard_Scarrys_Busytown_1993.zip', path: 'c/Busytown' },
+      {
+        drive: 'D',
+        source: 'Richard_Scarrys_Busytown_1993.zip',
+        iso: 'c/Busytown/CD/BUSYTOWN.CUE',
+      },
+    ]);
+    expect(spec.start).toBe('BUSYCD/BUSYCD.BAT');
+
+    await jsdosBuilder.build('unit-game', recipe);
+    const bundle = await bundleOf('unit-game');
+    // The exact layout the spike measured as "the map paints": C: rooted at the
+    // game folder, the cue imgmounted, and the launcher the hint calls — no
+    // `[autoexec]` line and no reference to IAFIX.BAT, which is what was black.
+    expect(autoexecOf(bundle.conf)).toEqual(
+      expect.arrayContaining(['mount c c/Busytown', 'imgmount d c/Busytown/CD/BUSYTOWN.CUE -t cdrom', 'c:', 'cd BUSYCD', 'BUSYCD.BAT']),
+    );
+    expect(bundle.conf).not.toMatch(/IAFIX/);
+    // One copy of the disc: the imgmount reads it from inside the C: tree.
+    expect(bundle.names.filter((name) => name.startsWith('d/'))).toEqual([]);
+    expect(bundle.names).toEqual(
+      expect.arrayContaining(['c/Busytown/CD/BUSYTOWN.CUE', 'c/Busytown/BUSYCD/BUSYCD.BAT']),
+    );
+  });
+
+  it('imgmounts an iso with no hint file and keeps the recipe\u2019s own start', async () => {
+    const zip = makeZip([
+      { name: 'GAME/Game.exe', content: 'MZ\u0090\u0000' },
+      { name: 'GAME/DISC/ITEMS.ISO', content: 'CD001' },
+    ]);
+    await stageSource('unit-game', 'iso.zip', zip);
+    const recipe = recipeFor(
+      { mounts: [{ drive: 'C', source: 'iso.zip' }], start: 'GAME/Game.exe' },
+      { 'iso.zip': zip.length },
+    );
+    const spec = await resolveBuildSpec('unit-game', recipe);
+    expect(spec.start).toBe('GAME/Game.exe'); // no hint file → the recipe's own start stands
+    expect(spec.mounts[1]).toEqual({ drive: 'D', source: 'iso.zip', iso: 'c/GAME/DISC/ITEMS.ISO' });
+    await jsdosBuilder.build('unit-game', recipe);
+    const conf = autoexecOf((await bundleOf('unit-game')).conf);
+    expect(conf).toEqual(
+      expect.arrayContaining(['mount c c', 'imgmount d c/GAME/DISC/ITEMS.ISO -t cdrom', 'c:', 'cd GAME', 'Game.exe']),
+    );
+  });
+
+  it('leaves a curated spec alone: an explicit iso mount, path or autoexec wins', async () => {
+    const zip = busytownZip();
+    await stageSource('unit-game', 'curated.zip', zip);
+
+    // ADR 0007's curated CD recipe: two mounts, one of them the image.
+    await jsdosBuilder.build(
+      'unit-game',
+      recipeFor(
+        {
+          mounts: [
+            { drive: 'C', source: 'curated.zip', path: 'c/Busytown' },
+            { drive: 'D', source: 'curated.zip', iso: 'c/Busytown/CD/BUSYTOWN.CUE' },
+          ],
+          start: 'BUSYCD/BUSYCD.BAT',
+          cycles: '30000',
+        },
+        { 'curated.zip': zip.length },
+      ),
+    );
+    let conf = autoexecOf((await bundleOf('unit-game')).conf);
+    expect(conf.filter((line) => line.startsWith('imgmount'))).toEqual(['imgmount d c/Busytown/CD/BUSYTOWN.CUE -t cdrom']);
+
+    // Curated autoexec lines: detection is skipped entirely, so no disc appears.
+    await jsdosBuilder.build(
+      'unit-game',
+      recipeFor(
+        { mounts: [{ drive: 'C', source: 'curated.zip' }], start: 'dosbox.conf', autoexec: ['echo curated'] },
+        { 'curated.zip': zip.length },
+      ),
+    );
+    conf = autoexecOf((await bundleOf('unit-game')).conf);
+    expect(conf.filter((line) => line.startsWith('imgmount'))).toEqual([]);
+    expect(conf).toContain('echo curated');
+    expect(conf).toContain('dosbox.conf');
   });
 });

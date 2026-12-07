@@ -31,6 +31,7 @@
  *   https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT — local/central headers,
  *     data descriptors, zip64 extra field 0x0001
  */
+import { inflateSync } from 'fflate';
 import type { Builder, Recipe } from '../catalog/types';
 import { readFile, remove, writeFile } from '../lib/opfs';
 import type { LaunchConfig } from '../lib/types';
@@ -498,6 +499,274 @@ function decodeEntryName(bytes: Uint8Array, flags: number): string {
   return out;
 }
 
+/**
+ * Read one small text entry of a zip (inflated into a scratch copy: the bundle
+ * still gets the verbatim bytes). Null when the entry isn't a small text file.
+ */
+async function readZipHintText(file: File, entries: readonly ZipEntry[], name: string | null): Promise<string | null> {
+  if (name === null || !file.name.toLowerCase().endsWith('.zip')) return null;
+  const lowered = name.toLowerCase();
+  const entry = entries.find((candidate) => !candidate.isDirectory && candidate.name.toLowerCase() === lowered);
+  if (entry === undefined || entry.uncompressedSize > 64 * 1024 || entry.compressedSize > 64 * 1024) return null;
+  const offset = await localDataOffset(file, entry);
+  const body = await readSlice(file, offset, entry.compressedSize);
+  if (body.length === 0) return null;
+  if (entry.method === 0) return new TextDecoder('utf-8', { fatal: false }).decode(body);
+  if (entry.method !== 8) return null;
+  try {
+    return new TextDecoder('utf-8', { fatal: false }).decode(inflateSync(body));
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CD layouts that live *inside* a game zip (Archive.org's DOSBox items)
+// ---------------------------------------------------------------------------
+
+/**
+ * Archive.org packs CD-ROM DOS games as one zip holding the game *and* the disc
+ * image, plus a launcher hint. For `msdos_*` items `emulator_start` points at
+ * that hint, and the hinted file (`Busytown/IAFIX.BAT`, read from the zip with
+ * spikes/jsdos/busytown-zip-list.mjs on 2026-12-07) is not a batch file:
+ *
+ *   [autoexec]
+ *   mount c .\Games\Busytown
+ *   imgmount d .\Games\Busytown\CD\BUSYTOWN.CUE -t cdrom
+ *   c:
+ *   cd BUSYCD
+ *   @cls
+ *   @call BUSYCD.BAT
+ *   exit
+ *   ======= CD STUFF (REMOVE AFTER EDIT)      ← a file listing, appended
+ *
+ * Running that as a batch executes `[autoexec]` ("Bad command or file name"),
+ * the mounts inside it address the *item* directory rather than our bundle, and
+ * the child gets a black canvas — the failure ADR 0007 recorded. It is DOSBox
+ * syntax, so we read it as such: it names the game's root folder, the disc to
+ * `imgmount`, and the batch that really launches the game. Its paths are written
+ * relative to one level above our zip, so every path is resolved by matching its
+ * trailing segments against the tree we actually packed.
+ *
+ * 3,176 items in Archive's `softwarelibrary` carry an `emulator_start` ending in
+ * `IAFIX.BAT` (advancedsearch, 2026-12-07), so this is a generic rule rather
+ * than a per-game recipe.
+ */
+export interface ArchiveLayout {
+  /** Bundle folder to root the game drive at (`c/Busytown`); absent = drive root. */
+  root?: string;
+  /** Bundle path of the CD image to `imgmount` (`c/Busytown/CD/BUSYTOWN.CUE`). */
+  image?: string;
+  /** Drive letter the hint uses for it — kept, the game's own batch names `D:`. */
+  imageDrive?: string;
+  /** What to run, relative to `root` (`BUSYCD/BUSYCD.BAT`). */
+  start?: string;
+  /** `[autoexec]` lines worth keeping verbatim (`mixer cdaudio 60`). */
+  extra: string[];
+}
+
+/** A DOS path from the hint, as separate segments (the archive's case kept). */
+function hintSegments(raw: string): string[] {
+  return raw
+    .replace(/["']/g, '')
+    .split(/[\\/]+/)
+    .map((part) => part.trim())
+    .filter((part) => part !== '' && part !== '.' && part !== '..' && !/^[a-z]:$/i.test(part));
+}
+
+/**
+ * The packed path whose components end with `segments`, dropping leading hint
+ * segments (`Games`, the zip's own wrapper folder, …) until one matches. With
+ * `wantFolder` the answer is the *folder* (a prefix of a real entry), else the
+ * file itself.
+ */
+export function matchBundlePath(
+  entries: readonly string[],
+  segments: readonly string[],
+  wantFolder: boolean,
+): string | undefined {
+  for (let skip = 0; skip < segments.length; skip += 1) {
+    const tail = segments.slice(skip).join('/').toLowerCase();
+    if (tail === '') continue;
+    for (const entry of entries) {
+      const lower = entry.toLowerCase();
+      if (wantFolder) {
+        if (lower.startsWith(`${tail}/`)) return entry.slice(0, tail.length);
+        const at = lower.indexOf(`/${tail}/`);
+        if (at >= 0) return entry.slice(0, at + 1 + tail.length);
+      } else if (lower === tail || lower.endsWith(`/${tail}`)) {
+        return entry;
+      }
+    }
+  }
+  return undefined;
+}
+
+const HINT_MOUNT = /^mount\s+([a-z])\s+(?!-)(.+)$/i;
+const HINT_IMGMOUNT = /^imgmount\s+([a-z])\s+(?!-)(.+)$/i;
+
+/**
+ * Parse a DOSBox `[autoexec]` hint against the bundle paths we packed (see
+ * {@link ArchiveLayout}). Null for an ordinary batch file — no mount lines — so
+ * such a recipe keeps its own `start`.
+ */
+export function archiveLayoutFromHint(text: string, entries: readonly string[]): ArchiveLayout | null {
+  const lines = text.split(/\r?\n/);
+  const header = lines.findIndex((line) => line.trim().toLowerCase() === '[autoexec]');
+  const body = header === -1 ? lines : lines.slice(header + 1);
+  const out: ArchiveLayout = { extra: [] };
+  const cdStack: string[] = [];
+  let sawDirective = false;
+  let program: string | undefined;
+  let programDrive = 'c';
+  for (const rawLine of body) {
+    const line = rawLine.trim().replace(/^@+/, '');
+    const lower = line.toLowerCase();
+    if (line === '' || lower === '[autoexec]') continue;
+    if (/^\[/.test(line) || /^=+/.test(line)) break; // another section, or the appended listing
+    if (/^(rem|::|echo off|cls|pause|exit|lredir|loadfix|loadhigh)/.test(lower)) continue;
+    // `c: & cd BUSYCD & call BUSYCD.BAT` is one line in these files.
+    for (const part of line.split('&')) {
+      const token = part.trim().replace(/^@+/, '');
+      const t = token.toLowerCase();
+      if (t === '') continue;
+      const mount = HINT_MOUNT.exec(token);
+      const imgmount = mount === null ? HINT_IMGMOUNT.exec(token) : null;
+      if (mount !== null || imgmount !== null) {
+        const hit = (mount ?? imgmount)!;
+        const drive = hit[1]!.toLowerCase();
+        const segments = hintSegments(hit[2]!.replace(/\s+-\w.*$/, ''));
+        if (imgmount === null && segments.length === 0) continue; // `mount -u d`
+        sawDirective = true;
+        const found = matchBundlePath(entries, segments, imgmount === null);
+        if (imgmount !== null) {
+          if (found !== undefined) {
+            out.image = found;
+            out.imageDrive = drive;
+          }
+          continue;
+        }
+        programDrive = drive;
+        if (found !== undefined) out.root = found;
+        continue;
+      }
+      const cd = /^cd\s+(\S.*)$/.exec(token);
+      if (cd !== null) {
+        const dir = hintSegments(cd[1]!);
+        if (dir.length === 0) cdStack.length = 0; // `cd \`
+        else cdStack.push(...dir);
+        continue;
+      }
+      if (/^[a-z]:$/.test(t)) {
+        programDrive = t[0]!;
+        continue;
+      }
+      if (/^(mixer|config|set)\s/.test(t)) {
+        out.extra.push(token);
+        continue;
+      }
+      if (program === undefined && /^(call\s+\S|\S+\.(bat|com|exe)(\s|$))/.test(t)) {
+        program = /^call\s+/.test(t) ? token.slice(token.indexOf(' ') + 1).trim() : token;
+      }
+    }
+  }
+  if (!sawDirective) return null;
+  if (program !== undefined) {
+    const args = program.split(/\s+/);
+    const file = args.shift()!;
+    const folder = cdStack.filter(
+      (dir) => out.root === undefined || !out.root.toLowerCase().endsWith(`/${dir.toLowerCase()}`),
+    );
+    out.start = [...folder, file, ...args].join('/');
+    if (programDrive !== 'c') out.start = `${programDrive}:/${out.start}`;
+  }
+  return out;
+}
+
+/** A packed file: bundle-relative path plus the size we judge images by. */
+export interface BundleEntry {
+  name: string;
+  size: number;
+}
+
+/** The `.cue` extensions we trust, in order; a bare `.bin` is not a disc. */
+const CD_IMAGE_EXTENSIONS = ['cue', 'iso'] as const;
+
+/**
+ * The CD image inside a packed tree when there is no hint to read: the largest
+ * `.cue`, else the largest `.iso`. A `.bin` alone is not trusted (DOS games use
+ * that extension for data), and a `.cue` is what carries the CD-DA track layout
+ * Busytown's music lives in.
+ */
+export function findCdImage(entries: readonly BundleEntry[]): string | undefined {
+  for (const ext of CD_IMAGE_EXTENSIONS) {
+    const hits = entries.filter((entry) => entry.name.toLowerCase().endsWith(`.${ext}`));
+    if (hits.length === 0) continue;
+    return hits.sort((a, b) => b.size - a.size || a.name.localeCompare(b.name))[0]?.name;
+  }
+  return undefined;
+}
+
+/** First free drive letter for a detected CD mount, `D` onwards. */
+function freeDrive(spec: JsdosBuildSpec): string {
+  for (const letter of 'DEFGH') {
+    if (!spec.mounts.some((mount) => mount.drive === letter)) return letter;
+  }
+  return 'D';
+}
+
+/** The zip-relative path of the program a `start` string names, or null. */
+function startEntryName(start: string): string | null {
+  let tokens = start.split(/[/\\]/).filter((token) => token !== '');
+  if (tokens.length > 0 && /^[A-Za-z]:$/.test(tokens[0]!)) tokens = tokens.slice(1);
+  const last = tokens.at(-1);
+  if (last === undefined) return null;
+  const program = last.split(/\s+/)[0]!;
+  if (!/\.(bat|cmd)$/i.test(program)) return null; // only a batch can be a mount hint
+  tokens[tokens.length - 1] = program;
+  return tokens.join('/');
+}
+
+/**
+ * Give a single-mount spec the CD layout its own archive asks for, so a game
+ * installed from Search boots with nothing for the parent to type:
+ *
+ *  * read the start batch; when it is a DOSBox `[autoexec]` hint, mount the game
+ *    folder it names, `imgmount` the disc it names on the drive it names, and
+ *    run the launcher it calls;
+ *  * with no hint (or no disc in it), `imgmount` the largest `.cue`/`.iso` on a
+ *    free drive and leave the recipe's own `start` alone.
+ *
+ * An extra disc the game ignores is harmless (an empty second CD drive); a disc
+ * the game's own launcher addresses but we never mounted is a black screen.
+ */
+async function applyArchiveCd(
+  spec: JsdosBuildSpec,
+  mount: JsdosMount,
+  file: File,
+  entries: readonly ZipEntry[],
+): Promise<void> {
+  const drive = mount.drive.toLowerCase();
+  const packed: BundleEntry[] = [];
+  for (const entry of entries) {
+    if (entry.isDirectory) continue;
+    const path = safeEntryPath(entry.name);
+    if (path === null) continue;
+    packed.push({ name: `${drive}/${path}`, size: entry.uncompressedSize });
+  }
+  const names = packed.map((entry) => entry.name);
+  const hint = spec.start === undefined ? null : await readZipHintText(file, entries, startEntryName(spec.start));
+  const layout = hint === null ? null : archiveLayoutFromHint(hint, names);
+  const image = layout?.image ?? findCdImage(packed);
+  if (image === undefined) return;
+  const hinted = layout?.imageDrive?.toUpperCase();
+  const imageDrive = hinted !== undefined && !spec.mounts.some((m) => m.drive === hinted) ? hinted : freeDrive(spec);
+  if (layout?.root !== undefined && layout.root.toLowerCase() !== drive) mount.path = layout.root;
+  spec.mounts.push({ drive: imageDrive, source: mount.source, iso: image });
+  if (layout?.start !== undefined) spec.start = layout.start;
+  if (layout !== null && layout.extra.length > 0) spec.autoexec = [...(spec.autoexec ?? []), ...layout.extra];
+}
+
 /** Where an entry's data starts, according to its own local header. */
 async function localDataOffset(file: File, entry: ZipEntry): Promise<number> {
   const header = await readSlice(file, entry.localOffset, 30);
@@ -775,12 +1044,39 @@ export async function dropJsdosBundleCache(url: string, opfsRoot = 'jsdos'): Pro
 
 type ProgressFn = (fraction: number, label: string) => void;
 
+/**
+ * The build spec as the builder will really use it: what the recipe says, plus
+ * the disc layout the archive itself asks for. Exported because "which config did
+ * the app pick?" has to be answerable for an installed game, not only by digging
+ * a 1 KB file out of a 371 MB bundle.
+ */
+export async function resolveBuildSpec(gameId: string, recipe: Recipe): Promise<JsdosBuildSpec> {
+  const spec = parseJsdosBuild(recipe.build);
+  // A CD-ROM game's disc is usually *inside* the zip we downloaded, where the
+  // item's file list cannot see it but the extracted tree can. A curated spec
+  // (two mounts, its own `iso`, `path` or `autoexec`) already says what it wants.
+  if (spec.mounts.length === 1 && spec.mounts[0]!.iso === undefined && spec.autoexec === undefined) {
+    const probe = spec.mounts[0]!;
+    if (probe.path === undefined) {
+      try {
+        const file = await readFile(`games/${gameId}/src/${probe.source}`);
+        if (file.name.toLowerCase().endsWith('.zip')) {
+          await applyArchiveCd(spec, probe, file, await readZipIndex(file));
+        }
+      } catch {
+        /* the packing loop in build() reports a missing or broken source */
+      }
+    }
+  }
+  return spec;
+}
+
 async function build(
   gameId: string,
   recipe: Recipe,
   onProgress?: ProgressFn,
 ): Promise<{ launch: LaunchConfig; sizeBytes: number }> {
-  const spec = parseJsdosBuild(recipe.build);
+  const spec = await resolveBuildSpec(gameId, recipe);
   const sizeOf = (name: string): number => recipe.sources.find((source) => source.name === name)?.size ?? 0;
 
   const planned: PendingEntry[] = [];

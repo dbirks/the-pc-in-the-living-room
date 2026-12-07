@@ -51,9 +51,9 @@
   "saves": {
     "native": "unknown",
     "location": null,
-    "notes": "No save-game or player-profile files exist in either Archive image layout; the only stateful file is BT.PRE (40 B, starts with the magic string 'PREF') written next to BUSYCD.BAT, i.e. sound/mouse preferences. README.TXT v1.3 documents no save/load screen. Treat 'Continue' for this title as an emulator snapshot until a C5 test proves otherwise."
+    "notes": "No save-game or player-profile file exists in either Archive image (361-entry listing reviewed; only BT.PRE, 40 B, magic 'PREF' = sound/mouse preferences). Measured again 2026-07-09 by this run's Home gate: js-dos had not written anything into OPFS `jsdos/saves/` for this game (the directory was absent before the first Home), so a save/restart proof is still outstanding — it needs input first, because there is nothing to be at when the guest answers no click."
   },
-  "level": "C1",
+  "level": "C3",
   "evidence": [
     {
       "date": "2026-07-09",
@@ -69,6 +69,46 @@
       "date": "2026-07-09",
       "what": "DOSBox compatibility DB entry 'Richard Scarry's Busytown - Novotrade (1993)' reports runnable/playable/supported on DOSBox 0.74-3, broken on 0.63.",
       "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Read live Archive metadata for both items (identifiers, emulator hints, file sizes/sha1).",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "Listed both ZIPs remotely over HTTP Range requests (Python zipfile + partial download; no full media download): captured BUSYCD/BUSYCD.BAT, IAFIX.BAT, dosbox.conf, BUSYTOWN.CUE (14 tracks), INSTALL.INI, README.TXT, BT.PRE hexdump.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-07-09",
+      "what": "DOSBox compatibility DB entry 'Richard Scarry's Busytown - Novotrade (1993)' reports runnable/playable/supported on DOSBox 0.74-3, broken on 0.63.",
+      "by": "research-editions"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "Why the Archive recipe is black, read from the zip itself with HTTP Range requests (spikes/jsdos/busytown-zip-list.mjs): `Busytown/IAFIX.BAT` is not a batch file, it is a DOSBox `[autoexec]` fragment — `mount c .\\Games\\Busytown`, `imgmount d .\\Games\\Busytown\\CD\\BUSYTOWN.CUE -t cdrom`, `c:`, `cd BUSYCD`, `@call BUSYCD.BAT`, `exit`, then an appended file listing after a `=====` rule. Run as a program its first line is 'Bad command or file name' and its mounts address the *item* folder, not our bundle, so the CD never appears and the canvas stays black. 3,176 items in Archive's softwarelibrary collection carry an `emulator_start` ending in IAFIX.BAT (advancedsearch 2026-12-07), so the fix had to be a generic rule, not a Busytown recipe.",
+      "by": "runtime-jsdos worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "Generic CD auto-detect implemented in src/runtime/jsdos-builder.ts (`resolveBuildSpec` + `archiveLayoutFromHint` + `findCdImage`): for a plain single-mount spec the builder reads the start batch, and when it is a DOSBox hint it roots the game drive at the folder the hint mounts, imgmounts the image it names on the drive it names, and runs the launcher it calls; with no hint it imgmounts the largest .cue/.iso on a free drive and leaves `start` alone. Curated specs (two mounts, or their own iso/path/autoexec) are untouched. 9 new unit tests in tests/unit/jsdos-builder.test.ts.",
+      "by": "runtime-jsdos worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "Zero manual config, measured through the app: the *stored* Search recipe for this item is unchanged (one mount, start Busytown/IAFIX.BAT); rebuilding it with the shipped builder (spikes/jsdos/busytown-game.mjs rebuild) writes .jsdos/dosbox.conf whose [autoexec] is `echo off / mount c c/Busytown / imgmount d c/Busytown/CD/BUSYTOWN.CUE -t cdrom / c: / cd BUSYCD / BUSYCD.BAT`, bundle 371,424,823 B in 1-2 s, backend dosbox, cycles=auto, autolock=false. The game then boots by itself to its version-1.3 title screen (screenshot 09-autoconfig-title-screen.png) and to the town map 8 s later (10-autoconfig-town-map.png), heap 1.5 GB. That is C3 for the Search path, not only for the spike's hand-written recipe.",
+      "by": "runtime-jsdos worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "Input measured at both ends (spikes/jsdos/busytown-input.mjs): the child's canvas receives our events and js-dos forwards them — `wc-mouse-move` with absolute normalised coordinates (0.74, 0.63 for Bruno's Deli, relative:false, i.e. absolute pointing as a kid expects) followed by `wc-mouse-button` pressed:true/pressed:false — yet the guest does not act: single click, 1.5 s hold and double click on six map locations, the EXIT sign and the centre each changed 0-1 % of the game area against a 0.5-0.6 % idle control (screenshots 11-input-probe-idle-map.png, 12-input-probe-after-location-clicks.png). A 5x4 grid probe (spikes/jsdos/busytown-click.mjs) was equally flat. So C4 is NOT met: the app-side plumbing is proven, the guest-side mouse is not. Note the intro title screen does change (96 % of the area) around the first click, but it also changes with no click at all, so it is not input evidence.",
+      "by": "runtime-jsdos worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "Audio: not measured this round. The AnalyserNode tap is written (spikes/jsdos/busytown-game.mjs splices an analyser in front of every node that connects to an AudioContext destination and samples RMS/peak every 200 ms) but its gate never ran to the point of a fair measurement, because it measures inside a location, and no location opens. CD-DA on tracks 2-14 therefore stays unevidenced — 'the emulator has audio support' is not 'the music played'.",
+      "by": "runtime-jsdos worker"
     }
   ],
   "knownIssues": [
@@ -79,12 +119,18 @@
     "1999 Simon & Schuster 'Busytown' remake and 1994 'How Things Work in Busytown' are different products; do not substitute."
   ],
   "references": [
-    "https://archive.org/metadata/msdos_Richard_Scarrys_Busytown_1993",
-    "https://archive.org/metadata/BusytownDOS",
+    "https://archive.org/advancedsearch.php?q=collection%3A(softwarelibrary)+AND+emulator_start%3A*IAFIX*",
     "https://archive.org/details/BusytownDOS",
-    "https://www.pcgamingwiki.com/wiki/Richard_Scarry%27s_Busytown_(1993)",
+    "https://archive.org/metadata/BusytownDOS",
+    "https://archive.org/metadata/msdos_Richard_Scarrys_Busytown_1993",
     "https://en.wikipedia.org/wiki/Richard_Scarry%27s_Busytown",
+    "https://github.com/caiiiycuk/js-dos/blob/8.xx/src/layers/controls/mouse/mouse-common.ts",
+    "https://github.com/caiiiycuk/js-dos/blob/8.xx/src/layers/controls/mouse/mouse-not-locked.ts",
+    "https://js-dos.com/mouse-locking.html",
     "https://www.dosbox.com/comp_list.php?letter=R&showID=4329",
-    "https://www.mobygames.com/game/1198/putt-putt-goes-to-the-moon/"
-  ]
+    "https://www.mobygames.com/game/1198/putt-putt-goes-to-the-moon/",
+    "https://www.pcgamingwiki.com/wiki/Richard_Scarry%27s_Busytown_(1993)"
+  ],
+  "blocker": "C4 blocked on mouse input: the emulator receives and forwards the clicks (measured), the guest does not act on them. Every click on the town map — Bruno's Deli, the Fire Station, the doctor, Busy Tunes, the tower, the Care House, the EXIT sign, the centre — with a single click, a 1.5 s hold and a double click, changed 0-1 % of the game area against a 0.5-0.6 % idle control, and the frame stayed the map (fingerprint distance 0.1-0.3).",
+  "nextStep": "Try the Microsoft mouse driver the README asks for (8.20a+) and a mouse-emulation mode DOSBox delivers position events in: `mouse_emulation=abs|integration` plus `autolock=true`/`setMouseCapture(true)` in the jsdos builder spec and src/runtime/jsdos.ts, re-running spikes/jsdos/busytown-input.mjs, which prints both the screen diff and the `wc-mouse-move`/`wc-mouse-button` messages so the two halves stay separable. Only then are the C4 audio gate (CD-DA tracks 2-14) and the C5 restart gate worth measuring."
 }
