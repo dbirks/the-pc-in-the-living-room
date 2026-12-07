@@ -506,7 +506,12 @@ class ScummvmGame implements RunningGame {
       return;
     }
     if (type === 'info') {
-      if (typeof data?.text === 'string') void logEvent('info', `ScummVM: ${data.text}`, { gameId: this.gameId });
+      if (typeof data?.text === 'string') {
+        // The engine prints crashes ("Aborted(...)", "...failed") on the same
+        // channel as chatter; a parent reading Diagnostics must see those as errors.
+        const level = /\babort|\bfail|\berror\b/i.test(data.text) ? 'error' : 'info';
+        void logEvent(level, `ScummVM: ${data.text}`, { gameId: this.gameId });
+      }
       return;
     }
     if (type === 'exited') {
