@@ -24,7 +24,7 @@
   color: #2b6cb0;
 }
 
-.admin button:not(.ui-bigbutton),
+.admin button:not(.ui-bigbutton):not(.ui-homebutton),
 .admin input,
 .admin select {
   font: inherit;
@@ -142,8 +142,8 @@
 /* ---------- buttons ---------- */
 /* Setup reuses these, and its root is .setup, so both containers qualify. */
 
-.admin button:not(.ui-bigbutton),
-.setup button:not(.ui-bigbutton),
+.admin button:not(.ui-bigbutton):not(.ui-homebutton),
+.setup button:not(.ui-bigbutton):not(.ui-homebutton),
 .admin .admin__button,
 .setup .admin__button {
   display: inline-flex;
@@ -160,15 +160,15 @@
   color: #1f2933;
 }
 
-.admin button:not(.ui-bigbutton):hover:not(:disabled),
-.setup button:not(.ui-bigbutton):hover:not(:disabled),
+.admin button:not(.ui-bigbutton):not(.ui-homebutton):hover:not(:disabled),
+.setup button:not(.ui-bigbutton):not(.ui-homebutton):hover:not(:disabled),
 .admin .admin__button:hover,
 .setup .admin__button:hover {
   background: #f3f4f6;
 }
 
-.admin button:not(.ui-bigbutton):disabled,
-.setup button:not(.ui-bigbutton):disabled {
+.admin button:not(.ui-bigbutton):not(.ui-homebutton):disabled,
+.setup button:not(.ui-bigbutton):not(.ui-homebutton):disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -616,4 +616,9 @@
 
 .settings__form {
   max-width: 360px;
+}
+
+/* The child's Home on the lock screen: no game underneath, so fully solid. */
+.admin .ui-homebutton {
+  opacity: 1;
 }

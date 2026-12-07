@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { isSetUp, unlock } from '../lib/auth';
+import { HomeButton } from '../ui/HomeButton';
 import './admin.css';
 
 interface LoginState {
@@ -51,6 +52,8 @@ export default function Login() {
 
   return (
     <div className="admin" data-testid="admin-login">
+      {/* A child who wandered in gets the same big round Home as everywhere else. */}
+      <HomeButton onPress={() => void navigate('/')} testId="login-home" />
       <div className="admin__narrow">
         <form className="admin__login-form" onSubmit={(event) => void submit(event)}>
           <h1 className="admin__h1">Grown-ups only</h1>
