@@ -49,9 +49,9 @@
     "executable": "BUSYTOWN.EXE"
   },
   "saves": {
-    "native": "unknown",
+    "native": "none",
     "location": null,
-    "notes": "No save-game or player-profile file exists in either Archive image (361-entry listing reviewed; only BT.PRE, 40 B, magic 'PREF' = sound/mouse preferences). Measured again 2026-07-09 by this run's Home gate: js-dos had not written anything into OPFS `jsdos/saves/` for this game (the directory was absent before the first Home), so a save/restart proof is still outstanding — it needs input first, because there is nothing to be at when the guest answers no click."
+    "notes": "No save-game or player-profile file exists in either Archive image, and measured again on 2026-12-07 the guest wrote nothing: after a Home, OPFS `jsdos/saves/` holds only `_opfs_games_busytown-1993_bundle_game.jsdos.changes`, 416 B, whose entries are four directory placeholders (`c/`, `c/Busytown/`, `c/Busytown/BUSYCD/`, `c/Busytown/CD/`) and no file at all — no native save, nothing dirty to restore. No save/load UI is reachable either: on its own the game shows the Paramount Interactive splash, then the version-1.3 title card, then the town map, and while no click answers nothing else can be opened (BT.PRE, 40 B, magic 'PREF', is a sound/mouse preference file, not a save). The app's Keep going path itself works and survives a browser restart — see the 2026-12-07 evidence — but for this title it re-boots to the town map rather than resuming a position."
   },
   "level": "C3",
   "evidence": [
@@ -63,21 +63,6 @@
     {
       "date": "2026-07-09",
       "what": "Listed both ZIPs remotely over HTTP Range requests (Python zipfile + partial download; no full media download): captured BUSYCD.BAT, IAFIX.BAT, dosbox.conf, BUSYTOWN.CUE (14 tracks), INSTALL.INI, README.TXT, BT.PRE hexdump.",
-      "by": "research-editions"
-    },
-    {
-      "date": "2026-07-09",
-      "what": "DOSBox compatibility DB entry 'Richard Scarry's Busytown - Novotrade (1993)' reports runnable/playable/supported on DOSBox 0.74-3, broken on 0.63.",
-      "by": "research-editions"
-    },
-    {
-      "date": "2026-07-09",
-      "what": "Read live Archive metadata for both items (identifiers, emulator hints, file sizes/sha1).",
-      "by": "research-editions"
-    },
-    {
-      "date": "2026-07-09",
-      "what": "Listed both ZIPs remotely over HTTP Range requests (Python zipfile + partial download; no full media download): captured BUSYCD/BUSYCD.BAT, IAFIX.BAT, dosbox.conf, BUSYTOWN.CUE (14 tracks), INSTALL.INI, README.TXT, BT.PRE hexdump.",
       "by": "research-editions"
     },
     {
@@ -109,6 +94,41 @@
       "date": "2026-12-07",
       "what": "Audio: not measured this round. The AnalyserNode tap is written (spikes/jsdos/busytown-game.mjs splices an analyser in front of every node that connects to an AudioContext destination and samples RMS/peak every 200 ms) but its gate never ran to the point of a fair measurement, because it measures inside a location, and no location opens. CD-DA on tracks 2-14 therefore stays unevidenced — 'the emulator has audio support' is not 'the music played'.",
       "by": "runtime-jsdos worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "Parent's walk, production build (`pnpm build` exit 0, `node server/serve.mjs --port 8742 --dir dist`), fresh profile ~/.cache/rl-work/busytown-mouse/profile: setup → Add games → Search 'Busytown' does NOT return this item in the first 30 hits (Archive ranks a Genesis soundtrack and VHS ads above it — docs/screenshots/busytown-1993/21-search-busytown.png); the curated recipe installs from the Recommended tab: state 'done' in 47 s, sha1-verified, approved, tile on the shelf (20/23/24/25-*.png). Disk before 4.6 G free, after 4.4 G (the profile held the 371 MB source plus a 371 MB bundle).",
+      "by": "busytown-mouse worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "Two corrections that had to land before any number meant anything. (a) The clip is the CANVAS box, not the viewport: `.child-stage` is 4:3 (src/child/child.css), so in a 1280x800 window the picture is 1066.66x800 at x=106.67 and the bars are the page behind it (spikes/busytown-mouse/geometry.mjs). Aiming at viewport fractions misses by up to 8 %, and the wire shows the runtime maps through the canvas box: an aim of 0.70 of the viewport reached the emulator as `wc-mouse-move x=0.7400`. (b) A screenshot can be caught mid-paint on this box — five grabs of one still map measured mean 205, 165, 20, 178, 178, a near-black frame with nothing to cause it — so every measurement frame in spikes/busytown-mouse/run.mjs is now the brightest of four grabs 450 ms apart and the four means are kept. Screens are told apart by colour share, not brightness: title card 60-72 % warm yellow, town map 7.1-8.5 % yellow / 16.4 % green / 28.5 % blue (the reference 10-autoconfig-town-map.png is 8.4 %), Paramount splash 0 % green — 'bright and not yellow' once mistook that splash for the map, which is why an earlier pass of this worker reported a click on the map that had not happened.",
+      "by": "busytown-mouse worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "C4 still NOT met, measured on the settled town map (30-map.png, mean 141, warm-yellow 8.5 %) with trusted page.mouse clicks and an idle control over the same 3 s window on the same screen: idle 0.47 %; EXIT board (picture 0.845,0.85) 0.31 %; Bruno's Deli (0.695,0.635) 0.38 %; Fire Station (0.765,0.42) 0.38 %; Busytown tower (0.36,0.38) 0.38 % — every click UNDER its own idle control, mean 141→141 and yellow 8.5 % at 3 s, 8 s and 15 s: still the town map, nothing opened (31-34-click-*.png with their -8s/-15s pairs). Repeat session: idle 0.56 %, same three hotspots 0.32 / 0.25 / 0.31 % (~/.cache/rl-work/busytown-mouse/out/probe.json). Sweep session: idle 0.66 %, then eight keys (Enter 0.37, Space 0.40, ArrowLeft 0.43, ArrowRight 0.37, m 0.38, s 0.51, f 0.24 %), a 4x4 grid of 16 clicks (0.00-0.38 %), a 1.2 s hold on the deli (0.48 %) and a double click (0.31 %) — 1 of 26 probes beat idle+3 pp, and that one was Escape at 97.45 %, which is OUR 'Stop playing?' overlay (71-key-Escape-screen.png), not the game. 194 wc-mouse-* messages reached the emulator worker in that session and no guest-drawn cursor appeared at any hover (the only blobs were the helicopter's own animation, e.g. a 90x78 box at (767,68) for an aim at (373,240)).",
+      "by": "busytown-mouse worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "The title card is not evidence, re-measured with the correct clip: 60 s on it with nobody touching the mouse moved 80.02 % of the picture in one 3 s step and 79.98 % in total, from yellow 60 % to yellow 7.1 % — it advances by itself (~/.cache/rl-work/busytown-mouse/out/play.json titleIdle). 28-boot-screen.png is that card and 29b-title-8s.png the map after it, so a click 'on the title' cannot be credited.",
+      "by": "busytown-mouse worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "Positive control in the same build, same profile, minutes later: our own `public/fixtures/dos-mouse.zip` installed through the app's 'From this computer' tab answered all three aimed taps — the guest's own stdout reads `MOUSEFIX PRESS col=009E row=003B`, `col=013E row=0063`, `col=01DE row=008B` for aims (0.25,0.3), (0.5,0.5), (0.75,0.7), a block is painted at each and the guest's arrow cursor is visible at the last (91/92/93-control-click.png, ~/.cache/rl-work/busytown-mouse/out/control.json). So ADR 0014's absolute path is alive today through the shipped app, and it is Busytown that does not answer.",
+      "by": "busytown-mouse worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "Recipe-level launch keys, applied to the installed game's stored launch config through IndexedDB (exactly what the builder writes there, so no file under src/ was touched) and re-measured on the town map, four hotspots each, same idle control: `pointerForward:'jsdos'` 0/4 (max 0.53 % against idle 0.67 %), `pointerForward:'captured'` (which is how the builder sets `mouseCapture:true` and `[sdl] autolock=true`) 0/4 and `document.pointerLockElement` stayed null throughout, so that mode could not engage in a headless run at all and its result is inconclusive rather than negative, `pointerForward:'relative'` + `pointerScale:2` 0/4 (max 0.38 % against idle 0.48 %), and the shipped default `pointerForward:'absolute'` 0/4 as a check that patching itself changed nothing (~/.cache/rl-work/busytown-mouse/out/keytest-*.json). `mouseEmulation` was NOT tried: `strings` on the vendored wasm shows `mouse_emulation` exists only in wdosbox-x.wasm, not in the wdosbox.wasm this bundle runs (backend dosbox, per the 2026-12-07 rebuild evidence), so the key is inert here; switching backend to dosboxX would also move the CD handling onto the path docs/adr/0017 documents as unresolved for these dumps.",
+      "by": "busytown-mouse worker"
+    },
+    {
+      "date": "2026-12-07",
+      "what": "Save and restart. Home → shelf → tap tile → 'Get ready' with a real snapshot thumbnail (40d-get-ready.png) → 'Keep going': the guest first paints the title card AGAIN (40a-keep-going-screen.png, mean 178, warm-yellow 72.2 %), and 12 s later the town map, fingerprint distance 0.03 from the map the child left and 0.17 from the exact pre-Home frame (40-keep-going.png) — i.e. the child is back at the town map because that is where a fresh boot lands, not because a position was restored. Full browser close and reopen of the same profile: shelf intact, 'Get ready' again (41-get-ready-after-restart.png), 'Keep going' → title card again (41a-after-restart-screen.png) → town map, fingerprint distance 0.02 (41-after-restart.png). The changes archive behind it is 416 B holding four directory entries and no file (~/.cache/rl-work/busytown-mouse/out/restart.json), which is the disk-level confirmation that the game saves nothing.",
+      "by": "busytown-mouse worker"
     }
   ],
   "knownIssues": [
@@ -116,7 +136,10 @@
     "Sound-card auto-detect in DOSSETUP can hang the machine (README).",
     "Video board blacklist in README (ATI Graphics Pro Turbo, Diamond Viper/Weitek, Matrox MGA, Orchid ProDesigner II).",
     "Mouse sensitivity complaints in Archive item reviews.",
-    "1999 Simon & Schuster 'Busytown' remake and 1994 'How Things Work in Busytown' are different products; do not substitute."
+    "1999 Simon & Schuster 'Busytown' remake and 1994 'How Things Work in Busytown' are different products; do not substitute.",
+    "'Busytown' is not a findable query: the Archive search tab's first 30 hits for that word do not include this item (21-search-busytown.png), so the curated recipe on the Recommended tab is the only working path for a parent.",
+    "'Busytown' is not a findable query: this item is not in the first 30 Archive hits for that word (21-search-busytown.png), so the curated recipe on the Recommended tab is the only path a parent can actually take.",
+    "'Busytown' is not a findable query: this item is not in the first 30 Archive hits for that word (21-search-busytown.png), so the curated card on the Recommended tab is the only path a parent can actually take."
   ],
   "references": [
     "https://archive.org/advancedsearch.php?q=collection%3A(softwarelibrary)+AND+emulator_start%3A*IAFIX*",
@@ -131,6 +154,6 @@
     "https://www.mobygames.com/game/1198/putt-putt-goes-to-the-moon/",
     "https://www.pcgamingwiki.com/wiki/Richard_Scarry%27s_Busytown_(1993)"
   ],
-  "blocker": "C4 blocked on mouse input: the emulator receives and forwards the clicks (measured), the guest does not act on them. Every click on the town map — Bruno's Deli, the Fire Station, the doctor, Busy Tunes, the tower, the Care House, the EXIT sign, the centre — with a single click, a 1.5 s hold and a double click, changed 0-1 % of the game area against a 0.5-0.6 % idle control, and the frame stayed the map (fingerprint distance 0.1-0.3).",
-  "nextStep": "Try the Microsoft mouse driver the README asks for (8.20a+) and a mouse-emulation mode DOSBox delivers position events in: `mouse_emulation=abs|integration` plus `autolock=true`/`setMouseCapture(true)` in the jsdos builder spec and src/runtime/jsdos.ts, re-running spikes/jsdos/busytown-input.mjs, which prints both the screen diff and the `wc-mouse-move`/`wc-mouse-button` messages so the two halves stay separable. Only then are the C4 audio gate (CD-DA tracks 2-14) and the C5 restart gate worth measuring."
+  "blocker": "C4: the town map ignores every input the shipped app can send. Measured 2026-12-07 through the real UI on a production build, aiming in canvas-box fractions so a click lands where the child sees it: four named hotspots 0.31-0.38 % at 3 s against a 0.47 % idle control, a 4x4 grid of 16 clicks 0.00-0.38 %, a 1.2 s hold 0.48 %, a double click 0.31 %, eight keys 0.24-0.51 %; mean 141 and warm-yellow 8.5 % unchanged at 3 s, 8 s and 15 s — still the town map, nothing opened. 194 wc-mouse-* messages reached the emulator worker in that session, so the plumbing is not the suspect: on the same build and profile our own dos-mouse fixture answered three aimed taps (guest stdout col=009E/013E/01DE) and ADR 0014 measured that same path within 1 px. `mouseCapture`/`captured` could not be judged headless (pointer lock never engaged) and `mouseEmulation` is a DOSBox-X-only key on a bundle that runs backend dosbox. C5 is separately blocked by the game itself: it has no save system, and its changes archive after Home holds four directory entries and no file.",
+  "nextStep": "One named experiment, then stop guessing at pointer modes: run the guest's own `DOSSETUP.EXE` — it is in the OTHER source, the 81 MB `BusytownDOS` hard-drive-shaped zip (C: = that zip tree, launcher `BUSYCD\\BUSYTOWN.EXE /pC:\\BUSYCD\\BT.PRE`) — through the app, since that setup program is where this title decides whether a mouse exists and `BT.PRE` (magic 'PREF') is where it remembers it; then re-measure with `node spikes/busytown-mouse/run.mjs --phase=play` (four hotspots plus the idle control). If a setup-run Busytown answers a click, the curated recipe needs a pre-seeded BT.PRE — which today needs builder support (`writes` is text-only), so it is a decision for the ADR 0014/0018 owner and not a click trick; if it still does not answer, the title stays C3 and off the shelf whatever the pointer mode. Cheap companion measurement on the way: extend fixtures/dos-mouse to print what INT 33h/07h-08h reports for a 640x480 guest, because the driver's 639x199 range is the one remaining mechanism that explains position events arriving while nothing on screen ever moves."
 }
