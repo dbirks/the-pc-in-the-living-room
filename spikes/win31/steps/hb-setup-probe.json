@@ -1,0 +1,7 @@
+[ {"wait":50000}, {"shot":"10-hb-setup-1", "desc":"first screen after the app launched d:\\setup"},
+  {"key":"Enter"}, {"wait":10000}, {"shot":"11-hb-setup-2", "desc":"after first Enter"},
+  {"key":"Enter"}, {"wait":30000}, {"shot":"12-hb-setup-3", "desc":"after second Enter / copying"},
+  {"key":"Enter"}, {"wait":20000}, {"shot":"13-hb-setup-4", "desc":"after third Enter"},
+  {"key":"Enter"}, {"wait":15000}, {"shot":"14-hb-desktop", "desc":"Program Manager or last dialog"},
+  {"changed":["10-hb-setup-1","14-hb-desktop"],"min":2},
+  {"home":true} ]

@@ -83,17 +83,68 @@ export const recipes: Recipe[] = [
     },
   },
   {
-    // Windows 3.1 CD-ROM title (ADR 0002, executed log in research/win31-playtest.md). C: is the disc's data area as the
-    // Archive.org `SOLARSYS_WIN` repack (SETUP.EXE at the root, MSBSOLAR/ media),
-    // D: is a folder-mounted Windows 3.1 tree (`emularity_win31`), and the
-    // `[autoexec]` hands over to that tree's own `RUNAPP.BAT`, which resets the
-    // INI files and starts `WIN <app>`. Verified boot + installer in
-    // spikes/win31/ (see research/win31-playtest.md); compat level is set from
-    // research/compatibility/msb-solar-system.json.
+    // The same item the Search tab offers (`recipeFromArchiveItem` on
+    // msdos_Richard_Scarrys_Busytown_1993), curated so a parent finds it without
+    // typing: identical source (name/size/sha1/md5 re-read live from
+    // https://archive.org/metadata/msdos_Richard_Scarrys_Busytown_1993 on
+    // 2026-12-07) and an identical `build` — one mount plus Archive's own
+    // `emulator_start`. That is deliberate: `Busytown/IAFIX.BAT` is not a program but a
+    // DOSBox `[autoexec]` fragment, and since commit d60fc87 the jsdos builder reads it
+    // out of the zip, roots C: at c/Busytown, imgmounts c/Busytown/CD/BUSYTOWN.CUE on D:
+    // and runs c/Busytown/BUSYCD/BUSYCD.BAT (tests/unit/jsdos-builder.test.ts
+    // "mounts the disc and runs BUSYCD.BAT for the generic Search recipe"). Writing the
+    // resolved mounts into this recipe instead would duplicate the builder's job and go
+    // stale; it is also what was measured to reach the town map (C3).
+    // compat copied from research/compatibility/busytown-1993.json: boots to the map, and
+    // every click probe at the town locations changed 0-1 % of the screen — no C4 yet.
+    id: 'busytown-1993',
+    title: 'Richard Scarry\'s Busytown',
+    edition:
+      "Richard Scarry's Busytown v1.3 (Novotrade / Paramount Interactive 1993, DOS CD-ROM) — Archive.org msdos_Richard_Scarrys_Busytown_1993",
+    year: 1993,
+    platform: 'DOS',
+    runtime: 'jsdos',
+    sources: [
+      {
+        identifier: 'msdos_Richard_Scarrys_Busytown_1993',
+        name: 'Richard_Scarrys_Busytown_1993.zip',
+        size: 371423676,
+        sha1: '4997dc98017326cd8bfc298450461bc26d9beaaf',
+        md5: 'aec1396d12ff54f7b3deb15ce49393fa',
+        role: 'game',
+      },
+    ],
+    build: {
+      mounts: [{ drive: 'C', source: 'Richard_Scarrys_Busytown_1993.zip' }],
+      start: 'Busytown/IAFIX.BAT',
+    },
+    coverFrom: 'msdos_Richard_Scarrys_Busytown_1993',
+    compat: {
+      level: 'C3',
+      saves: 'unknown',
+      summary: 'Starts; clicking not working yet',
+    },
+  },
+  {
+    // Archive.org `SOLARSYS_WIN` data area folder-mounted on D: as a real
+    // CD-ROM (`-t cdrom -label MSBSOLAR`). The imgmount-ISO alternative was tried
+    // first and REJECTED by evidence: both published `MSBSOLAR.iso` dumps
+    // (items MSBSOLAR and TheMagicSchoolBusExploresTheSolarSystem1994) carry
+    // corrupt root-directory pointers in their PVDs (root lba beyond end of
+    // file, big-endian mirror zero) and DOSBox-X aborts the wasm on mounting
+    // them (research/win31-playtest.md §7) — a broken-dump problem, not a
+    // js-dos bug. The folder cdrom at least boots, installs and persists; the
+    // media check on relaunch still fails, so the disc remains the open blocker.
+    // C: is the writable Windows tree (`emularity_win31`); Kids Setup installs
+    // to C:\MSKIDS and writes [Media] roots pointing at D:. A generated
+    // C:\W31APP.BAT (builder `writes`) replaces the archive's D:-hard-wired
+    // RUNAPP.BAT on C:, and `patches` moves the 386 paging file to the RAM
+    // drive (`imgmount r -t ram`) so WIN386.SWP never enters the save.
+    // compat level is set from research/compatibility/msb-solar-system.json.
     id: 'msb-solar-system',
     title: 'Magic School Bus: Solar System',
     edition:
-      'The Magic School Bus Explores the Solar System (Scholastic / Microsoft Mean Street, 1994) — Windows 3.1 CD-ROM data via Archive.org SOLARSYS_WIN',
+      'The Magic School Bus Explores the Solar System (Scholastic / Microsoft Mean Street, 1994) — Windows 3.1 CD-ROM via Archive.org MSBSOLAR (data ISO)',
     year: 1994,
     platform: 'Win3.1',
     runtime: 'jsdos',
@@ -117,17 +168,25 @@ export const recipes: Recipe[] = [
     ],
     build: {
       mounts: [
-        { drive: 'C', source: 'SOLARSYS.zip' },
-        { drive: 'D', source: 'win31_nonshell.zip' },
+        { drive: 'C', source: 'win31_nonshell.zip' },
+        { drive: 'D', source: 'SOLARSYS.zip', type: 'cdrom', label: 'MSBSOLAR' },
       ],
       backend: 'dosboxX',
       memsize: 16,
+      writes: [
+        {
+          path: 'c/W31APP.BAT',
+          text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
+        },
+      ],
+      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }] }],
       autoexec: [
-        'if exist c:\\mskids\\msbsolar\\msbsolar.exe d:\\runapp c:\\mskids\\msbsolar\\msbsolar.exe',
-        'if not exist c:\\mskids\\msbsolar\\msbsolar.exe d:\\runapp c:\\setup.exe',
+        'imgmount r -t ram -size 16384',
+        'if exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app c:\\mskids\\msbsolar\\msbsolar.exe',
+        'if not exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app d:\\setup',
       ],
     },
-    coverFrom: 'SOLARSYS_WIN',
+    coverFrom: 'MSBSOLAR',
     // Observed 2026-12-06 through this app: Windows 3.1 + Kids Setup + a completed install that
     // survives a full browser restart; the game then refuses to run (media drive check) and no
     // pointer input reaches a Windows guest in js-dos 8.5.4. research/win31-playtest.md, C3.
@@ -138,7 +197,9 @@ export const recipes: Recipe[] = [
     },
   },
   {
-    // Same Windows 3.1 shape as msb-solar-system, HUMANBODY_WIN repack.
+    // Same Windows 3.1 layout as msb-solar-system (Windows on C:, the disc's
+    // data area folder-mounted on D: as a labelled CD-ROM, paging file on the
+    // RAM drive), HUMANBODY_WIN repack.
     id: 'msb-human-body',
     title: 'Magic School Bus: Human Body',
     edition:
@@ -165,20 +226,86 @@ export const recipes: Recipe[] = [
     ],
     build: {
       mounts: [
-        { drive: 'C', source: 'HUMANBODY.zip' },
-        { drive: 'D', source: 'win31_nonshell.zip' },
+        { drive: 'C', source: 'win31_nonshell.zip' },
+        { drive: 'D', source: 'HUMANBODY.zip', type: 'cdrom', label: 'MSBHUMAN' },
       ],
       backend: 'dosboxX',
       memsize: 16,
+      writes: [
+        {
+          path: 'c/W31APP.BAT',
+          text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
+        },
+      ],
+      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }] }],
       autoexec: [
-        'if exist c:\\mskids\\msbhuman\\msbhuman.exe d:\\runapp c:\\mskids\\msbhuman\\msbhuman.exe',
-        'if not exist c:\\mskids\\msbhuman\\msbhuman.exe d:\\runapp c:\\setup.exe',
+        'imgmount r -t ram -size 16384',
+        'if exist c:\\mskids\\msbhuman\\msbhuman.exe c:\\w31app c:\\mskids\\msbhuman\\msbhuman.exe',
+        'if not exist c:\\mskids\\msbhuman\\msbhuman.exe c:\\w31app d:\\setup',
       ],
     },
     coverFrom: 'HUMANBODY_WIN',
     // Recipe shape is proven on msb-solar-system; this title was deliberately not installed
     // (198 MB) while the pointer-input blocker in research/win31-playtest.md §4a still stands.
     compat: { level: 'C1', saves: 'unknown', summary: 'Not tested yet' },
+  },
+  {
+    // Math Blaster Ages 4-6 (Mindscape 1996, Win 3.1 binary MBJR.EXE). The retail
+    // disc is a loose single MODE2/2352 .bin whose name contains spaces and
+    // parentheses — the builder's first job (research/win31-playtest.md §6): the
+    // `as` rename stores it 8.3-safe as `d/MB46.BIN`, and this fork's LoadIsoFile
+    // probes the stride of a lone .bin (cdrom_image.cpp L1030-1043: 2048, 2352
+    // mode1, 2336/2352 mode2, 2448), so `imgmount … -t cdrom` mounts it without
+    // its .cue at all — the cue sheet is a js-dos bug we do not need here
+    // (js-dos #433). Windows 3.1 on C: like the MSB titles.
+    id: 'math-blaster-4-6',
+    title: 'Math Blaster for 1st Grade',
+    edition:
+      'Math Blaster Ages 4-6 (Mindscape 1996, Windows 3.1 CD-ROM) — retail disc via Archive.org math-blaster-ages-4-6',
+    year: 1996,
+    platform: 'Win3.1',
+    runtime: 'jsdos',
+    sources: [
+      {
+        identifier: 'math-blaster-ages-4-6',
+        name: 'Math Blaster - Ages 4-6 (USA).bin',
+        size: 302963472,
+        sha1: '25a5f249a1bc88d1117248c238b591cf5c8f78cd',
+        md5: '2ee1b35cf9dd8616685d74a6b70f52af',
+        role: 'cd',
+      },
+      {
+        identifier: 'emularity_win31',
+        name: 'win31_nonshell.zip',
+        size: 2799978,
+        sha1: '28a5a7afeb51f492cb47dd349a49ea8264e13272',
+        md5: '1a975bce9d353fc9456fb3312061cd90',
+        role: 'os',
+      },
+    ],
+    build: {
+      mounts: [
+        { drive: 'C', source: 'win31_nonshell.zip' },
+        { drive: 'D', source: 'Math Blaster - Ages 4-6 (USA).bin', as: 'MB46.BIN', iso: 'd/MB46.BIN' },
+      ],
+      backend: 'dosboxX',
+      memsize: 16,
+      writes: [
+        {
+          path: 'c/W31APP.BAT',
+          text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
+        },
+      ],
+      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }] }],
+      autoexec: [
+        'imgmount r -t ram -size 16384',
+        'if exist c:\\mbjr\\mbjr.exe c:\\w31app c:\\mbjr\\mbjr.exe',
+        'if not exist c:\\mbjr\\mbjr.exe c:\\w31app d:\\setup',
+      ],
+    },
+    // Not installed yet: the recipe only builds since the imgmount/`as` fix; see
+    // research/compatibility/math-blaster-4-6.json for what has actually been run.
+    compat: { level: 'C1', saves: 'unknown', summary: 'Recipe builds with the quoted/as imgmount; not run yet' },
   },
 ];
 

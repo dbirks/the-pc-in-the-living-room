@@ -15,6 +15,7 @@
  */
 import { beforeEach, beforeAll, describe, expect, it } from 'vitest';
 import { deflateSync, strToU8, unzipSync } from 'fflate';
+import { getRecipe } from '../../src/catalog/recipes';
 import type { Recipe } from '../../src/catalog/types';
 import { __resetMemoryOpfs, __setOpfsBackend, readFile, writeFile } from '../../src/lib/opfs';
 import {
@@ -25,6 +26,8 @@ import {
   jsdosBuilder,
   matchBundlePath,
   parseJsdosBuild,
+  quoteMountArg,
+  applyIniPatches,
   readZipIndex,
   resolveBuildSpec,
   startLines,
@@ -242,6 +245,34 @@ describe('dosboxConf', () => {
     expect(dosboxConf({ mounts: [{ drive: 'C', source: 'a.zip' }], autolock: true })).toContain('autolock=true');
   });
 
+  it('carries the mouse keys of ADR 0014 into [sdl]', () => {
+    // The default is what a DOS game wants: no capture, no mouse_emulation line
+    // (DOSBox-X's default turns our absolute events into mickey deltas), and the
+    // runtime forwards the pointer itself.
+    const plain = dosboxConf({ mounts: [{ drive: 'C', source: 'a.zip' }] });
+    expect(plain).toContain('autolock=false');
+    expect(plain).toContain('sensitivity=100');
+    expect(plain).not.toContain('mouse_emulation');
+    // A Windows guest needs the captured path, and asking for it turns autolock on
+    // because that is the key js-dos itself reads to enter pointer lock.
+    const win = dosboxConf({
+      mounts: [{ drive: 'C', source: 'a.zip' }],
+      pointerForward: 'captured',
+      mouseEmulation: 'ps2',
+      sensitivity: 400,
+    });
+    expect(win).toContain('autolock=true');
+    expect(win).toContain('mouse_emulation=ps2');
+    expect(win).toContain('sensitivity=100'); // clamped: 400 is not a usable sensitivity
+  });
+
+  it('parses the mouse keys and refuses nonsense', () => {
+    expect(parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], pointerForward: 'captured' }).pointerForward).toBe('captured');
+    expect(parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], mouseEmulation: 'integration' }).mouseEmulation).toBe('integration');
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], mouseEmulation: 'magic' })).toThrow(/mouseEmulation/);
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], pointerForward: 'nope' })).toThrow(/pointerForward/);
+  });
+
   it('appends curated autoexec lines before the start command', () => {
     const lines = autoexecLines({
       mounts: [{ drive: 'C', source: 'a.zip' }],
@@ -274,6 +305,9 @@ describe('jsdosBuilder.build', () => {
       bundlePath: 'games/unit-game/bundle/game.jsdos',
       bundleUrl: '/opfs/games/unit-game/bundle/game.jsdos',
       backend: 'dosbox',
+      // ADR 0014: what src/runtime/jsdos.ts does with the child's pointer.
+      pointerForward: 'absolute',
+      mouseCapture: false,
     });
     const bundle = await bundleOf('unit-game');
     expect(bundle.bytes.length).toBe(built.sizeBytes);
@@ -694,5 +728,246 @@ describe('jsdosBuilder.build with a CD inside the zip', () => {
     expect(conf.filter((line) => line.startsWith('imgmount'))).toEqual([]);
     expect(conf).toContain('echo curated');
     expect(conf).toContain('dosbox.conf');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// quoting, renames, generated files and INI patches (research/win31-playtest.md §6)
+// ---------------------------------------------------------------------------
+
+describe('mount line quoting', () => {
+  it('quotes imgmount image paths with blanks or parentheses', () => {
+    const lines = autoexecLines({
+      mounts: [{ drive: 'D', source: 'disc.bin', iso: 'd/Math Blaster - Ages 4-6 (USA).bin' }],
+    });
+    expect(lines).toContain('imgmount d "d/Math Blaster - Ages 4-6 (USA).bin" -t cdrom');
+  });
+
+  it('quotes folder paths that need it and leaves 8.3-clean ones bare', () => {
+    expect(autoexecLines({ mounts: [{ drive: 'C', source: 'a.zip' }] })).toContain('mount c c');
+    expect(autoexecLines({ mounts: [{ drive: 'C', source: 'a.zip', path: 'c/Game Files (1)' }] })).toContain(
+      'mount c "c/Game Files (1)"',
+    );
+    expect(autoexecLines({ mounts: [{ drive: 'C', source: 'a.zip', path: 'c/Busytown' }] })).toContain('mount c c/Busytown');
+  });
+
+  it('emits the cdrom volume label', () => {
+    expect(
+      autoexecLines({ mounts: [{ drive: 'D', source: 'disc.zip', type: 'cdrom', label: 'MSBSOLAR' }] }),
+    ).toContain('mount d d -t cdrom -label MSBSOLAR');
+    expect(
+      autoexecLines({ mounts: [{ drive: 'D', source: 'disc.zip', type: 'cdrom', label: 'MSEO 101' }] }),
+    ).toContain('mount d d -t cdrom -label "MSEO 101"');
+  });
+
+  it('quoteMountArg passes DOS-safe paths through and refuses embedded quotes', () => {
+    expect(quoteMountArg('d/MB46.BIN')).toBe('d/MB46.BIN');
+    expect(quoteMountArg('d/a b.iso')).toBe('"d/a b.iso"');
+    expect(() => quoteMountArg('d/ev"il.bin')).toThrow(/cannot quote/);
+  });
+});
+
+describe('parseJsdosBuild with the Win 3.1 layout keys', () => {
+  it('accepts as, label, writes and patches', () => {
+    const spec = parseJsdosBuild({
+      mounts: [
+        { drive: 'C', source: 'win31.zip' },
+        { drive: 'D', source: 'disc.zip', type: 'cdrom', label: 'MSBSOLAR' },
+        { drive: 'E', source: 'Math Blaster - Ages 4-6 (USA).bin', as: 'MB46.BIN', iso: 'd/MB46.BIN' },
+      ],
+      writes: [{ path: 'c/W31APP.BAT', text: '@echo off\r\n' }],
+      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }] }],
+    });
+    expect(spec.mounts[1]).toEqual({ drive: 'D', source: 'disc.zip', type: 'cdrom', label: 'MSBSOLAR' });
+    expect(spec.mounts[2]).toEqual({ drive: 'E', source: 'Math Blaster - Ages 4-6 (USA).bin', as: 'MB46.BIN', iso: 'd/MB46.BIN' });
+    expect(spec.writes).toEqual([{ path: 'c/W31APP.BAT', text: '@echo off\r\n' }]);
+    expect(spec.patches?.[0]?.set).toEqual([{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }]);
+  });
+
+  it('rejects a rename with blanks, a rename on a zip, a label on an image mount and a bad label', () => {
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a.bin', as: 'MY BIN.BIN' }] })).toThrow(/8.3-safe/);
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a.zip', as: 'A.BIN' }] })).toThrow(/not a zip|plain files/);
+    expect(() =>
+      parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a.bin', label: 'X', iso: 'c/a.bin' }] }),
+    ).toThrow(/folder-mounted cdrom|only/);
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a.zip', label: 'too long label!' }] })).toThrow(/volume label/);
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a.zip' }], writes: [{ path: 'no-folder', text: '' }] })).toThrow(
+      /drive folder/,
+    );
+  });
+});
+
+describe('applyIniPatches', () => {
+  it('rewrites the assignment in place, keeping the section and the CRLFs', () => {
+    const ini = '[386Enh]\r\nPagingFile=D:\\WINDOWS\\WIN386.SWP\r\nMaxPagingFileSize=61440\r\n';
+    expect(applyIniPatches(ini, [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }])).toBe(
+      '[386Enh]\r\nPagingFile=R:\\WIN386.SWP\r\nMaxPagingFileSize=61440\r\n',
+    );
+  });
+
+  it('matches the key case-insensitively and leaves the text alone when the key is absent', () => {
+    const ini = '[Boot]\nmouse.drv=mouse.drv\n';
+    expect(applyIniPatches(ini, [{ key: 'PAGINGFILE', value: 'x' }])).toBe(ini);
+    expect(applyIniPatches('[386Enh]\n  pagingfile =D:\\a\r\n', [{ key: 'PagingFile', value: 'R:\\b' }])).toBe(
+      '[386Enh]\nPagingFile=R:\\b\r\n',
+    );
+  });
+});
+
+describe('the launch config the runtime reads (ADR 0014)', () => {
+  const com = makeZip([{ name: 'HELLO.COM', content: '\xc3', method: 0 }]);
+
+  it('defaults to absolute pointer forwarding and no capture', async () => {
+    await stageSource('unit-game', 'hello.zip', com);
+    const built = await jsdosBuilder.build(
+      'unit-game',
+      recipeFor({ mounts: [{ drive: 'C', source: 'hello.zip' }], start: 'HELLO.COM' }, { 'hello.zip': com.length }),
+    );
+    expect(built.launch['pointerForward']).toBe('absolute');
+    expect(built.launch['mouseCapture']).toBe(false);
+    expect((await bundleOf('unit-game')).conf).toContain('autolock=false');
+  });
+
+  it('says captured when the recipe asks for a captured pointer', async () => {
+    await stageSource('unit-game', 'hello.zip', com);
+    const built = await jsdosBuilder.build(
+      'unit-game',
+      recipeFor(
+        {
+          mounts: [{ drive: 'C', source: 'hello.zip' }],
+          start: 'HELLO.COM',
+          pointerForward: 'captured',
+          mouseEmulation: 'ps2',
+        },
+        { 'hello.zip': com.length },
+      ),
+    );
+    expect(built.launch['pointerForward']).toBe('captured');
+    expect(built.launch['mouseCapture']).toBe(true);
+    const conf = (await bundleOf('unit-game')).conf;
+    expect(conf).toContain('autolock=true');
+    expect(conf).toContain('mouse_emulation=ps2');
+  });
+});
+
+describe('jsdosBuilder.build with the Win 3.1 builder keys', () => {
+  it('stores a plain disc image under the 8.3 name the recipe asks for', async () => {
+    const bin = new Uint8Array([0x00, 0xff, 0xff, 0xff, 0x01]);
+    await stageSource('unit-game', 'Math Blaster - Ages 4-6 (USA).bin', bin, 'application/octet-stream');
+    const win = makeZip([{ name: 'WINDOWS/WIN.EXE', content: 'MZ' }]);
+    await stageSource('unit-game', 'win31.zip', win);
+    await jsdosBuilder.build(
+      'unit-game',
+      recipeFor(
+        {
+          mounts: [
+            { drive: 'C', source: 'win31.zip' },
+            {
+              drive: 'D',
+              source: 'Math Blaster - Ages 4-6 (USA).bin',
+              as: 'MB46.BIN',
+              iso: 'd/MB46.BIN',
+            },
+          ],
+        },
+        { 'Math Blaster - Ages 4-6 (USA).bin': bin.length, 'win31.zip': win.length },
+      ),
+    );
+    const bundle = await bundleOf('unit-game');
+    expect(bundle.names).toContain('d/MB46.BIN');
+    expect(Array.from(unzipSync(bundle.bytes)['d/MB46.BIN'] ?? [])).toEqual(Array.from(bin));
+    // The generated line needs no quoting once the file is stored 8.3-safe.
+    expect(autoexecOf(bundle.conf)).toContain('imgmount d d/MB46.BIN -t cdrom');
+  });
+
+  it('adds generated files, and a write replaces a packed entry of the same name', async () => {
+    const zip = makeZip([
+      { name: 'runapp.bat', content: '@echo off\r\ncopy d:\\iniback\\*.* d:\\windows\\\r\n' },
+      { name: 'WINDOWS/WIN.EXE', content: 'MZ' },
+    ]);
+    await stageSource('unit-game', 'game.zip', zip);
+    await jsdosBuilder.build(
+      'unit-game',
+      recipeFor(
+        {
+          mounts: [{ drive: 'C', source: 'game.zip' }],
+          writes: [
+            { path: 'c/runapp.bat', text: '@echo off\r\ncopy c:\\iniback\\*.* c:\\windows\\\r\n' },
+            { path: 'r/KEEP.000', text: '' },
+          ],
+        },
+        { 'game.zip': zip.length },
+      ),
+    );
+    const bundle = await bundleOf('unit-game');
+    // exactly one c/runapp.bat, and it is ours
+    expect(bundle.names.filter((name) => name.toLowerCase() === 'c/runapp.bat')).toEqual(['c/runapp.bat']);
+    expect(new TextDecoder().decode(unzipSync(bundle.bytes)['c/runapp.bat'])).toContain('c:\\iniback');
+    // the ram-drive folder exists so `mount r r -t ram:…` has something to mount
+    expect(bundle.names).toEqual(expect.arrayContaining(['r/', 'r/KEEP.000']));
+  });
+
+  it('patches a packed INI entry in place while planning', async () => {
+    const systemIni =
+      '[boot]\r\ndisplay.drv=SVGA256.DRV\r\n\r\n[386Enh]\r\ndisplay=VDDSVGA.386\r\nPagingFile=D:\\WINDOWS\\WIN386.SWP\r\nMaxPagingFileSize=61440\r\n';
+    const zip = makeZip([
+      { name: 'iniback/SYSTEM.INI', content: systemIni, method: 8 },
+      { name: 'WINDOWS/WIN.EXE', content: 'MZ' },
+    ]);
+    await stageSource('unit-game', 'game.zip', zip);
+    await jsdosBuilder.build(
+      'unit-game',
+      recipeFor(
+        {
+          mounts: [{ drive: 'C', source: 'game.zip' }],
+          patches: [{ path: 'c/iniBack/system.ini', set: [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }] }],
+        },
+        { 'game.zip': zip.length },
+      ),
+    );
+    const patched = new TextDecoder().decode(unzipSync((await bundleOf('unit-game')).bytes)['c/iniback/SYSTEM.INI']);
+    expect(patched).toContain('PagingFile=R:\\WIN386.SWP\r\nMaxPagingFileSize=61440\r\n');
+    expect(patched).not.toContain('D:\\WINDOWS\\WIN386.SWP');
+    expect(patched).toContain('[386Enh]'); // the line was rewritten where it stood
+  });
+
+  it('keeps a curated single-mount spec with writes/patches away from CD auto-detection', async () => {
+    const zip = makeZip([{ name: 'CD/GAME.CUE', content: 'FILE "GAME.BIN" BINARY\r\n' }]);
+    await stageSource('unit-game', 'game.zip', zip);
+    const spec = await resolveBuildSpec(
+      'unit-game',
+      recipeFor(
+        { mounts: [{ drive: 'C', source: 'game.zip' }], writes: [{ path: 'c/RUN.BAT', text: 'game\r\n' }] },
+        { 'game.zip': zip.length },
+      ),
+    );
+    expect(spec.mounts.length).toBe(1); // no detected disc mount was appended
+    expect(spec.start).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// the curated Windows 3.1 recipes as the builder will really use them
+// ---------------------------------------------------------------------------
+
+describe('Win 3.1 recipe specs', () => {
+  it('msb-solar-system puts Windows on C:, the labelled disc on D: and the swap on the RAM drive', () => {
+    const spec = parseJsdosBuild(getRecipe('msb-solar-system')!.build);
+    expect(autoexecLines(spec)).toEqual(
+      expect.arrayContaining([
+        'mount c c',
+        'mount d d -t cdrom -label MSBSOLAR',
+        'imgmount r -t ram -size 16384',
+        'if exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app c:\\mskids\\msbsolar\\msbsolar.exe',
+        'if not exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app d:\\setup',
+      ]),
+    );
+    expect(spec.patches?.[0]?.path).toBe('c/INIBACK/SYSTEM.INI');
+    expect(spec.writes?.[0]?.path).toBe('c/W31APP.BAT');
+  });
+
+  it('math-blaster-4-6 imgmounts the renamed disc image without needing quotes', () => {
+    const spec = parseJsdosBuild(getRecipe('math-blaster-4-6')!.build);
+    expect(autoexecLines(spec)).toEqual(expect.arrayContaining(['mount c c', 'imgmount d d/MB46.BIN -t cdrom']));
   });
 });

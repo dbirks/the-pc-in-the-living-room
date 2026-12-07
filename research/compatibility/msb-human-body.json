@@ -49,7 +49,7 @@
   "runtime": {
     "candidate": "jsdos-dosboxx",
     "guestOs": "Win3.1",
-    "notes": "Same 'Band' runtime family as Ocean/Earth: 16-bit Windows 3.1 app that must be installed to a fixed hard drive with the disc in the CD-ROM drive. DOSBox-X integrated DOS + Windows 3.1 is the documented route; js-dos Sockdrive/Win9x is the alternative if the disc is run under Win95."
+    "notes": "Boots to its own Setup through the app's pipeline on the re-laid recipe (see evidence 2026-12-07). Windows 3.1 in 386 mode, disc on D: as a labelled CD-ROM, paging file on a RAM drive. Blocked past the wizard by the click-only setup + the pointer-input blocker in research/win31-playtest.md §4a/§7e."
   },
   "install": {
     "steps": [
@@ -66,7 +66,7 @@
     "location": "C:\\MSKIDS\\MSBHUMAN (Band.ini user= path; Berkeley-DB style bd#####.gvd/.pag/.str files)",
     "notes": "KB Q140768: quitting through the Quit bell / bus Exit / driver's-seat Exit automatically saves the current position; exactly ONE position is kept, restored by clicking the 'Resume Previous Game' token in the classroom, which disappears ~15 s after entering - quit and restart to get the token back. Alt+F4 or shortcut exits discard it. For a 7-8 year old this means: always exit via the in-game bell, and keep an emulator snapshot as the safety net."
   },
-  "level": "C1",
+  "level": "C2",
   "evidence": [
     {
       "date": "2026-07-09",
@@ -91,7 +91,12 @@
     {
       "date": "2026-12-06",
       "by": "win31-playtest",
-      "what": "Recipe authored (`msb-human-body` in src/catalog/recipes.ts) with the layout proven on msb-solar-system the same day: HUMANBODY_WIN/HUMANBODY.zip 197,822,152 B (sha1 82333fa6dcb50bb86582381de57da9417a54e5cd) folder-mounted as C:, emularity_win31/win31_nonshell.zip as D:, backend dosboxX, and an autoexec that runs `d:\\runapp c:\\setup.exe` until C:\\MSKIDS\\MSBHUMAN\\MSBHUMAN.EXE exists. Disc contents range-read (1,971 entries; root SETUP.EXE, SCHED.DLL, BANDDLL.DLL, MIDIDLL.DLL, BAND.INI, DRIVERS/, KIDSCAT/, MSBHUMAN/; README.TXT: run D:\\setup from Program Manager, and the item's own description warns 'After testing the MIDI sounds \u2026 DO NOT CLICK' on the video test). NOT installed and NOT run: the pointer-input blocker found for Solar System (research/win31-playtest.md \u00a74a) applies before any Band-driven activity is reachable, so the 198 MB download was deliberately not spent. The autoexec's exe name is a guess \u2014 read C:\\MSKIDS from a real install before trusting it."
+      "what": "Recipe authored (`msb-human-body` in src/catalog/recipes.ts) with the layout proven on msb-solar-system the same day: HUMANBODY_WIN/HUMANBODY.zip 197,822,152 B (sha1 82333fa6dcb50bb86582381de57da9417a54e5cd) folder-mounted as C:, emularity_win31/win31_nonshell.zip as D:, backend dosboxX, and an autoexec that runs `d:\\runapp c:\\setup.exe` until C:\\MSKIDS\\MSBHUMAN\\MSBHUMAN.EXE exists. Disc contents range-read (1,971 entries; root SETUP.EXE, SCHED.DLL, BANDDLL.DLL, MIDIDLL.DLL, BAND.INI, DRIVERS/, KIDSCAT/, MSBHUMAN/; README.TXT: run D:\\setup from Program Manager, and the item's own description warns 'After testing the MIDI sounds … DO NOT CLICK' on the video test). NOT installed and NOT run: the pointer-input blocker found for Solar System (research/win31-playtest.md §4a) applies before any Band-driven activity is reachable, so the 198 MB download was deliberately not spent. The autoexec's exe name is a guess — read C:\\MSKIDS from a real install before trusting it."
+    },
+    {
+      "date": "2026-12-07",
+      "by": "win31-builder",
+      "what": "Installed through the app with the new Win 3.1 layout (Windows on C:, HUMANBODY.zip folder-mounted on D: as `-t cdrom -label MSBHUMAN`, RAM-drive paging file): first boot reaches Microsoft Kids Setup with Liz (docs/screenshots/msb-human-body/01-setup-liz-page1.png, 65 colours, setup PAINTS). This wizard variant is click-only — Enter×5 and Alt+N×4 changed 0% of pixels, unlike the Solar wizard which drives on Enter. No further progress without guest pointer input; the game-branch executable (c:\\mskids\\msbhuman\\msbhuman.exe) is still unverified."
     }
   ],
   "knownIssues": [
@@ -99,7 +104,7 @@
     "Animation codec/perf sensitive - the shipped CD even bundles S3/SVGA Windows 3.1 drivers, and the Archive note says the video test can hang the emulator run.",
     "Requires CD-ROM path match in Band.ini; a relocated drive letter breaks launch.",
     "One of the two available dumps is reported corrupt (magicschoolbusexploreshumanbody reviews).",
-    "BLOCKER (input, shared with msb-solar-system): no pointer events reach a Windows guest in js-dos 8.5.4 as configured \u2014 patches in research/win31-playtest.md \u00a74a.",
+    "BLOCKER (input, shared with msb-solar-system): no pointer events reach a Windows guest in js-dos 8.5.4 as configured — patches in research/win31-playtest.md §4a.",
     "Human Body's save behaviour (one resume slot on graceful exit, token expires ~15 s per the earlier research) is still unverified: needs the input blocker fixed to observe it."
   ],
   "references": [

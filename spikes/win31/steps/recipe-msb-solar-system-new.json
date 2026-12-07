@@ -1,0 +1,12 @@
+{
+  "mounts": [
+    { "drive": "C", "source": "win31_nonshell.zip" },
+    { "drive": "D", "source": "SOLARSYS.zip", "type": "cdrom", "label": "MSBSOLAR" }
+  ],
+  "memsize": 16,
+  "autoexec": [
+    "imgmount r -t ram -size 16384",
+    "if exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app c:\\mskids\\msbsolar\\msbsolar.exe",
+    "if not exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app d:\\setup"
+  ]
+}

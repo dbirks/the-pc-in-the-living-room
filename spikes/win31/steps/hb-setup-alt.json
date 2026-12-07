@@ -1,0 +1,8 @@
+[ {"shot":"10-hb-setup-1", "desc":"Kids Setup page 1 launched through the app"},
+  {"key":"Alt+n"}, {"wait":10000}, {"shot":"11-hb-setup-2", "desc":"after Alt+N (Next)"},
+  {"key":"Alt+n"}, {"wait":15000}, {"shot":"12-hb-setup-3", "desc":"installing"},
+  {"key":"Alt+n"}, {"wait":30000}, {"shot":"13-hb-setup-4", "desc":"copying / midi test"},
+  {"key":"Alt+n"}, {"wait":20000}, {"shot":"14-hb-setup-5", "desc":"after Next again"},
+  {"key":"Enter"}, {"wait":15000}, {"shot":"15-hb-desktop", "desc":"last page or Program Manager"},
+  {"changed":["10-hb-setup-1","15-hb-desktop"],"min":2},
+  {"home":true} ]

@@ -136,7 +136,12 @@
     {
       "date": "2026-12-06",
       "by": "win31-playtest",
-      "what": "Acquisition check for the Win 3.1 path (MBJR.EXE, 16-bit NE): **the app cannot install this title today.** Both inspectable sources are loose `.bin`+`.cue` pairs whose names contain spaces ('Math Blaster - Ages 4-6 (USA).bin' 302,963,472 B + .cue 118 B in item math-blaster-ages-4-6; same bytes in dson_Math_Blaster_Ages_4-6_Win31Mac_1997_Eng), and src/runtime/jsdos-builder.ts emits `imgmount d <path> -t cdrom` *unquoted* (autoexecLines), so a path with spaces parses as 'e/Math' + flags. The 1996 disc is only in 7z. The ISO that does exist (mb-46/MB_46.iso, 90,447,872 B, no spaces) has no 16-bit MBJR.EXE per C8, so it is a Win95-only artefact. Also checked for an Emularity-hinted repack: `dosbox_drive_d:[* TO *] AND math` returns no Math Blaster Jr item (it has NUMBER10_WIN, RR1_WIN, SEUSS_ABC_WIN \u2026). Windows 3.1 was NOT booted with this title, so C1 stands."
+      "what": "Acquisition check for the Win 3.1 path (MBJR.EXE, 16-bit NE): **the app cannot install this title today.** Both inspectable sources are loose `.bin`+`.cue` pairs whose names contain spaces ('Math Blaster - Ages 4-6 (USA).bin' 302,963,472 B + .cue 118 B in item math-blaster-ages-4-6; same bytes in dson_Math_Blaster_Ages_4-6_Win31Mac_1997_Eng), and src/runtime/jsdos-builder.ts emits `imgmount d <path> -t cdrom` *unquoted* (autoexecLines), so a path with spaces parses as 'e/Math' + flags. The 1996 disc is only in 7z. The ISO that does exist (mb-46/MB_46.iso, 90,447,872 B, no spaces) has no 16-bit MBJR.EXE per C8, so it is a Win95-only artefact. Also checked for an Emularity-hinted repack: `dosbox_drive_d:[* TO *] AND math` returns no Math Blaster Jr item (it has NUMBER10_WIN, RR1_WIN, SEUSS_ABC_WIN …). Windows 3.1 was NOT booted with this title, so C1 stands."
+    },
+    {
+      "date": "2026-12-07",
+      "by": "win31-builder",
+      "what": "Recipe added (`math-blaster-4-6`) with the retail bin as the sole CD source; builder now supports BOTH routes the §6 blocker named — quoted imgmount (`imgmount d \"d/Math Blaster - Ages 4-6 (USA).bin\" -t cdrom`) and the 8.3 rename (`as: 'MB46.BIN'`) — each covered by unit tests. Remote HTTP-range probe of the bin (no download): CD001 at 16*2352+24 confirms single-track MODE2/2352 that this fork's LoadIsoFile stride-probe accepts (cdrom_image.cpp L1030-1043), BUT the root-directory extent fields read as garbage (lba 1310754 in a 128,811-sector image, BE mirror zero) — the same corrupt-root signature that makes imgmounting the Solar ISO dumps abort the wasm. The 303 MB install was therefore not attempted this round: the disc dump gates it, not the builder."
     }
   ],
   "knownIssues": [
@@ -144,8 +149,8 @@
     "Do NOT confuse with the 1999-2002 'Math Blaster 1st/2nd/3rd/5th Grade' line (different product, Win98/ME era) or with Mega Math Blaster / Ages 6-9.",
     "32-bit Win95 guest means the DOSBox-X Windows 3.1 plan does not cover this title.",
     "CD contains Acrobat Reader; the print kit is irrelevant for a 7-year-old but adds install steps to skip.",
-    "BLOCKER (acquisition): to play MBJR.EXE the recipe needs the data track as an ISO (the cue declares a single MODE2/2352 track, so ISO 9660 extraction is lossless for play \u2014 no CD-DA on this disc) stored under a space-free name. Two routes: (a) one-line builder patch to quote the imgmount path \u2014 `imgmount d \"e/Math Blaster - Ages 4-6 (USA).bin\" -t cdrom`; (b) a `rename`/`as` field per mount so the recipe can pack the file as MB46.BIN. Route (a) is 1 line in autoexecLines; (b) is cleaner but touches the recipe schema.",
-    "BLOCKER (input, shared): pointer events do not reach a Windows guest \u2014 research/win31-playtest.md \u00a74a."
+    "BLOCKER (acquisition): to play MBJR.EXE the recipe needs the data track as an ISO (the cue declares a single MODE2/2352 track, so ISO 9660 extraction is lossless for play — no CD-DA on this disc) stored under a space-free name. Two routes: (a) one-line builder patch to quote the imgmount path — `imgmount d \"e/Math Blaster - Ages 4-6 (USA).bin\" -t cdrom`; (b) a `rename`/`as` field per mount so the recipe can pack the file as MB46.BIN. Route (a) is 1 line in autoexecLines; (b) is cleaner but touches the recipe schema.",
+    "BLOCKER (input, shared): pointer events do not reach a Windows guest — research/win31-playtest.md §4a."
   ],
   "references": [
     "https://archive.org/metadata/math-blaster-ages-4-6",

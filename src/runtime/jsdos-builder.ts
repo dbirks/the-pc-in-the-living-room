@@ -71,6 +71,21 @@ export interface JsdosMount {
    * their data off this drive, so without it they never get past the title.
    */
   iso?: string;
+  /**
+   * Store a plain-file (non-zip) source under this 8.3-safe name instead of the
+   * download's own file name: `Math Blaster - Ages 4-6 (USA).bin` → `MB46.BIN`.
+   * The retail Archive.org CD dumps carry spaces and parentheses in their file
+   * names, which the generated `imgmount` line would otherwise have to quote;
+   * renaming lets the recipe reference the image by a DOS-safe path (`iso`).
+   */
+  as?: string;
+  /**
+   * Volume label for `-label` (`-label MSBSOLAR`) on a folder-mounted CD-ROM.
+   * Only valid on a `cdrom` folder mount — an `iso`/cue image carries its own
+   * label. MSB-era titles that verify "their" disc compare it to the label the
+   * real CD-ROM reports, so the repack has to present the original one.
+   */
+  label?: string;
 }
 
 export interface JsdosBuildSpec {
@@ -85,8 +100,43 @@ export interface JsdosBuildSpec {
   backend?: 'dosbox' | 'dosboxX';
   /** `[sdl] autolock=` — true lets the game grab the mouse (default false: the Home button stays clickable). */
   autolock?: boolean;
+  /**
+   * `[sdl] mouse_emulation=` — a DOSBox-X only key (`dynamic`, `absolute`,
+   * `integration`, `ps2`). A PS/2 guest such as Windows 3.1 cannot use absolute
+   * pointing, and js-dos' own *Win 3.11* preset ships `integration`; that mode is
+   * measured (docs/adr/0014-jsdos-mouse.md) to hand a Windows guest **zero**
+   * mickeys per event, so the cursor never moves. Left unset for DOS: the default
+   * converts our absolute events into mickey deltas, which is the only shape a
+   * PS/2 driver can consume.
+   */
+  mouseEmulation?: 'dynamic' | 'absolute' | 'integration' | 'ps2';
+  /** `[sdl] sensitivity=` — 1 … 100, default 100. Scales mickeys per host pixel. */
+  sensitivity?: number;
+  /**
+   * How the *runtime* should feed the pointer. `absolute` (the default) forwards
+   * our own capture-phase handler; `jsdos` leaves the events to js-dos' mouse
+   * plugin; `captured` asks for pointer lock + relative mickeys (a Windows guest),
+   * which hides the child's cursor and needs Escape to get it back.
+   * Carried into the launch config; not a dosbox.conf key.
+   */
+  pointerForward?: 'absolute' | 'jsdos' | 'captured';
   /** Extra `[autoexec]` lines, appended after the generated ones. */
   autoexec?: string[];
+  /**
+   * Text files to (over)write in the packed tree, by bundle path
+   * (`c/W31APP.BAT`). Used to ship our own launcher batch — `[autoexec]` can
+   * not run `copy` (it aborts the rest of the block, research/win31-playtest.md
+   * §1), so resetting the Windows INI files needs a batch file in the tree.
+   * A write with the same name as a packed entry replaces it (case-insensitive).
+   */
+  writes?: { path: string; text: string }[];
+  /**
+   * Key/value patches applied to small text entries of a packed zip while it is
+   * planned (bundle path, e.g. `c/INIBACK/SYSTEM.INI`): every line that assigns
+   * `key` is rewritten to `key=value`, in place, so it stays inside its section.
+   * This is how `PagingFile=D:\WINDOWS\WIN386.SWP` moves off the CD drive.
+   */
+  patches?: { path: string; set: { key: string; value: string }[] }[];
 }
 
 /** Recipe or source we cannot build; the installer shows the message to the parent. */
@@ -129,6 +179,22 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
         throw new JsdosBuildError(`jsdos build.mounts[${drive}].${key} must be a string`);
       }
     }
+    const as = entry['as'];
+    if (typeof as === 'string' && SAFE_RENAME.test(as.trim())) {
+      if (source.toLowerCase().endsWith('.zip')) {
+        throw new JsdosBuildError(`jsdos mount ${drive} as only renames plain files, not the zip ${source}`);
+      }
+      mount.as = as.trim();
+    } else if (as !== undefined) {
+      throw new JsdosBuildError(`jsdos mount ${drive} as ${String(as)} is not an 8.3-safe file name`);
+    }
+    const label = entry['label'];
+    if (typeof label === 'string' && SAFE_LABEL.test(label.trim())) {
+      if (mount.iso !== undefined) throw new JsdosBuildError(`jsdos mount ${drive} label is only for a folder-mounted cdrom (an image carries its own)`);
+      mount.label = label.trim().toUpperCase();
+    } else if (label !== undefined) {
+      throw new JsdosBuildError(`jsdos mount ${drive} label ${String(label)} is not a valid volume label`);
+    }
     mounts.push(mount);
   }
 
@@ -148,11 +214,62 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
   if (backend === 'dosbox' || backend === 'dosboxX') spec.backend = backend;
   else if (backend !== undefined) throw new JsdosBuildError(`unknown jsdos backend ${String(backend)}`);
   if (typeof build['autolock'] === 'boolean') spec.autolock = build['autolock'];
+  const mouseEmulation = build['mouseEmulation'];
+  if (mouseEmulation === 'dynamic' || mouseEmulation === 'absolute'
+    || mouseEmulation === 'integration' || mouseEmulation === 'ps2') {
+    spec.mouseEmulation = mouseEmulation;
+  } else if (mouseEmulation !== undefined) {
+    throw new JsdosBuildError(`unknown jsdos mouseEmulation ${String(mouseEmulation)}`);
+  }
+  const sensitivity = build['sensitivity'];
+  if (typeof sensitivity === 'number' && Number.isFinite(sensitivity) && sensitivity > 0) {
+    spec.sensitivity = Math.min(100, Math.trunc(sensitivity));
+  } else if (sensitivity !== undefined && typeof sensitivity !== 'number') {
+    throw new JsdosBuildError('jsdos build.sensitivity must be a number');
+  }
+  const pointerForward = build['pointerForward'];
+  if (pointerForward === 'absolute' || pointerForward === 'jsdos' || pointerForward === 'captured') {
+    spec.pointerForward = pointerForward;
+  } else if (pointerForward !== undefined) {
+    throw new JsdosBuildError(`unknown jsdos pointerForward ${String(pointerForward)}`);
+  }
   const autoexec = build['autoexec'];
   if (Array.isArray(autoexec) && autoexec.every((line) => typeof line === 'string')) {
     spec.autoexec = autoexec as string[];
   } else if (autoexec !== undefined) {
     throw new JsdosBuildError('jsdos build.autoexec must be an array of strings');
+  }
+  const writes = build['writes'];
+  if (Array.isArray(writes)) {
+    spec.writes = writes.map((raw, index) => {
+      if (typeof raw !== 'object' || raw === null) throw new JsdosBuildError(`jsdos build.writes[${index}] is not an object`);
+      const write = raw as Record<string, unknown>;
+      if (typeof write['path'] !== 'string' || !SAFE_BUNDLE_PATH.test(write['path'].trim()) || !write['path'].trim().includes('/')) {
+        throw new JsdosBuildError(`jsdos build.writes[${index}].path must be a safe bundle path below a drive folder`);
+      }
+      if (typeof write['text'] !== 'string') throw new JsdosBuildError(`jsdos build.writes[${index}].text must be a string`);
+      return { path: write['path'].trim(), text: write['text'] };
+    });
+  } else if (writes !== undefined) {
+    throw new JsdosBuildError('jsdos build.writes must be an array');
+  }
+  const patches = build['patches'];
+  if (Array.isArray(patches)) {
+    spec.patches = patches.map((raw, index) => {
+      if (typeof raw !== 'object' || raw === null) throw new JsdosBuildError(`jsdos build.patches[${index}] is not an object`);
+      const patch = raw as Record<string, unknown>;
+      if (typeof patch['path'] !== 'string' || !SAFE_BUNDLE_PATH.test(patch['path'].trim())) {
+        throw new JsdosBuildError(`jsdos build.patches[${index}].path is not a safe bundle path`);
+      }
+      const set = patch['set'];
+      if (!Array.isArray(set) || set.length === 0 || !set.every((kv) => typeof kv === 'object' && kv !== null
+        && typeof (kv as Record<string, unknown>)['key'] === 'string' && typeof (kv as Record<string, unknown>)['value'] === 'string')) {
+        throw new JsdosBuildError(`jsdos build.patches[${index}].set must be a non-empty array of {key, value}`);
+      }
+      return { path: patch['path'].trim(), set: set as { key: string; value: string }[] };
+    });
+  } else if (patches !== undefined) {
+    throw new JsdosBuildError('jsdos build.patches must be an array');
   }
   return spec;
 }
@@ -181,22 +298,46 @@ export function startLines(start: string): string[] {
 
 /**
  * The `[autoexec]` block Emularity would have passed as `-c` arguments, for our
- * `mount <drive> <folder>` layout. Exported for the unit tests.
+ * `mount <drive> <folder>` layout. Paths containing blanks or shell metachars
+ * are double-quoted: DOSBox-X splits a mount line's arguments like a command
+ * line and honours `"…"` (wiki "Managing image files": *if there are any spaces
+ * in the host path or filename, you need to enclose it with quotes*; the fork's
+ * `StripWord`/`StripArg` in `src/misc/support.cpp` implement exactly that), so
+ * Archive's `Math Blaster - Ages 4-6 (USA).bin` survives as one argument.
+ * Exported for the unit tests.
  */
 const SAFE_BUNDLE_PATH = /^[A-Za-z0-9][A-Za-z0-9 ._%+-]*(\/[A-Za-z0-9][A-Za-z0-9 ._%+-]*)*$/;
+
+/** An 8.3-ish rename target for a packed file: no blanks, no quoting tricks. */
+const SAFE_RENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
+
+/** ISO 9660 volume label: up to 11 chars of A–Z, 0–9, space and hyphen. */
+const SAFE_LABEL = /^[A-Z0-9][A-Z0-9 -]{0,10}$/;
+
+/** Quote a mount/imgmount path only when an unquoted split would break it. */
+export function quoteMountArg(value: string): string {
+  if (/[^A-Za-z0-9._:/\\+-]/.test(value)) {
+    if (value.includes('"')) throw new JsdosBuildError(`cannot quote mount path ${value}`);
+    return `"${value}"`;
+  }
+  return value;
+}
 
 export function autoexecLines(spec: JsdosBuildSpec): string[] {
   const lines = ['echo off'];
   for (const mount of spec.mounts) {
     const drive = mount.drive.toLowerCase();
     const type = mount.type === 'cdrom' ? ' -t cdrom' : mount.type === 'floppy' ? ' -t floppy' : '';
+    const label = mount.label !== undefined
+      ? ` -label ${mount.label.includes(' ') ? `"${mount.label}"` : mount.label}`
+      : '';
     // A CD image inside the bundle is the only way to get the ISO 9660 layout
     // the game expects; a folder mount cannot stand in for it.
     if (mount.iso !== undefined) {
-      lines.push(`imgmount ${drive} ${mount.iso}${mount.type === 'floppy' ? '' : ' -t cdrom'}`);
+      lines.push(`imgmount ${drive} ${quoteMountArg(mount.iso)}${mount.type === 'floppy' ? '' : ' -t cdrom'}${label}`);
       continue;
     }
-    lines.push(`mount ${drive} ${mount.path ?? drive}${type}`);
+    lines.push(`mount ${drive} ${quoteMountArg(mount.path ?? drive)}${type}${label}`);
   }
   if (spec.autoexec?.length) lines.push(...spec.autoexec);
   if (spec.start) lines.push(...startLines(spec.start));
@@ -207,15 +348,21 @@ export function autoexecLines(spec: JsdosBuildSpec): string[] {
 export function dosboxConf(spec: JsdosBuildSpec): string {
   const memsize = spec.memsize ?? 16;
   const cycles = spec.cycles ?? 'auto';
-  const autolock = spec.autolock === true ? 'true' : 'false';
+  // A captured pointer is the only way a Windows guest sees the mouse, and it is
+  // also the mode where the child loses the cursor: `captured` turns autolock on,
+  // because that is the conf key js-dos itself reads to enter pointer lock.
+  const captured = spec.pointerForward === 'captured';
+  const autolock = spec.autolock === true || captured;
+  const sensitivity = Math.min(100, Math.max(1, Math.trunc(spec.sensitivity ?? 100)));
   return `[sdl]
-autolock=${autolock}
-fullscreen=false
+autolock=${autolock ? 'true' : 'false'}
+${spec.mouseEmulation === undefined ? '' : `mouse_emulation=${spec.mouseEmulation}
+`}fullscreen=false
 fulldouble=false
 fullresolution=original
 windowresolution=original
 output=surface
-sensitivity=100
+sensitivity=${sensitivity}
 waitonerror=true
 priority=higher,normal
 mapperfile=mapper-jsdos.map
@@ -953,10 +1100,42 @@ export function folderEntries(root: string, path: string, seen: Set<string>): Pe
   return out;
 }
 
+/** Rewrite `key=…` lines of an INI-style text in place (section-safe). */
+export function applyIniPatches(text: string, set: readonly { key: string; value: string }[]): string {
+  let out = text;
+  for (const kv of set) {
+    const pattern = new RegExp(`^[ \t]*${kv.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \t]*=.*$`, 'mi');
+    out = out.replace(pattern, (line) => `${kv.key}=${kv.value}${line.endsWith('\r') ? '\r' : ''}`);
+  }
+  return out;
+}
+
+/** Read a small zip entry as text (for patches), or null when it is not patchable. */
+async function readZipEntryText(file: File, entry: ZipEntry): Promise<string | null> {
+  if (entry.uncompressedSize > 64 * 1024 || entry.compressedSize > 64 * 1024) return null;
+  if (entry.method !== 0 && entry.method !== 8) return null;
+  const offset = await localDataOffset(file, entry);
+  const body = await readSlice(file, offset, entry.compressedSize);
+  if (body.length === 0) return null;
+  if (entry.method === 0) return new TextDecoder('utf-8', { fatal: false }).decode(body);
+  try {
+    return new TextDecoder('utf-8', { fatal: false }).decode(inflateSync(body));
+  } catch {
+    return null;
+  }
+}
+
 /** A source file (zip or plain) planned into the drive folder of its mount. */
-async function planSource(file: File, drive: string, report: (done: number) => void): Promise<PendingEntry[]> {
+async function planSource(
+  file: File,
+  drive: string,
+  report: (done: number) => void,
+  rename?: string,
+  patches?: readonly { path: string; set: readonly { key: string; value: string }[] }[],
+): Promise<PendingEntry[]> {
   if (!file.name.toLowerCase().endsWith('.zip')) {
-    // A plain file (an .exe, a .bin, an image) is stored as-is under the drive.
+    // A plain file (an .exe, a .bin, an image) is stored as-is under the drive,
+    // or under the recipe's 8.3-safe `as` name when it gives one.
     const crc = new Crc32();
     let done = 0;
     while (done < file.size) {
@@ -966,7 +1145,7 @@ async function planSource(file: File, drive: string, report: (done: number) => v
       done += chunk.length;
       report(done);
     }
-    const path = safeEntryPath(file.name);
+    const path = rename ?? safeEntryPath(file.name);
     if (path === null) throw new JsdosBuildError(`refusing to mount ${file.name} (unsafe name)`);
     return [
       ...folderEntries(drive, path, new Set<string>()),
@@ -1003,6 +1182,15 @@ async function planSource(file: File, drive: string, report: (done: number) => v
     }
     if (entry.compressedSize > U32_MAX || entry.uncompressedSize > U32_MAX) {
       throw new JsdosBuildError(`${file.name}/${entry.name} is larger than 4 GB`);
+    }
+    const patch = patches?.filter((candidate) => candidate.path.toLowerCase() === key);
+    if (patch !== undefined && patch.length > 0) {
+      const text = await readZipEntryText(file, entry);
+      if (text !== null) {
+        const set = patch.flatMap((one) => [...one.set]);
+        out.push(textEntry(name, applyIniPatches(text, set)));
+        continue; // patched text replaces the verbatim copy
+      }
     }
     out.push({
       name,
@@ -1054,8 +1242,16 @@ export async function resolveBuildSpec(gameId: string, recipe: Recipe): Promise<
   const spec = parseJsdosBuild(recipe.build);
   // A CD-ROM game's disc is usually *inside* the zip we downloaded, where the
   // item's file list cannot see it but the extracted tree can. A curated spec
-  // (two mounts, its own `iso`, `path` or `autoexec`) already says what it wants.
-  if (spec.mounts.length === 1 && spec.mounts[0]!.iso === undefined && spec.autoexec === undefined) {
+  // (two mounts, its own `iso`, `path`, `autoexec`, `writes` or `patches`) does
+  // not want a detected disc grafted on top of what it already declares.
+  if (
+    spec.mounts.length === 1 &&
+    spec.mounts[0]!.iso === undefined &&
+    spec.autoexec === undefined &&
+    spec.writes === undefined &&
+    spec.patches === undefined &&
+    spec.mounts.every((mount) => mount.as === undefined && mount.label === undefined)
+  ) {
     const probe = spec.mounts[0]!;
     if (probe.path === undefined) {
       try {
@@ -1083,14 +1279,21 @@ async function build(
   // Two mounts can share one download: a CD game's folder mount (C:) and its
   // image mount (D:) both come from the same zip, and copying 371 MB twice into
   // one bundle is how you get a 742 MB bundle that takes four minutes to boot.
+  // An image mount whose source no folder mount packs (a lone .bin, renamed to
+  // 8.3-safe `as` form) is packed under its own drive.
+  const packedByFolderMount = new Set(
+    spec.mounts.filter((mount) => mount.iso === undefined).map((mount) => mount.source),
+  );
+  const packsOwnSource = (mount: JsdosMount): boolean =>
+    mount.iso === undefined || !packedByFolderMount.has(mount.source);
   const packedFrom = new Set<string>();
   const packBytes = spec.mounts
-    .filter((mount) => mount.iso === undefined && !packedFrom.has(mount.source) && packedFrom.add(mount.source))
+    .filter((mount) => packsOwnSource(mount) && !packedFrom.has(mount.source) && packedFrom.add(mount.source))
     .reduce((sum, mount) => sum + sizeOf(mount.source), 0);
   let doneBytes = 0;
   let mountIndex = 0;
   for (const mount of spec.mounts) {
-    if (mount.iso !== undefined) continue; // an image inside another mount
+    if (!packsOwnSource(mount)) continue; // an image inside another mount
     if (packedFrom.has(mount.source) && planned.some((entry) => entry.name.startsWith(`${mount.drive}/`))) {
       continue; // same download, already planned under its own drive folder
     }
@@ -1108,10 +1311,33 @@ async function build(
     } catch (err) {
       throw new JsdosBuildError(`source file ${mount.source} is missing (${String(err)})`);
     }
-    planned.push(...(await planSource(file, mount.drive.toLowerCase(), report)));
+    planned.push(...(await planSource(file, mount.drive.toLowerCase(), report, mount.as, spec.patches)));
     doneBytes += fileSize;
   }
   if (planned.length === 0) throw new JsdosBuildError('nothing to pack: every mount is an image inside another mount');
+
+  // Generated files win over packed entries of the same (case-insensitive) name:
+  // a recipe can replace the archive's own `runapp.bat` with a batch that fits
+  // our drive layout, and add folders (e.g. an empty `r/` for `-t ram`) that
+  // DOSBox refuses to mount when they are missing from the extracted tree.
+  if (spec.writes?.length) {
+    const dirs = new Set<string>();
+    for (const entry of planned) {
+      if (entry.directory) dirs.add(entry.name.slice(0, -1));
+    }
+    for (const write of spec.writes) {
+      const lower = write.path.toLowerCase();
+      for (let index = planned.length - 1; index >= 0; index -= 1) {
+        const name = planned[index]!.name;
+        if (name.toLowerCase() === lower) planned.splice(index, 1);
+        else if (name.toLowerCase() === `${lower}/`) planned.splice(index, 1);
+      }
+      const parts = write.path.split('/');
+      const root = parts[0]!;
+      planned.push(...folderEntries(root, parts.slice(1).join('/'), dirs));
+      planned.push(textEntry(write.path, write.text));
+    }
+  }
 
   const configEntries: PendingEntry[] = [
     { name: '.jsdos/', directory: true, method: 0, crc: 0, compressedSize: 0, uncompressedSize: 0 },
@@ -1133,6 +1359,11 @@ async function build(
     bundlePath: `games/${gameId}/${BUNDLE_FILE}`,
     bundleUrl: url,
     backend: spec.backend ?? 'dosbox',
+    // What src/runtime/jsdos.ts does with the child's pointer, and what js-dos'
+    // own UI is allowed to do with it (ADR 0014). A recipe asks for
+    // `pointerForward: 'captured'` on a Windows guest; DOS games keep the default.
+    pointerForward: spec.pointerForward ?? 'absolute',
+    mouseCapture: spec.pointerForward === 'captured',
   };
   return { launch, sizeBytes: bundle.size };
 }

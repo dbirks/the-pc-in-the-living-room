@@ -56,13 +56,31 @@ for (const mount of spec.mounts) {
   if (file.toLowerCase().endsWith('.zip')) {
     for (const [name, bytes] of Object.entries(unzipSync(new Uint8Array(data)))) {
       if (bytes.length === 0 && name.endsWith('/')) continue;
-      addFile(`${drive}/${name}`, bytes);
+      const full = `${drive}/${name}`;
+      const patch = (spec.patches ?? []).filter((p) => p.path.toLowerCase() === full.toLowerCase());
+      if (patch.length > 0 && bytes.length <= 64 * 1024) {
+        let text = new TextDecoder('latin1').decode(bytes);
+        for (const kv of patch.flatMap((p) => p.set)) {
+          const pattern = new RegExp(`^[ \\t]*${kv.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \\t]*=.*$`, 'mi');
+          text = text.replace(pattern, (line) => `${kv.key}=${kv.value}${line.endsWith('\r') ? '\r' : ''}`);
+        }
+        addFile(full, new TextEncoder().encode(text));
+        continue;
+      }
+      addFile(full, bytes);
     }
   } else {
-    addFile(`${drive}/${nameOf(file)}`, new Uint8Array(data));
+    addFile(`${drive}/${mount.as ?? nameOf(file)}`, new Uint8Array(data));
   }
   entries[`${drive}/`] ??= new Uint8Array(0);
   console.log(`packed ${file} → ${drive}/ (${Object.keys(entries).length} entries so far)`);
+}
+for (const write of spec.writes ?? []) {
+  const lower = write.path.toLowerCase();
+  for (const name of Object.keys(entries)) if (name.toLowerCase() === `${lower}/`) delete entries[name];
+  delete entries[lower];
+  addFile(write.path, new TextEncoder().encode(write.text));
+  console.log(`wrote ${write.path}`);
 }
 function nameOf(p) {
   return p.slice(p.lastIndexOf('/') + 1);

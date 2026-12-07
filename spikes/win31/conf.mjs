@@ -22,17 +22,29 @@ export function startLines(start) {
   return out;
 }
 
+/** builder `quoteMountArg`: quote when a plain split would break the path. */
+export function quoteMountArg(value) {
+  if (/[^A-Za-z0-9._:/\\+-]/.test(value)) {
+    if (value.includes('"')) throw new Error(`cannot quote mount path ${value}`);
+    return `"${value}"`;
+  }
+  return value;
+}
+
 /** builder `autoexecLines`: mounts, then extra lines, then the start lines. */
 export function autoexecLines(spec) {
   const lines = ['echo off'];
   for (const mount of spec.mounts) {
     const drive = mount.drive.toLowerCase();
     const type = mount.type === 'cdrom' ? ' -t cdrom' : mount.type === 'floppy' ? ' -t floppy' : '';
+    const label = mount.label !== undefined
+      ? ` -label ${mount.label.includes(' ') ? `"${mount.label}"` : mount.label}`
+      : '';
     if (mount.iso !== undefined) {
-      lines.push(`imgmount ${drive} ${mount.iso}${mount.type === 'floppy' ? '' : ' -t cdrom'}`);
+      lines.push(`imgmount ${drive} ${quoteMountArg(mount.iso)}${mount.type === 'floppy' ? '' : ' -t cdrom'}${label}`);
       continue;
     }
-    lines.push(`mount ${drive} ${mount.path ?? drive}${type}`);
+    lines.push(`mount ${drive} ${quoteMountArg(mount.path ?? drive)}${type}${label}`);
   }
   if (spec.autoexec?.length) lines.push(...spec.autoexec);
   if (spec.start) lines.push(...startLines(spec.start));

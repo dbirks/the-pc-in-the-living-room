@@ -1,0 +1,1 @@
+[ { "until": "canvas", "timeout": 120000 }, { "wait": 45000 }, { "shot": "01-winboot" } ]

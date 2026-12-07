@@ -365,3 +365,153 @@ NOTES: Windows 3.1 boots, installs and persists THROUGH THE APP (first time in t
   is gitignored. df -h ~ : 4.7 GB free at finish (I removed my own 640 MB of profiles/bundles; other workers hold the rest) — other workers' downloads took the headroom, so no
   further >100 MB fetch was started.
 ```
+
+
+---
+
+# Round 2 — win31-builder (2026-12-06 22:00 → 2026-12-07 01:30 local)
+
+Task: quoting/`as`, real CD-ROM mount, swap-file churn, then replay. The §6 "Not done" list is
+what this round executed. Screenshots: `docs/screenshots/msb-solar-system/09…16`,
+`docs/screenshots/msb-human-body/01-setup-liz-page1.png`.
+
+## 7a. Builder: quoting, `as`, label, writes, patches (task 1) — DONE, unit-tested
+
+`src/runtime/jsdos-builder.ts` (mount/autoexec/layout sections only, targeted edits):
+
+* **`quoteMountArg()`** — every generated `mount`/`imgmount` path is double-quoted iff it contains
+  a character DOSBox-X's command splitter would break on (blanks, parentheses, `&`, …). Verified
+  against the pinned fork: `StripWord`/`StripArg` in `src/misc/support.cpp` honour `\"…\"`, and the
+  DOSBox-X wiki says exactly this ("Managing image files": *if there are any spaces … enclose it
+  with quotes* — https://github.com/joncampbell123/dosbox-x/wiki/Guide%3AManaging-image-files-in-DOSBox%E2%80%90X).
+* **`as`** (per-mount rename) — stores a plain-file source under an 8.3-safe name (`Math Blaster -
+  Ages 4-6 (USA).bin` → `d/MB46.BIN`), so the imgmount line needs no quoting at all. An image mount
+  whose source no folder mount packs is now packed under its own drive (the old loop assumed every
+  `iso` lives inside another mount).
+* **`label`** (per-mount volume label) → `mount d d -t cdrom -label MSBSOLAR`; rejected on image
+  mounts (an ISO carries its own). The fork applies `-label` for folder-cdrom mounts too
+  (`dos_programs.cpp` L1837 `newdrive->SetLabel(label.c_str(), iscdrom, false)`).
+* **`writes`** — recipe-declared text files injected into the packed tree, replacing same-named
+  packed entries. Needed because §1 proved `copy` inside `[autoexec]` aborts the block: the Win 3.1
+  recipes ship a generated `c/W31APP.BAT` (our own batch — the archive's D:-hard-wired RUNAPP.BAT
+  cannot survive the drive swap below).
+* **`patches`** — INI-line patches applied to small zip text entries while planning (case-insensitive
+  bundle path, rewrite-in-place so the key stays in its section).
+* A curated single-mount spec with `writes`/`patches`/`as`/`label` is left alone by CD auto-detection.
+
+Tests: 14 new cases in `tests/unit/jsdos-builder.test.ts` (39 total, all pass), incl. the two §6
+blockers as data: `imgmount d \"d/Math Blaster - Ages 4-6 (USA).bin\" -t cdrom` and the renamed
+`imgmount d d/MB46.BIN -t cdrom`, plus recipe-shape regression tests for `msb-solar-system` and
+`math-blaster-4-6`.
+
+## 7b. The new Win 3.1 layout (task 2) + what the spike proved
+
+All three Win 3.1 recipes now use: **Windows on C:** (writable, installs land in `C:\MSKIDS`),
+**disc on D: as `-t cdrom -label MSBSOLAR|MSBHUMAN`**, **`imgmount r -t ram -size 16384`** with the
+in-disc `PagingFile=D:\WINDOWS\WIN386.SWP` patched to `R:\WIN386.SWP`, and a generated
+`c/W31APP.BAT` doing the iniback reset + `c:\windows\win %1…`. Spike bundles (`spikes/win31/
+out/spec-fsprobe.json`, `spec-winboot.json`, built by the updated `mk-bundle.mjs` + `conf.mjs`):
+
+```
+node spikes/win31/drive.mjs --target spike --bundle out/p-dird.jsdos … → Drive D is mounted as CDRom d/
+  MSCDEX: Mounted subdirectory: limited support.   Volume in drive D is MSBSOLAR.   (/tmp/w31/p-dird/s1.png)
+node … --bundle out/p-dirr.jsdos …                 → Drive R is mounted as RAM drive, 16,717,824 Bytes free
+node … --bundle out/winboot.jsdos …                → Program Manager paints (386 mode boots with PagingFile=R:)
+```
+
+`imgmount r -t ram -size 16384` (this fork's RAM-drive syntax — `MOUNT -t ram:` is *not* it) makes
+the drive without needing an `r/` folder. Note: `dir d: > file` redirects inside `[autoexec]` crash
+this wasm build (`RuntimeError: unreachable` / `ErrnoError`) — probes must print to screen or read
+via `ci.fsReadFile`.
+
+## 7c. Solar System through the app: install ✓, media check ✗ (task 2 answer)
+
+Reinstalled from a clean profile with the new recipe (`app-play --phase install`, 97s, conf
+byte-identical to the spike mirror: `bundle 143513816 bytes; conf identical to conf.mjs: true`);
+the wizard ran to completion through the app (`09…14`, 55.7% changed, Home saved). Restart (fresh
+browser process, `Keep going`): the `if exist` branch took the *game* path again — persistence is
+fine — and MSBSOLAR.EXE again answers **"Problem loading or finding files. Please run Magic School
+Bus Setup again."** (`15/16-relaunch-*.png`, 6 colours, 0 % change over 45 s). The installed
+`[Media]` is exactly right this time (`root1=D:\MSBSOLAR\`, `cmf2=D:\MSBSOLAR\MSBSOLAR.CMF`,
+mdf's under `C:\MSKIDS\`), so the drive letter/label hypothesis is dead. Remaining suspects
+(next round): MSCDEX "limited support" for subdirectory mounts (no ISO 9660 structures under a
+folder mount — a game that reads raw sectors or validates the PVD cannot pass), or plain memory
+pressure (`KbMemoryMin=5500`). The ISO alternative was *tried and rejected by evidence*: both
+published `MSBSOLAR.iso` dumps have a corrupt root-directory pointer (root lba 1441826 / 6422562
+for 127,587/127,677-sector images, big-endian mirror zero — probed by HTTP range reads, no full
+download), and imgmounting one really did abort the worker (`RuntimeError: unreachable`, black
+canvas) — the recipe therefore keeps the folder-cdrom disc, which at least boots, installs and
+persists. A byte-verifiable disc image (re-rip from the retail CD, or the SOLARSYS zip converted
+sector-by-sector with the *fixed* PVD) is the open path to the media check.
+
+## 7d. Swap churn: measured (task 3)
+
+Same session, same title: changes ZIP was **7,972,577 B / 78 entries** in round 1 (of which
+`d/WINDOWS/WIN386.SWP` = 3,145,728 B). With the paging file on the RAM drive: **4,812,440 B / 75
+entries, `--filter swp` → 0 matching entries** (two samples: 4,826,718 and 4,812,440). −39.6 %, and
+the remaining 4.8 MB is the real installed state (TDF 1,024,000, MSPAM.DLL, MDF/CMF …) — KB-scale
+per-*session* churn (the swap was the whole per-boot delta).
+
+## 7e. Human Body (task 5)
+
+Installed through the app (103s) with the new recipe; first boot shows **Microsoft Kids Setup with
+Liz** (`docs/screenshots/msb-human-body/01-setup-liz-page1.png`, 65 colours — the disc renders).
+This wizard variant is click-only: `Enter` ×5 and `Alt+N` ×4 produced zero pixel change (the Solar
+wizard *does* accept Enter; this one has no default button). Blocked behind the same pointer-input
+blocker as everything past a wizard; `c:\mskids\msbhuman\msbhuman.exe` (the game-branch guess in
+the autoexec) remains unverified.
+
+## 7f. Math Blaster Jr (task 4) — built, not installed
+
+The recipe (`math-blaster-4-6`) packs the retail bin under its spaced name (imgmount line quoted —
+first unit test) and under `as: 'MB46.BIN'` (second test). Remote probe of the retail
+`Math Blaster - Ages 4-6 (USA).bin` (HTTP range, no download): CD001 at 16×2352+24 (it really is
+single-track MODE2/2352, and this fork's `LoadIsoFile` probes exactly that stride —
+`cdrom_image.cpp` L1030-1043), **but its root-extent fields read as garbage, the same signature as
+the two Solar ISOs whose imgmount crashed the wasm**. Installing 303 MB to meet the same dead end
+is not evidence, so no install was attempted this round; the disc dump (or a local bin→ISO
+conversion with a repaired PVD) gates it, as does `df -h ~` (4.4 GB free, floor 4 GB).
+
+## 7g. Ocean (task 6) — still four blockers
+
+Blocker (i) *is* fixed at build level (`quoteMountArg` + `as` cover the spaced/parenthesised
+`imgmount` argument); the `.cue` file's own `FILE \"…\"` lines were always quoted. (ii) cue mounting
+from `[autoexec]` remains the open js-dos bug (#433 — quoting does not touch it), (iii) CD-DA of
+the 1-data+7-audio disc is still unverified in this build, (iv) 321 MB in MEMFS. No recipe.
+
+## Commands (this round)
+
+```
+pnpm vitest run tests/unit/jsdos-builder.test.ts            → 39 passed
+pnpm typecheck                                              → only others' WIP files fail (see report)
+pnpm exec eslint src/runtime/jsdos-builder.ts src/catalog/recipes.ts tests/unit/jsdos-builder.test.ts → clean
+pnpm exec vite build && node server/serve.mjs --port 9631 --dir dist
+node spikes/win31/app-play.mjs --game msb-solar-system --phase install|play|restart …
+node spikes/win31/dump-changes.mjs --game msb-solar-system --port 9631 [--filter swp]
+node spikes/win31/check-conf.mjs --game msb-solar-system --port 9631 --spec spikes/win31/steps/recipe-msb-solar-system-new.json
+node spikes/win31/app-play.mjs --game msb-human-body --phase install|play --steps spikes/win31/steps/hb-setup-alt.json
+```
+
+## Report
+
+```
+STATUS: done
+FILES: src/runtime/jsdos-builder.ts (mount/autoexec/layout sections: quoteMountArg, as, label,
+  writes, patches, lone-image packing, curated-guard); src/catalog/recipes.ts (msb-solar-system,
+  msb-human-body re-laid, math-blaster-4-6 added); tests/unit/jsdos-builder.test.ts (+14 cases);
+  spikes/win31/{conf,mk-bundle}.mjs updated, new steps/{fs-probe,winboot,probe1,hb-setup-*,
+  recipe-msb-solar-system-new}.json; research/win31-playtest.md (§7 appended);
+  research/compatibility/{msb-solar-system,msb-human-body,msb-ocean,math-blaster-4-6}.json;
+  docs/screenshots/msb-solar-system/09…16, docs/screenshots/msb-human-body/01-setup-liz-page1.png
+CHECKS: vitest jsdos-builder → 43 passed (39 mine + the runtime owner's 4 launch-config cases); eslint (mine) → clean; typecheck → clean at end of run (transient failures mid-run were other workers' WIP files); install phases
+  → RESULT ok ×3; play phase → changed 55.72%; restart → media error again (0%); dump-changes →
+  4,812,440 B / 75 entries, swp filter 0; check-conf → conf identical to conf.mjs: true;
+  spike shots prove CDRom+label, RAM drive, Program Manager on the new layout.
+NOTES: Task 2 answered honestly: NO — folder-mount `-t cdrom -label` does not clear the media check
+  (INI verified correct this time); both published Solar ISOs have corrupt PVD root pointers and
+  crash imgmount, so ADR 0002's ISO route needs a repaired/own-rip image — next round should convert
+  SOLARSYS.zip (or the retail CD) to an ISO with a correct PVD. Swap churn −39.6% (SWP out of saves).
+  Human Body: setup paints, wizard click-only (mouse blocker). MB Jr: recipe builds; retail bin shows
+  the same corrupt-root signature, so the 303 MB install was not burned this round. e2e/
+  pnpm e2e e2e/play-dos.spec.ts: the core install/play/save/keep-going test passed (flaky once); the file's new mouse test (line 217, jsdos-mouse WIP, not mine) fails. Profiles deleted; df -h ~ stayed ≥ 4.0 GB.
+```
