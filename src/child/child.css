@@ -92,16 +92,20 @@
 }
 
 @keyframes child-tile-ring {
+  /* Pale yellow on the cream shelf was invisible; a solid warm-orange ring
+     with a soft glow reads from across the room and still never flashes. */
   0%,
   100% {
     box-shadow:
       var(--shadow),
-      0 0 0 0 rgba(246, 195, 67, 0.9);
+      0 0 0 6px #f59e0b,
+      0 0 0 6px rgba(245, 158, 11, 0);
   }
   50% {
     box-shadow:
       var(--shadow),
-      0 0 0 16px rgba(246, 195, 67, 0.35);
+      0 0 0 10px #f59e0b,
+      0 0 28px 14px rgba(245, 158, 11, 0.45);
   }
 }
 
@@ -579,6 +583,6 @@
     animation: none;
     box-shadow:
       var(--shadow),
-      0 0 0 8px var(--sun);
+      0 0 0 8px #f59e0b;
   }
 }
