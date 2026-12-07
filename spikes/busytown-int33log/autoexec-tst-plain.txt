@@ -1,0 +1,2 @@
+M33TST.COM
+echo TST-EXITED

@@ -1,0 +1,5 @@
+# Built DOS programs: ./build.sh regenerates them from the .S sources next to them
+# (the same rule spikes/busytown-setup/.gitignore sets for mprobe.com — the
+# hygiene test pins the exact list of binaries this repo may carry).
+*.com
+*.o

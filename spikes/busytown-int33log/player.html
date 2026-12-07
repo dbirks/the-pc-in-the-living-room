@@ -1,0 +1,143 @@
+<!doctype html>
+<!--
+  player.html — this spike's stand-in for src/runtime/jsdos.ts.
+
+  Same `Dos()` options the app passes (see start() in src/runtime/jsdos.ts, and
+  spikes/jsdos-mouse/player.html which the ADR 0014 measurement ran on), plus
+  driver helpers the run.mjs driver calls:
+
+    window.__ready / window.__error            boot state
+    window.__ci / window.__props               CommandInterface / DosProps
+    window.__stdout[]                          guest stdout lines (INT 33h banners…)
+    window.__mouse.log[]                        every sendMouse*/sendKeyEvent call
+    window.__tap(gx, gy, ms)                   absolute motion + press + release
+    window.__move(gx, gy)                      absolute motion only (cursor probe)
+    window.__key(scancode, pressed)            DOSBox raw scancode
+    window.__shot()                            the guest's own picture, via ci.screenshot()
+    window.__read(path) / window.__write(path, bytes)   ci.fsReadFile / fsWriteFile
+    window.__tree()                            ci.fsTree()
+
+  Parameters: ?bundle=/bundles/game.jsdos&kiosk=true&nocursor=false&capture=false
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>busytown int33log spike</title>
+    <link rel="stylesheet" href="/public/vendor/js-dos/js-dos.css" />
+    <script src="/public/vendor/js-dos/js-dos.js"></script>
+    <style>
+      html, body { margin: 0; padding: 0; height: 100%; background: #101010; }
+      #stage { position: absolute; inset: 0; aspect-ratio: 4 / 3; max-width: 100vw;
+               max-height: 100vh; width: auto; height: 100vh; margin: 0 auto; background: #000; }
+      #stage canvas { display: block; image-rendering: pixelated; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script>
+      (function () {
+        const qs = new URLSearchParams(location.search);
+        const query = (k, d) => qs.get(k) ?? d;
+        const flag = (k, d) => (qs.get(k) ?? d) === 'true';
+        window.__ready = false;
+        window.__error = null;
+        window.__stdout = [];
+        window.__mouse = { log: [] };
+
+        /* AutoContext resume on boot: js-dos only resumes from a real user
+         * gesture, and this box has no window manager to give one. */
+        const Base = window.AudioContext;
+        if (typeof Base === 'function') {
+          const Wake = class extends Base {
+            constructor(...a) {
+              super(...a);
+              if (this.state === 'suspended') this.resume().catch(() => undefined);
+            }
+          };
+          window.AudioContext = Wake;
+          window.webkitAudioContext = Wake;
+        }
+
+        const host = document.getElementById('stage');
+        const props = window.Dos(host, {
+          url: qs.get('bundle'),
+          pathPrefix: '/public/vendor/js-dos/emulators/',
+          pathSuffix: '',
+          backend: query('backend', 'dosbox'),
+          backendLocked: true,
+          workerThread: true,
+          renderBackend: 'webgl',
+          offscreenCanvas: false,
+          autoStart: true,
+          kiosk: flag('kiosk', 'true'),
+          noCursor: flag('nocursor', 'false'),
+          volume: 1,
+          opfsRoot: 'jsdos-busytown-int33log',
+          onEvent: (name, arg) => {
+            window.__mouse.log.push(['event', name, Date.now()]);
+            if (name !== 'ci-ready') return;
+            const ci = arg;
+            window.__ci = ci;
+            for (const key of ['sendMouseMotion', 'sendMouseButton', 'sendKeyEvent']) {
+              const original = ci[key].bind(ci);
+              ci[key] = (...a) => {
+                window.__mouse.log.push([key, ...a, Date.now()]);
+                return original(...a);
+              };
+            }
+            try {
+              ci.events().onStdout((line) => {
+                for (const part of String(line).split(/[\r\n]+/)) if (part !== '') window.__stdout.push(part);
+              });
+            } catch (e) { window.__stdout.push('no-stdout ' + e); }
+            window.__tap = (gx, gy, hold = 120) => {
+              /* one motion + press + release: exactly what the app's absolute
+               * forwarder puts on the wire for a tap (src/runtime/jsdos.ts send()) */
+              ci.sendMouseMotion(gx, gy);
+              ci.sendMouseButton(0, true);
+              return new Promise((r) => setTimeout(() => {
+                ci.sendMouseButton(0, false);
+                r(true);
+              }, hold));
+            };
+            window.__move = (gx, gy) => ci.sendMouseMotion(gx, gy);
+            window.__key = (code, pressed) => ci.sendKeyEvent(code, pressed);
+            window.__rel = (dx, dy) => ci.sendMouseRelativeMotion(dx, dy);
+            window.__size = async () => { const i = await ci.screenshot(); return [i.width, i.height]; };
+            /* one ADR 0018 step: a chunked relative walk to (gx,gy) then a press,
+             * i.e. what the app's `pointerForward: 'relative'` puts on the wire */
+            window.__walk = (gx, gy, px, py, perPixel, chunk) => {
+              const tx = Math.round(gx * px * perPixel);
+              const ty = Math.round(gy * py * perPixel);
+              let x = 0, y = 0;
+              while (Math.abs(tx - x) > 1 || Math.abs(ty - y) > 1) {
+                const nx = Math.max(-chunk, Math.min(chunk, tx - x));
+                const ny = Math.max(-chunk, Math.min(chunk, ty - y));
+                ci.sendMouseRelativeMotion(nx, ny);
+                x += nx; y += ny;
+              }
+            };
+            window.__walkTap = async (gx, gy, px, py, perPixel, chunk, hold) => {
+              window.__walk(gx, gy, px, py, perPixel, chunk);
+              ci.sendMouseButton(0, true);
+              await new Promise((r) => setTimeout(r, hold));
+              ci.sendMouseButton(0, false);
+            };
+            window.__shot = async () => {
+              const img = await ci.screenshot();
+              return { width: img.width, height: img.height, data: Array.from(img.data) };
+            };
+            window.__read = async (p) => Array.from(await ci.fsReadFile(p));
+            window.__write = async (p, bytes) => await ci.fsWriteFile(p, new Uint8Array(bytes));
+            window.__tree = async () => await ci.fsTree();
+            window.__ready = true;
+          },
+        });
+        window.__props = props;
+        const capture = qs.get('capture');
+        if (capture !== null) props.setMouseCapture?.(capture === 'true');
+        props.events?.()?.onError?.((e) => { window.__error = String(e); });
+      })();
+    </script>
+  </body>
+</html>
