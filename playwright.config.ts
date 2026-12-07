@@ -18,7 +18,8 @@ export default defineConfig({
   webServer: {
     command: 'pnpm build && pnpm preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
-    reuseExistingServer: true,
+    // Never test someone else's build: a stale preview on 4173 once hid a regression.
+    reuseExistingServer: false,
     timeout: 180_000,
   },
 });

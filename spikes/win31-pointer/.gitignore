@@ -1,0 +1,3 @@
+# Built spike bundles and the browser profiles that booted them.
+out/
+profiles/

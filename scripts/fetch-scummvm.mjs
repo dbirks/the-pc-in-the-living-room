@@ -44,6 +44,8 @@ import {
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..');
@@ -112,18 +114,9 @@ function download(url, dest) {
   return fetch(url).then(async (response) => {
     if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
     const part = `${dest}.part`;
-    await new Promise((resolveBody, rejectBody) => {
-      const out = createWriteStream(part);
-      const body = response.body;
-      if (!body) {
-        rejectBody(new Error(`no body from ${url}`));
-        return;
-      }
-      body.on('error', rejectBody);
-      out.on('error', rejectBody);
-      out.on('finish', resolveBody);
-      body.pipe(out);
-    });
+    if (!response.body) throw new Error(`no body from ${url}`);
+    // fetch() hands back a *web* ReadableStream: convert it before piping to a file.
+    await pipeline(Readable.fromWeb(response.body), createWriteStream(part));
     renameSync(part, dest);
   });
 }

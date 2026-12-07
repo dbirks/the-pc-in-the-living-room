@@ -1,0 +1,79 @@
+{
+  "base": "http://127.0.0.1:8743",
+  "launchKeys": {
+    "pointerForward": "relative",
+    "pointerScale": 0.5,
+    "pointerScaleY": 0.5
+  },
+  "taps": [
+    {
+      "aimed": [
+        80,
+        60
+      ],
+      "atPage": [
+        320,
+        240
+      ],
+      "ticks": 1,
+      "block": [
+        79,
+        59
+      ],
+      "errorPx": [
+        -1,
+        -1
+      ],
+      "mean": 58.3
+    },
+    {
+      "aimed": [
+        160,
+        100
+      ],
+      "atPage": [
+        640,
+        400
+      ],
+      "ticks": 2,
+      "block": [
+        159,
+        99
+      ],
+      "errorPx": [
+        -1,
+        -1
+      ],
+      "mean": 59.1
+    },
+    {
+      "aimed": [
+        240,
+        150
+      ],
+      "atPage": [
+        960,
+        600
+      ],
+      "ticks": 3,
+      "block": [
+        239,
+        149
+      ],
+      "errorPx": [
+        -1,
+        -1
+      ],
+      "mean": 59.7
+    }
+  ],
+  "notes": [
+    "launch before: {\"bundlePath\":\"games/local-mouse-fixture/bundle/game.jsdos\",\"bundleUrl\":\"/opfs/games/local-mouse-fixture/bundle/game.jsdos\",\"backend\":\"dosbox\",\"pointerForward\":\"absolute\",\"mouseCapture\":false}",
+    "launch patched: {\"pointerForward\":\"relative\",\"pointerScale\":0.5,\"pointerScaleY\":0.5}",
+    "start: {\"driver\":true,\"ticks\":0,\"mean\":57.9}",
+    "Home opened the Done overlay; the guest still counted 0 presses",
+    "back on the shelf"
+  ],
+  "errors": [],
+  "idleControlMean": 0
+}

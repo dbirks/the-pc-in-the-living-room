@@ -1,6 +1,6 @@
 # 0014. Pointer input into js-dos guests: absolute forwarding from the runtime
 
-Status: Accepted
+Status: Accepted, extended by 0018
 Date: 2026-12-07
 Supersedes: nothing. It narrows `docs/adr/0007-jsdos-integration.md` (which chose the js-dos
 player and recorded the save deadline) by saying what we do with the mouse, and it

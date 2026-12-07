@@ -49,7 +49,7 @@
   "runtime": {
     "candidate": "jsdos-dosboxx",
     "guestOs": "Win3.1",
-    "notes": "Boots to its own Setup through the app's pipeline on the re-laid recipe (see evidence 2026-12-07). Windows 3.1 in 386 mode, disc on D: as a labelled CD-ROM, paging file on a RAM drive. Blocked past the wizard by the click-only setup + the pointer-input blocker in research/win31-playtest.md §4a/§7e."
+    "notes": "Boots to its own click-only Setup through the app's pipeline (see evidence 2026-12-07): Windows 3.1 in 386 mode on C:, the disc folder-mounted on D: as a labelled CD-ROM, paging file on a RAM drive. The pointer route the wizard needs is in place and measured on a real Windows 3.1 guest (docs/adr/0018-win31-relative-pointer.md, spikes/win31-pointer/): the recipe now carries pointerForward='relative' + pointerScale=2 and the builder bakes MouseSpeed=0/MouseThreshold*=0 into WIN.INI. Nothing past the first wizard page has been clicked on THIS title: the 198 MB install was refused by this box's 4 GB free-space floor. History: an earlier round mounted the disc as a self-written ISO 9660 image (isoFrom, ADR 0017); that mount is gone - the shipped recipe is back on the folder CD, and the ISO experiment never changed the pointer blocker."
   },
   "install": {
     "steps": [
@@ -96,7 +96,12 @@
     {
       "date": "2026-12-07",
       "by": "win31-builder",
-      "what": "Installed through the app with the new Win 3.1 layout (Windows on C:, HUMANBODY.zip folder-mounted on D: as `-t cdrom -label MSBHUMAN`, RAM-drive paging file): first boot reaches Microsoft Kids Setup with Liz (docs/screenshots/msb-human-body/01-setup-liz-page1.png, 65 colours, setup PAINTS). This wizard variant is click-only — Enter×5 and Alt+N×4 changed 0% of pixels, unlike the Solar wizard which drives on Enter. No further progress without guest pointer input; the game-branch executable (c:\\mskids\\msbhuman\\msbhuman.exe) is still unverified."
+      "what": "Installed through the app with the new Win 3.1 layout (Windows on C:, HUMANBODY.zip folder-mounted on D: as `-t cdrom -label MSBHUMAN`, RAM-drive paging file): first boot reaches Microsoft Kids Setup with Liz (docs/screenshots/msb-human-body/01-setup-liz-page1.png, 65 colours, setup PAINTS). This wizard variant is click-only — Enter×5 and Alt+N×4 changed 0% of pixels, unlike the Solar wizard which drives on Enter. No further progress without guest pointer input; the game-branch executable (c:\\mskids\\msbhuman\\msbhuman.exe) is still unverified. (History note, 2026-12-07: this run's disc mount was briefly swapped for a self-written ISO 9660 image by the iso-writer round; that mount is no longer in the recipe.)"
+    },
+    {
+      "date": "2026-12-07",
+      "by": "win31-pointer",
+      "what": "Pointer blocker cleared in the runtime, measured on a real guest. `pointerForward: 'relative'` (ADR 0018) drives MOUSE.DRV through `sendMouseRelativeMotion` with no pointer lock: on `emularity_win31` at 640x480, booting to Program Manager through the same recipe layout, an anchor burst pins the arrow at (1,2) repeatably and walks land at (99,401) for an aimed (100,400), (479,418) for (480,420), (320,239) for (320,240): error 0-2 px, ratio measured 1.90-2.01 px/mickey both axes (=> pointerScale: 2). One packet of 1000 mickeys measured 0.458 px/mickey, so moves are chunked at 120; the same walk with no pause after the anchor landed 246 px off, so a 150 ms flush separates the batches. Clicks take effect: File 1.73 %, Options 1.63 %, Window 1.85 %, Help 2.12 % and the group window's restore box 83.09 % of the picture changed, against a 0 % idle control. Evidence: spikes/win31-pointer/out/measure-rel.{json,log,shots}. C-level for the POINTER route. This title is still NOT played: the install (198 MB media + ~200 MB bundle + js-dos' own copy) was not run, because `df -h ~` sat at 3.5-4.4 GB with four other workers on the box and the project rule is to stop below 4 GB. So the click-only wizard, the game hotspots, the Band.ini save behaviour and 'Keep going' all remain unverified, and the level stays C2 (it paints; nobody has clicked it). The mode was also driven end to end through the app itself against the DOS pointer fixture (spikes/win31-pointer/app-rel.mjs): three trusted taps, three guest-painted blocks 1 px off the aim, Home still reachable — so the runtime path is live; only THIS title's wizard is still unclicked."
     }
   ],
   "knownIssues": [
@@ -104,8 +109,9 @@
     "Animation codec/perf sensitive - the shipped CD even bundles S3/SVGA Windows 3.1 drivers, and the Archive note says the video test can hang the emulator run.",
     "Requires CD-ROM path match in Band.ini; a relocated drive letter breaks launch.",
     "One of the two available dumps is reported corrupt (magicschoolbusexploreshumanbody reviews).",
-    "BLOCKER (input, shared with msb-solar-system): no pointer events reach a Windows guest in js-dos 8.5.4 as configured — patches in research/win31-playtest.md §4a.",
-    "Human Body's save behaviour (one resume slot on graceful exit, token expires ~15 s per the earlier research) is still unverified: needs the input blocker fixed to observe it."
+    "Was: BLOCKER (input) - no pointer events reach a Windows guest. Resolved in the runtime 2026-12-07 (ADR 0018, measured on a bare Win 3.1 guest); still to be confirmed on THIS title's wizard.",
+    "Human Body's save behaviour (one resume slot on graceful exit, token expires ~15 s per the earlier research) is still unverified.",
+    "Next step: on a machine with >= 4 GB free, install and click the wizard through: `pnpm build && node server/serve.mjs --port 8743 --dir dist`, then `node spikes/win31/app-play.mjs --game msb-human-body --phase install` (and --phase play with a steps file that answers the wizard's Next buttons, which ADR 0018 now makes possible)."
   ],
   "references": [
     "https://archive.org/metadata/HUMANBODY_WIN",

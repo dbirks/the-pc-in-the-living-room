@@ -406,15 +406,29 @@ async function wakeAt(wake: () => void, ci: CommandInterfaceLike, until: number,
     const waitMs = WAKE_TIMES_MS[index]! - (Date.now() - startedAt);
     if (waitMs > 0) await new Promise((resolve) => window.setTimeout(resolve, waitMs));
     wake();
-    if (index >= 3 && (await pictureIsLit(ci))) return true;
+    if (index >= 3 && (await pictureIsLit(ci))) return settle(wake);
   }
   for (;;) {
-    if (await pictureIsLit(ci)) return true;
+    if (await pictureIsLit(ci)) return settle(wake);
     if (Date.now() > until) return false;
     wake();
     const pauseMs = Date.now() < fastUntil ? 1_000 : 5_000;
     await new Promise((resolve) => window.setTimeout(resolve, pauseMs));
   }
+}
+
+/**
+ * The emulator having a frame is not the child seeing it: js-dos sizes its canvas
+ * (and draws the frame it holds) on the wake's `resize`. A frame that arrives just
+ * after the last wake — a static restored screen sends no further frames — stayed
+ * black for good (play-dos e2e, session 2), so wake twice more once it exists.
+ */
+async function settle(wake: () => void): Promise<true> {
+  for (const pauseMs of [0, 400]) {
+    if (pauseMs > 0) await new Promise((resolve) => window.setTimeout(resolve, pauseMs));
+    wake();
+  }
+  return true;
 }
 
 /** True once the emulator hands out a frame that is not black. */
@@ -431,8 +445,115 @@ async function pictureIsLit(ci: CommandInterfaceLike): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------------------
-// pointer input (ADR 0014)
+// pointer input (ADR 0014, extended by docs/adr/0018-win31-relative-pointer.md)
 // ---------------------------------------------------------------------------
+
+/** One relative move for `CommandInterface.sendMouseRelativeMotion`, in mickeys. */
+export interface PointerMickeyMove {
+  x: number;
+  y: number;
+}
+
+/**
+ * Where we believe the guest cursor is, in guest pixels. `synced: false` means
+ * "we have never anchored it", which is not the same as (0,0).
+ */
+export interface PointerBelief {
+  x: number;
+  y: number;
+  synced: boolean;
+}
+
+/** Input to {@link planRelativePointer}; every number comes from a measurement. */
+export interface RelativePointerPlan {
+  /** Picture size in guest pixels (`CommandInterface.width()`/`height()`). */
+  width: number;
+  height: number;
+  /** Guest pixels one mickey moves the cursor (`pointerScale`, ADR 0018). */
+  scale: number;
+  /** Vertical ratio; falls back to `scale` (measured 1:1 on the Win 3.1 guest). */
+  scaleY?: number;
+  /** Largest mickeys in one move: the emulated PS/2 packet saturates at ±127. */
+  chunkMickeys?: number;
+  /** Safety factor on the homing distance, so rounding can never leave it short. */
+  homeFactor?: number;
+}
+
+/**
+ * A relative pointing plan: batches of mickey moves to send **in order, one
+ * batch per guest poll interval** (see `pointerFlushMs` at the call site), plus
+ * the position that leaves us believing the cursor is at.
+ *
+ * Pure and exported for `tests/unit/jsdos-pointer.test.ts`: the whole risk of
+ * this mode is the arithmetic, so it is tested without an emulator.
+ */
+export function planRelativePointer(
+  targetGuestPx: { x: number; y: number },
+  belief: PointerBelief,
+  plan: RelativePointerPlan,
+): { batches: PointerMickeyMove[][]; belief: PointerBelief } {
+  const chunk = Math.max(1, Math.trunc(plan.chunkMickeys ?? POINTER_DEFAULTS.chunkMickeys));
+  const scaleX = plan.scale > 0 ? plan.scale : 1;
+  const scaleY = (plan.scaleY ?? plan.scale) > 0 ? (plan.scaleY ?? plan.scale) : 1;
+  const width = Math.max(1, Math.trunc(plan.width));
+  const height = Math.max(1, Math.trunc(plan.height));
+  const target = {
+    x: Math.min(width, Math.max(0, Math.round(targetGuestPx.x))),
+    y: Math.min(height, Math.max(0, Math.round(targetGuestPx.y))),
+  };
+
+  const batches: PointerMickeyMove[][] = [];
+  let from = belief;
+
+  // Anchor first: a huge negative move, which every mouse driver clamps to the
+  // top-left corner, so the cursor position is known again. The pieces may all
+  // go in one batch — they add up to a huge negative either way.
+  if (!from.synced) {
+    const overscan = Math.max(width / scaleX, height / scaleY) * (plan.homeFactor ?? 3) + 8;
+    const moves: PointerMickeyMove[] = [];
+    let left = Math.ceil(overscan);
+    while (left > 0) {
+      const step = Math.min(chunk, left);
+      moves.push({ x: -step, y: -step });
+      left -= step;
+    }
+    batches.push(moves);
+    from = { x: 0, y: 0, synced: true };
+  }
+
+  const dx = target.x - from.x;
+  const dy = target.y - from.y;
+  const moves = mickeySteps(dx, dy, scaleX, scaleY, chunk);
+  if (moves.length > 0) batches.push(moves);
+  return {
+    batches,
+    // What the driver *actually* got: the quantised destination, so a fractional
+    // ratio does not accumulate a drift over a long session.
+    belief: { x: from.x + moves.reduce((s, m) => s + m.x, 0) * scaleX, y: from.y + moves.reduce((s, m) => s + m.y, 0) * scaleY, synced: true },
+  };
+}
+
+/** Split a guest-pixel move into mickey steps of at most `chunk`, rounded. */
+function mickeySteps(
+  dxPx: number,
+  dyPx: number,
+  scaleX: number,
+  scaleY: number,
+  chunk: number,
+): PointerMickeyMove[] {
+  let mx = Math.round(dxPx / scaleX);
+  let my = Math.round(dyPx / scaleY);
+  if (mx === 0 && my === 0) return [];
+  const out: PointerMickeyMove[] = [];
+  while (mx !== 0 || my !== 0) {
+    const sx = Math.abs(mx) > chunk ? Math.sign(mx) * chunk : mx;
+    const sy = Math.abs(my) > chunk ? Math.sign(my) * chunk : my;
+    out.push({ x: sx, y: sy });
+    mx -= sx;
+    my -= sy;
+  }
+  return out;
+}
 
 /**
  * Send taps and clicks to the guest as *absolute* pointing.
@@ -457,7 +578,73 @@ async function pictureIsLit(ci: CommandInterfaceLike): Promise<boolean> {
  * Measured with `fixtures/dos-mouse/` in `spikes/jsdos-mouse/measure.mjs`:
  * clicks at three known points come back as painted blocks 1 px away from them.
  */
-function attachPointerInput(host: HTMLElement, ci: CommandInterfaceLike): () => void {
+/**
+ * How {@link attachPointerInput} feeds the guest. Every default here is a
+ * measurement off a real Windows 3.1 guest (`spikes/win31-pointer/measure.mjs`,
+ * docs/adr/0018-win31-relative-pointer.md) — in this mode a guessed number is a
+ * cursor that lands somewhere else, so none of them is a guess.
+ */
+export interface PointerInputOptions {
+  mode: 'absolute' | 'relative';
+  /**
+   * Guest pixels per mickey (`pointerScale`), measured 1.90 … 2.01 over walks of
+   * 60 to 480 guest px, both axes, with the guest's mouse acceleration turned off
+   * by the builder — so 2, and 2 in both axes: no `MOUSE.DRV` callback doubling.
+   */
+  scale?: number;
+  /** Vertical ratio; defaults to `scale` (`pointerScaleY`). */
+  scaleY?: number;
+  /**
+   * Largest mickeys in one move (`pointerChunkMickeys`): the emulated PS/2 packet
+   * carries a signed byte, and one packet of 1000 mickeys measured 0.46 px/mickey
+   * instead of 2 — past ±127 the delta is lost, so 120.
+   */
+  chunkMickeys?: number;
+  /**
+   * How long to leave between two batches of mickey moves, in ms
+   * (`pointerFlushMs`). The guest consumes mickeys once per poll, and one poll
+   * adds every mickey it was handed, so an anchor and a move sent back to back
+   * arrive as *one sum*: measured, the same walk to (320,240) landed 246 px away
+   * from the aim with no pause and within 2 px of it one poll later.
+   */
+  flushMs?: number;
+}
+
+/** Measured defaults of `pointerForward: 'relative'` (ADR 0018). */
+export const POINTER_DEFAULTS = {
+  scale: 2,
+  chunkMickeys: 120,
+  flushMs: 150,
+} as const;
+
+/**
+ * As {@link planRelativePointer} but with the guest's live picture size, which
+ * only the CommandInterface knows (a Win 3.1 guest is 640x480 on the desktop and
+ * 720x400 while it boots to DOS).
+ */
+function guestPicture(ci: CommandInterfaceLike): { width: number; height: number } {
+  let width = 0;
+  let height = 0;
+  try {
+    width = ci.width();
+    height = ci.height();
+  } catch {
+    /* not measured yet */
+  }
+  return { width: width > 0 ? width : 640, height: height > 0 ? height : 480 };
+}
+
+/**
+ * Install the forwarder on our own host element. Exported for
+ * `tests/unit/jsdos-pointer.test.ts`, which drives it through a fake host that
+ * records its listeners: the guest is only ever moved for a *trusted* event, and
+ * no test can forge `isTrusted`, so the test calls the recorded handler itself.
+ */
+export function attachPointerInput(
+  host: HTMLElement,
+  ci: CommandInterfaceLike,
+  options: PointerInputOptions = { mode: 'absolute' },
+): () => void {
   let activeId: number | null = null;
   let pressed = false;
 
@@ -474,7 +661,97 @@ function attachPointerInput(host: HTMLElement, ci: CommandInterfaceLike): () => 
     return { x, y };
   };
 
+  // --- relative mode state (ADR 0018) ---------------------------------------
+  // The cursor's position is a *belief*, not a fact: the guest may clamp it, the
+  // driver may round it, and a window move can change the picture size. Every
+  // batch we send therefore goes through one queue, so a burst of `pointermove`
+  // events becomes one walk to the newest target rather than a stampede.
+  let belief: PointerBelief = { x: 0, y: 0, synced: false };
+  let queued: { x: number; y: number } | null = null;
+  let anchorQueued = false;
+  let detached = false;
+  let chain: Promise<void> = Promise.resolve();
+  const flushMs = Math.max(0, options.flushMs ?? POINTER_DEFAULTS.flushMs);
+
+  const sleep = (ms: number): Promise<void> =>
+    new Promise((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+
+  const sendBatch = (moves: readonly PointerMickeyMove[]): void => {
+    for (const move of moves) ci.sendMouseRelativeMotion?.(move.x, move.y);
+  };
+
+  /** Drain {@link queued}: anchor if asked, then walk to the newest target. */
+  const walk = async (): Promise<void> => {
+    while (!detached && queued !== null) {
+      const target = queued;
+      const reanchor = anchorQueued;
+      queued = null;
+      anchorQueued = false;
+      const picture = guestPicture(ci);
+      const step = planRelativePointer(
+        target,
+        reanchor ? { ...belief, synced: false } : belief,
+        { width: picture.width, height: picture.height, scale: options.scale ?? POINTER_DEFAULTS.scale, scaleY: options.scaleY, chunkMickeys: options.chunkMickeys },
+      );
+      const [anchor, ...rest] = step.batches;
+      if (reanchor && anchor !== undefined) {
+        sendBatch(anchor);
+        belief = { ...step.belief, x: 0, y: 0 };
+        await sleep(flushMs);
+        if (detached) return;
+      }
+      for (const batch of reanchor ? rest : step.batches) {
+        sendBatch(batch);
+      }
+      belief = step.belief;
+      // Let the guest consume the walk before a button event rides along.
+      if (flushMs > 0) await sleep(flushMs);
+    }
+  };
+
+  const sendRelative = (event: PointerEvent, kind: 'move' | 'down' | 'up'): void => {
+    if (!event.isTrusted) return;
+    if (document.pointerLockElement !== null) return;
+    if (typeof ci.sendMouseRelativeMotion !== 'function' || typeof ci.sendMouseButton !== 'function') return;
+    const point = pointOf(event);
+    if (point === null) return;
+    if (kind !== 'up' && activeId !== null && activeId !== event.pointerId) return;
+    if (kind === 'down') {
+      activeId = event.pointerId;
+      pressed = true;
+    } else if (kind === 'up') {
+      if (activeId !== null && activeId !== event.pointerId) return;
+      activeId = null;
+    }
+    event.stopPropagation();
+    const picture = guestPicture(ci);
+    queued = { x: point.x * picture.width, y: point.y * picture.height };
+    if (kind === 'down') anchorQueued = true; // a tap must land, so re-anchor first
+    const walking = chain;
+    chain = walking.then(walk).catch(() => undefined);
+    if (kind === 'down') {
+      chain = chain.then(() => {
+        if (detached) return;
+        pressed = true;
+        ci.sendMouseButton?.(0, true);
+      }).catch(() => undefined);
+    }
+    if (kind === 'up') {
+      chain = chain.then(() => {
+        if (detached) return;
+        pressed = false;
+        ci.sendMouseButton?.(0, false);
+      }).catch(() => undefined);
+    }
+  };
+
   const send = (event: PointerEvent, kind: 'move' | 'down' | 'up'): void => {
+    if (options.mode === 'relative') {
+      sendRelative(event, kind);
+      return;
+    }
     if (!event.isTrusted) return; // a synthetic wake event must not reach the guest
     if (document.pointerLockElement !== null) return; // js-dos drives the locked path
     if (typeof ci.sendMouseMotion !== 'function' || typeof ci.sendMouseButton !== 'function') return;
@@ -507,20 +784,34 @@ function attachPointerInput(host: HTMLElement, ci: CommandInterfaceLike): () => 
     activeId = null;
     ci.sendMouseButton?.(0, false);
   };
-  const onBlur = (): void => release();
+  const onBlur = (): void => {
+    release();
+    // A pointer that left and came back tells us nothing about where the guest
+    // cursor ended up (the child may have dragged it, the guest may have warped
+    // it): distrust the belief, so the next tap re-anchors.
+    belief = { ...belief, synced: false };
+  };
 
-  const options = { capture: true } as const;
-  host.addEventListener('pointerdown', onDown, options);
-  host.addEventListener('pointermove', onMove, options);
-  host.addEventListener('pointerup', onUp, options);
-  host.addEventListener('pointercancel', onUp, options);
+  const capture = { capture: true } as const;
+  // Same reasoning as the blur handler: while the tab was hidden the emulator
+  // consumed nothing, so nothing we queued can be trusted any more.
+  const onVisibility = (): void => {
+    if (document.visibilityState === 'hidden') belief = { ...belief, synced: false };
+  };
+  host.addEventListener('pointerdown', onDown, capture);
+  host.addEventListener('pointermove', onMove, capture);
+  host.addEventListener('pointerup', onUp, capture);
+  host.addEventListener('pointercancel', onUp, capture);
   window.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onVisibility);
   return () => {
-    host.removeEventListener('pointerdown', onDown, options);
-    host.removeEventListener('pointermove', onMove, options);
-    host.removeEventListener('pointerup', onUp, options);
-    host.removeEventListener('pointercancel', onUp, options);
+    detached = true;
+    host.removeEventListener('pointerdown', onDown, capture);
+    host.removeEventListener('pointermove', onMove, capture);
+    host.removeEventListener('pointerup', onUp, capture);
+    host.removeEventListener('pointercancel', onUp, capture);
     window.removeEventListener('blur', onBlur);
+    document.removeEventListener('visibilitychange', onVisibility);
   };
 }
 
@@ -744,12 +1035,25 @@ async function start(options: StartOptions): Promise<RunningGame> {
     throw error;
   }
 
-  // Absolute pointer forwarding, unless the recipe opted into js-dos' captured
-  // path or turned the forwarder off. `pointerForward: 'jsdos'` is the escape hatch
-  // for a guest that only reacts to js-dos' own mouse plugin.
-  const wantsOwnForwarding = launch['pointerForward'] !== 'jsdos' && launch['mouseCapture'] !== true;
+  // Pointer forwarding, unless the recipe opted into js-dos' captured path or
+  // turned the forwarder off. `pointerForward: 'jsdos'` is the escape hatch for a
+  // guest that only reacts to js-dos' own mouse plugin; `relative` is the Windows
+  // 3.1 route (ADR 0018): mickey deltas, no pointer lock, the child keeps Home.
+  const forward = launch['pointerForward'];
+  const pointerMode: PointerInputOptions['mode'] = forward === 'relative' ? 'relative' : 'absolute';
+  const wantsOwnForwarding = forward !== 'jsdos' && launch['mouseCapture'] !== true;
+  const scale = Number(launch['pointerScale']);
+  const scaleY = Number(launch['pointerScaleY']);
+  const flushMs = Number(launch['pointerFlushMs']);
+  const chunk = Number(launch['pointerChunkMickeys']);
   const detachPointer = wantsOwnForwarding
-    ? attachPointerInput(host, command)
+    ? attachPointerInput(host, command, {
+      mode: pointerMode,
+      scale: Number.isFinite(scale) && scale > 0 ? scale : POINTER_DEFAULTS.scale,
+      scaleY: Number.isFinite(scaleY) && scaleY > 0 ? scaleY : undefined,
+      flushMs: Number.isFinite(flushMs) && flushMs >= 0 ? flushMs : POINTER_DEFAULTS.flushMs,
+      chunkMickeys: Number.isFinite(chunk) && chunk > 0 ? chunk : POINTER_DEFAULTS.chunkMickeys,
+    })
     : () => undefined;
 
   const running = new JsdosGame(props, command, host, game.id, url, () => {

@@ -1,0 +1,245 @@
+{
+  "bundle": "spikes/win31-pointer/out/rel.jsdos",
+  "chunkMickeys": 120,
+  "flushMs": 160,
+  "experiments": [
+    {
+      "name": "anchor",
+      "aimed": [
+        0,
+        0
+      ],
+      "arrow": null,
+      "saw": [],
+      "note": "after a burst of negative mickeys the arrow should be at the top-left"
+    },
+    {
+      "name": "anchor again",
+      "aimed": [
+        0,
+        0
+      ],
+      "arrow": null,
+      "saw": [],
+      "note": "twice in a row, one poll apart"
+    },
+    {
+      "name": "walk to 60,0 in ≤60",
+      "aimed": [
+        60,
+        0
+      ],
+      "mickeys": [
+        30,
+        0
+      ],
+      "cursor": null,
+      "errorPx": null,
+      "pxPerMickey": [
+        null,
+        null
+      ],
+      "changedPct": 0,
+      "changedBoxes": [],
+      "batches": 1,
+      "chunkMickeys": 60
+    },
+    {
+      "name": "walk to 120,0 in ≤120",
+      "aimed": [
+        120,
+        0
+      ],
+      "mickeys": [
+        60,
+        0
+      ],
+      "cursor": null,
+      "errorPx": null,
+      "pxPerMickey": [
+        null,
+        null
+      ],
+      "changedPct": 0,
+      "changedBoxes": [],
+      "batches": 1,
+      "chunkMickeys": 120
+    },
+    {
+      "name": "walk to 120,0 in ≤20",
+      "aimed": [
+        120,
+        0
+      ],
+      "mickeys": [
+        60,
+        0
+      ],
+      "cursor": null,
+      "errorPx": null,
+      "pxPerMickey": [
+        null,
+        null
+      ],
+      "changedPct": 0,
+      "changedBoxes": [],
+      "batches": 3,
+      "chunkMickeys": 20
+    },
+    {
+      "name": "walk to 240,0 in ≤120",
+      "aimed": [
+        240,
+        0
+      ],
+      "mickeys": [
+        120,
+        0
+      ],
+      "cursor": null,
+      "errorPx": null,
+      "pxPerMickey": [
+        null,
+        null
+      ],
+      "changedPct": 0,
+      "changedBoxes": [],
+      "batches": 1,
+      "chunkMickeys": 120
+    },
+    {
+      "name": "walk to 0,60 in ≤60",
+      "aimed": [
+        0,
+        60
+      ],
+      "mickeys": [
+        0,
+        30
+      ],
+      "cursor": null,
+      "errorPx": null,
+      "pxPerMickey": [
+        null,
+        null
+      ],
+      "changedPct": 0,
+      "changedBoxes": [],
+      "batches": 1,
+      "chunkMickeys": 60
+    },
+    {
+      "name": "walk to 0,120 in ≤120",
+      "aimed": [
+        0,
+        120
+      ],
+      "mickeys": [
+        0,
+        60
+      ],
+      "cursor": null,
+      "errorPx": null,
+      "pxPerMickey": [
+        null,
+        null
+      ],
+      "changedPct": 0,
+      "changedBoxes": [],
+      "batches": 1,
+      "chunkMickeys": 120
+    },
+    {
+      "name": "walk to 0,240 in ≤20",
+      "aimed": [
+        0,
+        240
+      ],
+      "mickeys": [
+        0,
+        120
+      ],
+      "cursor": null,
+      "errorPx": null,
+      "pxPerMickey": [
+        null,
+        null
+      ],
+      "changedPct": 0,
+      "changedBoxes": [],
+      "batches": 6,
+      "chunkMickeys": 20
+    },
+    {
+      "name": "walk to 160,120 in ≤120",
+      "aimed": [
+        160,
+        120
+      ],
+      "mickeys": [
+        80,
+        60
+      ],
+      "cursor": null,
+      "errorPx": null,
+      "pxPerMickey": [
+        null,
+        null
+      ],
+      "changedPct": 0,
+      "changedBoxes": [],
+      "batches": 1,
+      "chunkMickeys": 120
+    },
+    {
+      "name": "walk to 250,200 in ≤50",
+      "aimed": [
+        250,
+        200
+      ],
+      "mickeys": [
+        125,
+        100
+      ],
+      "cursor": null,
+      "errorPx": null,
+      "pxPerMickey": [
+        null,
+        null
+      ],
+      "changedPct": 0,
+      "changedBoxes": [],
+      "batches": 3,
+      "chunkMickeys": 50
+    },
+    {
+      "name": "one packet of 1000 mickeys",
+      "aimed": [
+        640,
+        0
+      ],
+      "mickeys": [
+        1000,
+        0
+      ],
+      "cursor": null,
+      "errorPx": null,
+      "pxPerMickey": [
+        null,
+        null
+      ],
+      "changedPct": 0,
+      "changedBoxes": [],
+      "note": "past what one packet carries: chunking is not decoration"
+    }
+  ],
+  "errors": [
+    "RuntimeError: null function"
+  ],
+  "mean": 0,
+  "size": [
+    720,
+    400
+  ],
+  "failure": "ReferenceError: SCALE_Y is not defined"
+}

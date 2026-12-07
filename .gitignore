@@ -42,3 +42,4 @@ dev-dist/
 test-results/
 playwright-report/
 /fixtures/*/build/
+/.vitest/

@@ -140,10 +140,42 @@ export interface JsdosBuildSpec {
    * How the *runtime* should feed the pointer. `absolute` (the default) forwards
    * our own capture-phase handler; `jsdos` leaves the events to js-dos' mouse
    * plugin; `captured` asks for pointer lock + relative mickeys (a Windows guest),
-   * which hides the child's cursor and needs Escape to get it back.
+   * which hides the child's cursor and needs Escape to get it back; `relative`
+   * sends the mickey deltas ourselves — anchor-and-walk, no pointer lock — which
+   * is what a Windows 3.1 guest needs and a child can live with
+   * (docs/adr/0018-win31-relative-pointer.md).
    * Carried into the launch config; not a dosbox.conf key.
    */
-  pointerForward?: 'absolute' | 'jsdos' | 'captured';
+  pointerForward?: 'absolute' | 'relative' | 'jsdos' | 'captured';
+  /**
+   * `pointerScale`: guest pixels one mickey moves the cursor, for
+   * `pointerForward: 'relative'`. 1 is what the emulator's defaults give at
+   * 640x480 (`X_MICKEY / mickeysPer8Pixels` = 8/8); a recipe overrides it with a
+   * measured number, never a guess. Carried into the launch config.
+   */
+  pointerScale?: number;
+  /** `pointerScaleY`: the vertical ratio, when it differs from the horizontal. */
+  pointerScaleY?: number;
+  /**
+   * `pointerFlushMs`: ms to leave between a mickey anchor and the move that
+   * follows it, for `pointerForward: 'relative'`. Carried into the launch config.
+   */
+  pointerFlushMs?: number;
+  /**
+   * `pointerChunkMickeys`: largest mickey delta sent in one move, for
+   * `pointerForward: 'relative'`. A PS/2 packet carries a signed byte, so past
+   * ±127 the delta is lost (measured: one packet of 1000 moved the cursor 0.46
+   * px/mickey instead of 2). Carried into the launch config.
+   */
+  pointerChunkMickeys?: number;
+  /**
+   * Turn Windows mouse acceleration off inside the guest: the three `Mouse…`
+   * keys are written into the `[windows]` section of every `WIN.INI` in the
+   * packed tree, *added* when the file has never heard of them (which is the
+   * normal case: the stock Win 3.1 WIN.INI has none, so the driver's own
+   * accelerated defaults apply). Default on for `pointerForward: 'relative'`.
+   */
+  win31MouseNoAccel?: boolean;
   /** Extra `[autoexec]` lines, appended after the generated ones. */
   autoexec?: string[];
   /**
@@ -160,7 +192,7 @@ export interface JsdosBuildSpec {
    * `key` is rewritten to `key=value`, in place, so it stays inside its section.
    * This is how `PagingFile=D:\WINDOWS\WIN386.SWP` moves off the CD drive.
    */
-  patches?: { path: string; set: { key: string; value: string }[] }[];
+  patches?: { path: string; set: { key: string; value: string; section?: string }[] }[];
 }
 
 /** Recipe or source we cannot build; the installer shows the message to the parent. */
@@ -268,11 +300,24 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
     throw new JsdosBuildError('jsdos build.sensitivity must be a number');
   }
   const pointerForward = build['pointerForward'];
-  if (pointerForward === 'absolute' || pointerForward === 'jsdos' || pointerForward === 'captured') {
+  if (pointerForward === 'absolute' || pointerForward === 'relative'
+    || pointerForward === 'jsdos' || pointerForward === 'captured') {
     spec.pointerForward = pointerForward;
   } else if (pointerForward !== undefined) {
     throw new JsdosBuildError(`unknown jsdos pointerForward ${String(pointerForward)}`);
   }
+  for (const key of ['pointerScale', 'pointerScaleY', 'pointerFlushMs', 'pointerChunkMickeys'] as const) {
+    const value = build[key];
+    if (value === undefined) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+      throw new JsdosBuildError(`jsdos build.${key} must be a positive number`);
+    }
+    if (key === 'pointerFlushMs') spec.pointerFlushMs = Math.min(2000, Math.trunc(value));
+    else if (key === 'pointerScaleY') spec.pointerScaleY = value;
+    else if (key === 'pointerChunkMickeys') spec.pointerChunkMickeys = Math.min(127, Math.trunc(value));
+    else spec.pointerScale = value;
+  }
+  if (typeof build['win31MouseNoAccel'] === 'boolean') spec.win31MouseNoAccel = build['win31MouseNoAccel'];
   const autoexec = build['autoexec'];
   if (Array.isArray(autoexec) && autoexec.every((line) => typeof line === 'string')) {
     spec.autoexec = autoexec as string[];
@@ -303,10 +348,11 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
       }
       const set = patch['set'];
       if (!Array.isArray(set) || set.length === 0 || !set.every((kv) => typeof kv === 'object' && kv !== null
-        && typeof (kv as Record<string, unknown>)['key'] === 'string' && typeof (kv as Record<string, unknown>)['value'] === 'string')) {
-        throw new JsdosBuildError(`jsdos build.patches[${index}].set must be a non-empty array of {key, value}`);
+        && typeof (kv as Record<string, unknown>)['key'] === 'string' && typeof (kv as Record<string, unknown>)['value'] === 'string'
+        && ((kv as Record<string, unknown>)['section'] === undefined || typeof (kv as Record<string, unknown>)['section'] === 'string'))) {
+        throw new JsdosBuildError(`jsdos build.patches[${index}].set must be a non-empty array of {key, value, section?}`);
       }
-      return { path: patch['path'].trim(), set: set as { key: string; value: string }[] };
+      return { path: patch['path'].trim(), set: set as { key: string; value: string; section?: string }[] };
     });
   } else if (patches !== undefined) {
     throw new JsdosBuildError('jsdos build.patches must be an array');
@@ -400,6 +446,9 @@ export function dosboxConf(spec: JsdosBuildSpec): string {
   // because that is the conf key js-dos itself reads to enter pointer lock.
   const captured = spec.pointerForward === 'captured';
   const autolock = spec.autolock === true || captured;
+  // The ratio the *runtime* multiplies our relative moves by; `sensitivity` is
+  // DOSBox-X's own scaling of *captured* SDL motion, which is a different path
+  // (docs/adr/0018-win31-relative-pointer.md), and it is 100 unless asked for.
   const sensitivity = Math.min(100, Math.max(1, Math.trunc(spec.sensitivity ?? 100)));
   return `[sdl]
 autolock=${autolock ? 'true' : 'false'}
@@ -1173,14 +1222,79 @@ export function folderEntries(root: string, path: string, seen: Set<string>): Pe
   return out;
 }
 
-/** Rewrite `key=…` lines of an INI-style text in place (section-safe). */
-export function applyIniPatches(text: string, set: readonly { key: string; value: string }[]): string {
+/**
+ * Rewrite INI assignments, and put missing ones into a section.
+ *
+ * With a plain `{key, value}` the behaviour is the one ADR 0014's paging-file
+ * patch relies on: every line that assigns `key` is rewritten where it stands,
+ * and a key the file never mentions is left alone. With `section` the key is
+ * **added** at the end of that section when the file has none of it — which is
+ * the normal case for the mouse keys: a stock Windows 3.1 `WIN.INI` does not
+ * carry `MouseSpeed` at all, so writing it in `[windows]` is the only way to get
+ * the driver's own accelerated defaults out of the way
+ * (docs/adr/0018-win31-relative-pointer.md).
+ */
+export function applyIniPatches(
+  text: string,
+  set: readonly { key: string; value: string; section?: string }[],
+): string {
   let out = text;
   for (const kv of set) {
     const pattern = new RegExp(`^[ \t]*${kv.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \t]*=.*$`, 'mi');
-    out = out.replace(pattern, (line) => `${kv.key}=${kv.value}${line.endsWith('\r') ? '\r' : ''}`);
+    if (pattern.test(out)) {
+      out = out.replace(pattern, (line) => `${kv.key}=${kv.value}${line.endsWith('\r') ? '\r' : ''}`);
+      continue;
+    }
+    if (kv.section !== undefined) out = addIniKey(out, kv.section, kv.key, kv.value);
   }
   return out;
+}
+
+/**
+ * Add `key=value` at the end of `[section]`, creating the section when the file
+ * has none. Keeps the text's own line endings, and never touches another section.
+ */
+function addIniKey(text: string, section: string, key: string, value: string): string {
+  const eol = /\r\n/.test(text) ? '\r\n' : '\n';
+  const line = `${key}=${value}`;
+  const header = new RegExp(`^[ \t]*\\[${section.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\][ \t]*\r?$`, 'mi');
+  const found = header.exec(text);
+  if (found === null) {
+    return `${text.endsWith('\n') ? text : `${text}${eol}`}${eol}[${section}]${eol}${line}${eol}`;
+  }
+  const startOfBody = found.index + found[0].length;
+  const next = text.slice(startOfBody).search(/^[ \t]*\[/m);
+  if (next < 0) return `${text.endsWith('\n') ? text : `${text}${eol}`}${line}${eol}`;
+  // End of the section's *text*: back up over the blank lines that precede the
+  // next header, so the keys join the list instead of landing under a gap.
+  let at = startOfBody + next;
+  while (at > startOfBody && /^[\s]*$/.test(text.slice(text.lastIndexOf('\n', at - 2) + 1, at))) at = text.lastIndexOf('\n', at - 2) + 1;
+  return `${text.slice(0, at)}${line}${eol}${text.slice(at)}`;
+}
+
+/**
+ * Guest pixels one mickey moves the cursor of a Windows 3.1 guest, measured with
+ * `spikes/win31-pointer/measure.mjs` (1.90 … 2.01 over walks of 60 to 480 guest
+ * px, both axes) and documented in docs/adr/0018-win31-relative-pointer.md. The
+ * runtime's copy of this number lives with the forwarder, as
+ * `POINTER_DEFAULTS.scale`; the builder needs it only to write a launch config
+ * that says what the guest was measured to do.
+ */
+export const POINTER_MEASURED_SCALE = 2;
+
+/**
+ * The `[windows]` assignments that stop the guest warping our mickey deltas
+ * (Windows 3.1 Control Panel → Mouse: none of these, no thresholds, no doubling).
+ */
+export const WIN31_MOUSE_KEYS: readonly { key: string; value: string; section: string }[] = [
+  { key: 'MouseSpeed', value: '0', section: 'windows' },
+  { key: 'MouseThreshold1', value: '0', section: 'windows' },
+  { key: 'MouseThreshold2', value: '0', section: 'windows' },
+];
+
+/** A bundle path we want the mouse keys in: a `WIN.INI` anywhere in the tree. */
+function isWinIni(bundlePath: string): boolean {
+  return /(^|\/)win\.ini$/i.test(bundlePath);
 }
 
 /** Read a small zip entry as text (for patches), or null when it is not patchable. */
@@ -1347,8 +1461,9 @@ async function planSource(
   drive: string,
   report: (done: number) => void,
   rename?: string,
-  patches?: readonly { path: string; set: readonly { key: string; value: string }[] }[],
+  patches?: readonly { path: string; set: readonly { key: string; value: string; section?: string }[] }[],
   iso?: { folder: string; label: string },
+  winIniMouseKeys?: boolean,
 ): Promise<PendingEntry[]> {
   if (iso !== undefined) {
     return planIsoSource(file, iso.folder, iso.label, report);
@@ -1404,10 +1519,14 @@ async function planSource(
       throw new JsdosBuildError(`${file.name}/${entry.name} is larger than 4 GB`);
     }
     const patch = patches?.filter((candidate) => candidate.path.toLowerCase() === key);
-    if (patch !== undefined && patch.length > 0) {
+    const mousePatch = winIniMouseKeys === true && isWinIni(name);
+    if ((patch !== undefined && patch.length > 0) || mousePatch) {
       const text = await readZipEntryText(file, entry);
       if (text !== null) {
-        const set = patch.flatMap((one) => [...one.set]);
+        const set: { key: string; value: string; section?: string }[] = patch?.flatMap((one) => [...one.set]) ?? [];
+        // A recipe patch of the same key wins over our own default: a title that
+        // wants Windows' acceleration back says so in `patches`.
+        if (mousePatch && !set.some((kv) => kv.key.toLowerCase() === 'mousespeed')) set.push(...WIN31_MOUSE_KEYS);
         out.push(textEntry(name, applyIniPatches(text, set)));
         continue; // patched text replaces the verbatim copy
       }
@@ -1541,6 +1660,10 @@ async function build(
         mount.as,
         isoMount ? undefined : spec.patches,
         isoMount ? { folder: mount.isoFrom!, label: mount.label ?? 'RETRO DISC' } : undefined,
+        // A relative-pointer guest is a Windows one by definition, and Windows'
+        // mouse acceleration is the one thing that breaks the mickey→pixel
+        // arithmetic; `win31MouseNoAccel: false` opts out (ADR 0018).
+        spec.win31MouseNoAccel ?? spec.pointerForward === 'relative',
       )),
     );
     doneBytes += fileSize;
@@ -1591,10 +1714,19 @@ async function build(
     bundleUrl: url,
     backend: spec.backend ?? 'dosbox',
     // What src/runtime/jsdos.ts does with the child's pointer, and what js-dos'
-    // own UI is allowed to do with it (ADR 0014). A recipe asks for
-    // `pointerForward: 'captured'` on a Windows guest; DOS games keep the default.
+    // own UI is allowed to do with it (ADR 0014, extended by ADR 0018). A recipe
+    // asks for `pointerForward: 'captured'` or `'relative'` on a Windows guest;
+    // DOS games keep the default.
     pointerForward: spec.pointerForward ?? 'absolute',
     mouseCapture: spec.pointerForward === 'captured',
+    ...(spec.pointerForward === 'relative' ? {
+      // The measured ratio, unless the recipe says otherwise: spelled out here so an
+      // installed game says out loud what its guest was measured to do.
+      pointerScale: spec.pointerScale ?? POINTER_MEASURED_SCALE,
+      ...(spec.pointerScaleY !== undefined ? { pointerScaleY: spec.pointerScaleY } : {}),
+      ...(spec.pointerFlushMs !== undefined ? { pointerFlushMs: spec.pointerFlushMs } : {}),
+      ...(spec.pointerChunkMickeys !== undefined ? { pointerChunkMickeys: spec.pointerChunkMickeys } : {}),
+    } : {}),
   };
   return { launch, sizeBytes: bundle.size };
 }

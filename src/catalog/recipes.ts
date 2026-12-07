@@ -241,11 +241,20 @@ export const recipes: Recipe[] = [
         'if exist c:\\mskids\\msbhuman\\msbhuman.exe c:\\w31app c:\\mskids\\msbhuman\\msbhuman.exe',
         'if not exist c:\\mskids\\msbhuman\\msbhuman.exe c:\\w31app d:\\setup',
       ],
+      // A Windows 3.1 guest consumes *relative* mickeys, not absolute pointing
+      // (docs/adr/0018-win31-relative-pointer.md). This is the route with no pointer
+      // lock, so the child keeps the cursor and the round Home button; the builder
+      // turns it into `MouseSpeed=0`/`MouseThreshold*=0` in the guest's WIN.INI as
+      // well, because acceleration would break the mickey→pixel arithmetic.
+      pointerForward: 'relative',
+      pointerScale: 2,
     },
     coverFrom: 'HUMANBODY_WIN',
-    // Recipe shape is proven on msb-solar-system; this title was deliberately not installed
-    // (198 MB) while the pointer-input blocker in research/win31-playtest.md §4a still stands.
-    compat: { level: 'C1', saves: 'unknown', summary: 'Not tested yet' },
+    // The recipe boots; the pointer route that the setup wizard needs is in place
+    // (ADR 0018, measured on a Windows 3.1 guest in spikes/win31-pointer/). The title
+    // itself has still not been run past its own setup: the 198 MB install stays
+    // behind this machine's 4 GB free-space floor (research/compatibility).
+    compat: { level: 'C2', saves: 'unknown', summary: 'Setup wizard paints; the click-only wizard is reachable now (relative pointer, ADR 0018), but the title has never been run on this recipe' },
   },
   {
     // Math Blaster for 1st Grade (Mindscape 1996), whose 16-bit Windows 3.1
