@@ -1,0 +1,45 @@
+{
+  "game": "msb-ocean",
+  "phase": "play",
+  "steps": [
+    "{\"wait\":25000}",
+    "{\"shot\":\"10-boot-25s\",\"desc\":\"first picture after the tap\"}",
+    "{\"wait\":30000}",
+    "{\"shot\":\"11-boot-55s\",\"desc\":\"55 s in\"}",
+    "{\"wait\":45000}",
+    "{\"shot\":\"12-boot-100s\",\"desc\":\"100 s in\"}"
+  ],
+  "shots": [
+    {
+      "name": "10-boot-25s",
+      "desc": "first picture after the tap",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/10-boot-25s.png",
+      "bytes": 10199,
+      "colors": 9,
+      "mean": 197.1,
+      "white": 22.2
+    },
+    {
+      "name": "11-boot-55s",
+      "desc": "55 s in",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/11-boot-55s.png",
+      "bytes": 10199,
+      "colors": 9,
+      "mean": 197.1,
+      "white": 22.2
+    },
+    {
+      "name": "12-boot-100s",
+      "desc": "100 s in",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/12-boot-100s.png",
+      "bytes": 10199,
+      "colors": 9,
+      "mean": 197.1,
+      "white": 22.2
+    }
+  ],
+  "errors": [],
+  "install": null,
+  "notes": [],
+  "failure": "Error: 20-error and 21-after-click differ by only 0.07%"
+}

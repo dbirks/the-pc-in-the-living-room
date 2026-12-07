@@ -1,0 +1,12 @@
+{
+  "game": "msb-ocean",
+  "phase": "home",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "install": null,
+  "notes": [
+    "saves rows: [{\"id\":1,\"kind\":\"fs\",\"opfsPath\":\"saves/msb-ocean/1796664283822.bin\",\"createdAt\":1796664283822}]",
+    "jsdos changes files: [{\"name\":\"_opfs_games_msb-ocean_bundle_game.jsdos.changes\",\"size\":14062}]"
+  ]
+}

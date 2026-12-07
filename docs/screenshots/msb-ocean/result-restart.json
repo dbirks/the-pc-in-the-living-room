@@ -1,0 +1,35 @@
+{
+  "game": "msb-ocean",
+  "phase": "restart",
+  "steps": [
+    "{\"wait\":30000}",
+    "{\"shot\":\"30-second-boot\",\"desc\":\"second boot after a full browser restart: the same gate again?\"}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":8000}",
+    "{\"shot\":\"31-second-boot-dismissed\",\"desc\":\"after Enter\"}"
+  ],
+  "shots": [
+    {
+      "name": "30-second-boot",
+      "desc": "second boot after a full browser restart: the same gate again?",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/30-second-boot.png",
+      "bytes": 10199,
+      "colors": 9,
+      "mean": 197.1,
+      "white": 22.2
+    },
+    {
+      "name": "31-second-boot-dismissed",
+      "desc": "after Enter",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/31-second-boot-dismissed.png",
+      "bytes": 5339,
+      "colors": 8,
+      "mean": 194.4,
+      "white": 0.2
+    }
+  ],
+  "errors": [],
+  "install": null,
+  "notes": []
+}
