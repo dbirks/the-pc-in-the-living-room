@@ -206,8 +206,14 @@ export interface JsdosBuildSpec {
    * time), and an entry replaces a packed entry of the same case-insensitive
    * name, like `writes` does. Kept small on purpose: a source named here must
    * be one this app serves itself, and the cap below is the fixture rule.
+   * With `member` the source is a *zip* and only that one member (path inside
+   * the archive, matched case-insensitively, `/` or `\`) is extracted and packed
+   * at `path` — this is how a single Microsoft file (e.g. `MCICDA.DRV` from
+   * `win31-bloat.zip`) reaches the guest without vendoring it into the repo.
+   * The cap then applies to the extracted member, not to the archive: the zip
+   * itself travels the normal verified-source pipeline.
    */
-  files?: { source: string; path: string }[];
+  files?: { source: string; path: string; member?: string }[];
   /**
    * Key/value patches applied to small text entries of a packed zip while it is
    * planned (bundle path, e.g. `c/INIBACK/SYSTEM.INI`): every line that assigns
@@ -377,7 +383,14 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
       if (typeof one['path'] !== 'string' || !SAFE_BUNDLE_PATH.test(one['path'].trim()) || !one['path'].trim().includes('/')) {
         throw new JsdosBuildError(`jsdos build.files[${index}].path must be a safe bundle path below a drive folder`);
       }
-      return { source: one['source'].trim(), path: one['path'].trim() };
+      if (one['member'] !== undefined && (typeof one['member'] !== 'string' || one['member'].trim() === '' || safeEntryPath(one['member']) === null)) {
+        throw new JsdosBuildError(`jsdos build.files[${index}].member must be a safe, non-empty path inside the zip source`);
+      }
+      return {
+        source: one['source'].trim(),
+        path: one['path'].trim(),
+        ...(one['member'] !== undefined ? { member: (one['member'] as string).trim() } : {}),
+      };
     });
   } else if (files !== undefined) {
     throw new JsdosBuildError('jsdos build.files must be an array');
@@ -1761,7 +1774,7 @@ async function build(
       if (declared === undefined) {
         throw new JsdosBuildError(`build.files names ${one.source}, which the recipe does not declare as a source`);
       }
-      if (declared.size > RECIPE_FILE_CAP) {
+      if (one.member === undefined && declared.size > RECIPE_FILE_CAP) {
         throw new JsdosBuildError(`build.files source ${one.source} is ${declared.size} bytes — the cap is ${RECIPE_FILE_CAP} (use a mount for real media)`);
       }
       let file: File;
@@ -1770,16 +1783,56 @@ async function build(
       } catch (err) {
         throw new JsdosBuildError(`source file ${one.source} is missing (${String(err)})`);
       }
-      const crc = new Crc32();
-      let done = 0;
-      while (done < file.size) {
-        const chunk = await readSlice(file, done, Math.min(COPY_CHUNK, file.size - done));
-        if (chunk.length === 0) break;
-        crc.update(chunk);
-        done += chunk.length;
-      }
-      if (done !== declared.size) {
-        throw new JsdosBuildError(`build.files source ${one.source} is ${done} bytes on disk; the recipe says ${declared.size}`);
+      let packed: { crc: number; size: number; data?: Uint8Array; copy?: { file: File; offset: number; size: number } };
+      if (one.member !== undefined) {
+        // One member out of a zip source, extracted and re-stored (the member's
+        // deflated stream has no meaning at the target path). The archive is a
+        // normal recipe source — digest-verified by the fetcher — and the cap
+        // applies to what actually enters the guest tree.
+        if (file.size !== declared.size) {
+          throw new JsdosBuildError(`build.files source ${one.source} is ${file.size} bytes on disk; the recipe says ${declared.size}`);
+        }
+        if (!file.name.toLowerCase().endsWith('.zip')) {
+          throw new JsdosBuildError(`build.files source ${one.source} names a member but is not a zip`);
+        }
+        const entries = await readZipIndex(file);
+        const want = one.member.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+        const entry = entries.find((candidate) => !candidate.isDirectory
+          && candidate.name.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase() === want);
+        if (entry === undefined) {
+          throw new JsdosBuildError(`build.files member ${one.member} is not in ${one.source}`);
+        }
+        if (entry.uncompressedSize > RECIPE_FILE_CAP) {
+          throw new JsdosBuildError(`build.files member ${one.member} of ${one.source} is ${entry.uncompressedSize} bytes — the cap is ${RECIPE_FILE_CAP}`);
+        }
+        const offset = await localDataOffset(file, entry);
+        const bytes = new Uint8Array(entry.uncompressedSize);
+        let at = 0;
+        for await (const chunk of zipEntryChunks(file, entry, offset)) {
+          bytes.set(chunk, at);
+          at += chunk.length;
+        }
+        if (at !== entry.uncompressedSize) {
+          throw new JsdosBuildError(`build.files member ${one.member} of ${one.source}: read ${at} of ${entry.uncompressedSize} bytes`);
+        }
+        const memberCrc = crcOf(bytes);
+        if (memberCrc !== entry.crc) {
+          throw new JsdosBuildError(`build.files member ${one.member} of ${one.source} has CRC ${memberCrc}, the archive says ${entry.crc}`);
+        }
+        packed = { crc: memberCrc, size: at, data: bytes };
+      } else {
+        const crc = new Crc32();
+        let done = 0;
+        while (done < file.size) {
+          const chunk = await readSlice(file, done, Math.min(COPY_CHUNK, file.size - done));
+          if (chunk.length === 0) break;
+          crc.update(chunk);
+          done += chunk.length;
+        }
+        if (done !== declared.size) {
+          throw new JsdosBuildError(`build.files source ${one.source} is ${done} bytes on disk; the recipe says ${declared.size}`);
+        }
+        packed = { crc: crc.value, size: done, copy: { file, offset: 0, size: done } };
       }
       const lower = one.path.toLowerCase();
       for (let index = planned.length - 1; index >= 0; index -= 1) {
@@ -1791,10 +1844,10 @@ async function build(
       planned.push({
         name: one.path,
         method: 0,
-        crc: crc.value,
-        compressedSize: done,
-        uncompressedSize: done,
-        copy: { file, offset: 0, size: done },
+        crc: packed.crc,
+        compressedSize: packed.size,
+        uncompressedSize: packed.size,
+        ...(packed.data !== undefined ? { data: packed.data } : { copy: packed.copy! }),
       });
     }
   }

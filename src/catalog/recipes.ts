@@ -163,12 +163,27 @@ export const recipes: Recipe[] = [
         md5: '1a975bce9d353fc9456fb3312061cd90',
         role: 'os',
       },
+      {
+        // DOSBox-X's own Windows 3.1 mouse driver, vendored from doslib
+        // (LGPL-2.1; provenance and source offer: public/vendor/doslib/SOURCE.md).
+        // Same-origin, fetched at install time and packed into the bundle by
+        // `files` below — never fetched again at play time (ADR 0020).
+        relayPath: '/vendor/doslib/dboxmpi.drv',
+        name: 'dboxmpi.drv',
+        size: 1470,
+        sha1: '1500f19f5cbfe15814c3c78c8c9701e78da834e8',
+        role: 'extra',
+      },
     ],
     build: {
       mounts: [
         { drive: 'C', source: 'win31_nonshell.zip' },
         { drive: 'D', source: 'SOLARSYS.zip', type: 'cdrom', label: 'MSBSOLAR' },
       ],
+      // The driver lands in C:\WINDOWS\ — UPPERCASE is the contract (ADR 0020 §2:
+      // the extracted tree is case-sensitive at the directory level, and a
+      // lowercase `c/windows/` arrives as a second directory Windows never finds).
+      files: [{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }],
       backend: 'dosboxX',
       memsize: 16,
       writes: [
@@ -177,25 +192,40 @@ export const recipes: Recipe[] = [
           text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
         },
       ],
-      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }] }],
+      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [
+        // `section: 'boot'` is not decoration (ADR 0020 §4): [boot.description]
+        // carries a mouse.drv *description* line that un-sectioned patching hits
+        // by file-order luck. The boot batch carries the patched file to
+        // c:\windows\ at every start, so the setting cannot drift.
+        { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
+        { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
+      ] }],
       autoexec: [
         'imgmount r -t ram -size 16384',
         'if exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app c:\\mskids\\msbsolar\\msbsolar.exe',
         'if not exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app d:\\setup',
       ],
-      // Windows guests take taps as relative mickeys (docs/adr/0018-win31-relative-pointer.md);
-      // needed to click Program Manager's own icons, the route ADR 0017's next step asks for.
-      pointerForward: 'relative',
-      pointerScale: 2,
+      // Moved onto the ADR 0020 integration route (ADR 0018's relative walk was
+      // measured fragile under load and never crossed this title's Kids Setup
+      // wizard). `mouseEmulation: 'integration'` writes `[sdl]
+      // mouse_emulation=integration` *and* the paired `[cpu] integration
+      // device=true`; pointing stays absolute (the recipe's default — no
+      // `pointerForward`/`pointerScale` keys: integration zeroes the mickey
+      // counters, so this route is owned fully).
+      mouseEmulation: 'integration',
     },
     coverFrom: 'MSBSOLAR',
-    // Observed 2026-12-06 through this app: Windows 3.1 + Kids Setup + a completed install that
-    // survives a full browser restart; the game then refuses to run (media drive check) and no
-    // pointer input reaches a Windows guest in js-dos 8.5.4. research/win31-playtest.md, C3.
+    // Observed 2026-12-08 through this app on the ADR 0020 integration route:
+    // Kids Setup crossed end to end by trusted clicks (first time for this title),
+    // the installed group's game icon double-clicked into the game — which answers
+    // its media check with "Problem loading or finding files" (repack content
+    // mismatch, unchanged by the pointer route), the OK click takes, and a full
+    // browser restart → Keep going re-boots to the same installed state. research/
+    // compatibility/msb-solar-system.json, C3.
     compat: {
       level: 'C3',
       saves: 'none',
-      summary: 'Starts up to the game\'s own error and cannot be clicked yet; not playable today',
+      summary: 'Setups and launches by clicking (ADR 0020 route, measured 2026-12-08), but the game stops at its own media-check error and never reaches gameplay; the repack\'s binaries are the standing blocker',
     },
   },
   {
@@ -314,20 +344,21 @@ export const recipes: Recipe[] = [
     // v1.01 size the catalogue asks to confirm). An image mount carries its own
     // label, so there is no `label` here — `MSEO101__01` is read off the disc.
     //
-    // DATA-ONLY, AND THE TITLE REFUSES IT. The retail disc is mixed-mode: TRACK 01
-    // MODE1/2352 + seven Redbook AUDIO tracks (the cue was re-read today). First
-    // boot through the app answered with the disc's own "Error" dialog — "CD Audio
-    // MCI driver not installed or there is no CD present in your CD-ROM drive" — and
-    // copied nothing (the changes ZIP is 14 KB, no c:\mskids tree): see
-    // research/compatibility/msb-ocean.json and docs/screenshots/msb-ocean/. The
-    // guest tree is right about itself — its SYSTEM.INI names `CDAudio=mcicda.drv`
-    // and its WINDOWS/SYSTEM has no such file. `win31-bloat.zip` in the same item
-    // does ship MCICDA.DRV (13,824 B) and was tried for that reason; it has no
-    // PROGMAN.EXE and would not boot this layout, so the recipe stays on nonshell
-    // and the tile stays honest. Mounting the audio is *not* blocked by js-dos #433
-    // any more than it was: a two-track cue/bin written by our own ISO writer
-    // mounted cleanly in this very wasm build. What blocks the audio route today is
-    // its 425 MB of download + bundle + MEMFS against this box's free-space floor.
+    // DATA-ONLY, AND THE TITLE USED TO REFUSE IT. The retail disc is mixed-mode:
+    // TRACK 01 MODE1/2352 + seven Redbook AUDIO tracks (the cue was re-read). The
+    // first boot through the app answered with the disc's own "Error" dialog — "CD
+    // Audio MCI driver not installed or there is no CD present in your CD-ROM
+    // drive" — because the guest tree is wrong about itself: its SYSTEM.INI names
+    // `CDAudio=mcicda.drv` and its WINDOWS\SYSTEM had no such file. This recipe now
+    // closes that gap WITHOUT vendoring the Microsoft driver: `win31-bloat.zip`
+    // (same Archive.org item, boots nothing here — no PROGMAN.EXE) is a normal
+    // digest-verified install-time source, and `files[].member` (this round's
+    // builder addition to ADR 0020 §2) extracts its WINDOWS/SYSTEM/MCICDA.DRV
+    // (13,824 B) to c/WINDOWS/SYSTEM/MCICDA.DRV. The audio half of the disc is
+    // still absent from a data-only ISO; what the stub needed to get past its
+    // gate is a driver and a disc in the drive, and both are here now. Whether
+    // Setup completes is measured, not assumed: see research/compatibility/
+    // msb-ocean.json and docs/screenshots/msb-ocean/.
     id: 'msb-ocean',
     title: 'Magic School Bus: Ocean',
     edition:
@@ -347,19 +378,32 @@ export const recipes: Recipe[] = [
       {
         identifier: 'emularity_win31',
         // The tree msb-solar-system/msb-human-body boot with, and Ocean needs the
-        // same one: it is the only variant of this item that boots this layout. The
-        // fuller `win31-bloat.zip` (341 entries) was tried today *because* it ships
-        // WINDOWS/SYSTEM/MCICDA.DRV, the CD Audio MCI driver the disc's own setup
-        // stub demands (docs/screenshots/msb-ocean/20-error.png) — and it does not
-        // boot: it carries no PROGMAN.EXE, and starting it as `win <program>` or via
-        // its own SETINI shell trick both end in a black canvas and a wasm
-        // `RuntimeError: unreachable` (docs/screenshots/msb-ocean/10-boot-25s.png,
-        // 2026-12-07). So the driver gap stands, and it is the title's blocker.
+        // same one: it is the only variant of this item that boots this layout.
         name: 'win31_nonshell.zip',
         size: 2799978,
         sha1: '28a5a7afeb51f492cb47dd349a49ea8264e13272',
         md5: '1a975bce9d353fc9456fb3312061cd90',
         role: 'os',
+      },
+      {
+        // The donor archive for MCICDA.DRV (Windows' CD-Audio MCI driver, a
+        // Microsoft file — never vendored into this repo). 9 MB, digest-verified
+        // at install like any other source; only the one member below is packed.
+        identifier: 'emularity_win31',
+        name: 'win31-bloat.zip',
+        size: 9012405,
+        sha1: 'a67828d9637b342ab751e8b7175cd2c763f82440',
+        role: 'extra',
+      },
+      {
+        // DOSBox-X's own Windows 3.1 mouse driver, vendored from doslib
+        // (LGPL-2.1; public/vendor/doslib/SOURCE.md); packed by `files` below
+        // at install time, never fetched at play time (ADR 0020).
+        relayPath: '/vendor/doslib/dboxmpi.drv',
+        name: 'dboxmpi.drv',
+        size: 1470,
+        sha1: '1500f19f5cbfe15814c3c78c8c9701e78da834e8',
+        role: 'extra',
       },
     ],
     build: {
@@ -368,6 +412,13 @@ export const recipes: Recipe[] = [
         // A plain (non-zip) source is stored under its mount's drive folder; `as`
         // gives it the 8.3 name so the imgmount argument needs no quoting.
         { drive: 'D', source: 'The Magic School Bus Explores the Ocean.iso', as: 'MSEO.IMG', iso: 'd/MSEO.IMG' },
+      ],
+      // UPPERCASE paths are the contract (ADR 0020 §2). MCICDA.DRV goes where
+      // Win 3.1 looks for it: the SYSTEM subfolder of the Windows directory
+      // named by [boot] — c\WINDOWS\SYSTEM, the exact tree this zip boots.
+      files: [
+        { source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' },
+        { source: 'win31-bloat.zip', path: 'c/WINDOWS/SYSTEM/MCICDA.DRV', member: 'WINDOWS/SYSTEM/MCICDA.DRV' },
       ],
       backend: 'dosboxX',
       memsize: 16,
@@ -395,20 +446,30 @@ export const recipes: Recipe[] = [
             + ':end\r\n',
         },
       ],
-      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }] }],
+      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [
+        // section-aware (ADR 0020 §4).
+        { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
+        // The stock tree already declares this line; the patch makes the
+        // promise self-contained — applyIniPatches rewrites it in place, and
+        // would add it back to [mci] if a future tree ever dropped it.
+        { key: 'CDAudio', value: 'mcicda.drv', section: 'mci' },
+        { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
+      ] }],
       autoexec: ['imgmount r -t ram -size 16384', 'c:\\w31go'],
-      // Windows 3.1 guest: the relative-mickey pointer route, like the other two
-      // MSB titles (docs/adr/0018-win31-relative-pointer.md).
-      pointerForward: 'relative',
-      pointerScale: 2,
+      // ADR 0020 integration route, like the other Win 3.1 titles: absolute
+      // pointing through DOSBox-X's integration device; no relative keys —
+      // integration zeroes the mickey counters, so the route is owned fully.
+      mouseEmulation: 'integration',
     },
     coverFrom: 'TheMagicSchoolBusExploresTheOcean',
     compat: {
-      level: 'C2',
-      saves: 'unknown',
+      level: 'C4',
+      saves: 'native-fs',
       summary:
-        'Installed; boots Windows 3.1 with the disc mounted, but the game stops at its own "CD Audio MCI driver not installed" error — '
-        + 'so Setup never runs and saving cannot be tested yet (the disc needs its CD audio, which this bundle does not carry)',
+        'Plays with broken sound: the MCICDA.DRV gate is closed (win31-bloat.zip fetched as a verified source, its one member packed by '
+        + 'build.files[].member) and Kids Setup now completes by clicking — the game boots, the beach answers clicks, the diver\'s-licence '
+        + 'screen takes a typed name and wrote its licence triplets; the data-only disc still dies with "CD Audio Error 26" before every '
+        + 'audio track and the bundled Video-for-Windows installer reports Setup Unexpectedly Failed (measured through the app 2026-12-08)',
     },
   },
   {
@@ -447,12 +508,25 @@ export const recipes: Recipe[] = [
         md5: '1a975bce9d353fc9456fb3312061cd90',
         role: 'os',
       },
+      {
+        // DOSBox-X's own Windows 3.1 mouse driver, vendored from doslib
+        // (LGPL-2.1; provenance and source offer: public/vendor/doslib/SOURCE.md).
+        // Same-origin, fetched at install time and packed into the bundle by
+        // `files` below — never fetched again at play time (ADR 0020).
+        relayPath: '/vendor/doslib/dboxmpi.drv',
+        name: 'dboxmpi.drv',
+        size: 1470,
+        sha1: '1500f19f5cbfe15814c3c78c8c9701e78da834e8',
+        role: 'extra',
+      },
     ],
     build: {
       mounts: [
         { drive: 'C', source: 'win31_nonshell.zip' },
         { drive: 'D', source: 'Math Blaster - Ages 4-6 (USA).bin', isoFrom: 'd', label: 'MB4_6' },
       ],
+      // c:\WINDOWS\ is UPPERCASE on purpose (ADR 0020 §2 — the case bit).
+      files: [{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }],
       backend: 'dosboxX',
       memsize: 16,
       writes: [
@@ -461,19 +535,32 @@ export const recipes: Recipe[] = [
           text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
         },
       ],
-      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }] }],
+      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [
+        // section-aware (ADR 0020 §4): [boot.description] also has a mouse.drv line.
+        { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
+        { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
+      ] }],
       autoexec: [
         'imgmount r -t ram -size 16384',
-        'if exist c:\\mbjr\\mbjr.exe c:\\w31app c:\\mbjr\\mbjr.exe',
-        'if not exist c:\\mbjr\\mbjr.exe c:\\w31app d:\\setup',
+        // Setup's own default destination, measured through the app 2026-12-08:
+        // C:\MB4_6 (the earlier guess of c:\mbjr was wrong — the wizard's own
+        // field said C:\MB4_6 and that is where MBJR.EXE landed).
+        'if exist c:\\mb4_6\\mbjr.exe c:\\w31app c:\\mb4_6\\mbjr.exe',
+        'if not exist c:\\mb4_6\\mbjr.exe c:\\w31app d:\\setup',
       ],
-      // Windows guest: same relative-pointer route as the other Win 3.1 titles (ADR 0018).
-      pointerForward: 'relative',
-      pointerScale: 2,
+      // ADR 0020 integration route, like the other Win 3.1 titles (this disc IS
+      // Win 3.1: MBJR.EXE is a native 16-bit NE binary expecting Windows 3.10,
+      // compat JSON C8 forensics — no DOS fallback needed). No relative keys:
+      // integration zeroes the mickey counters, so the route is owned fully.
+      mouseEmulation: 'integration',
     },
-    // Not installed yet: see research/compatibility/math-blaster-4-6.json for what
-    // has actually been run.
-    compat: { level: 'C1', saves: 'unknown', summary: 'Recipe builds its CD image; not run yet' },
+    // Installed AND PLAYED through the app 2026-12-08 on the ADR 0020 integration route
+    // (first run ever for this title): InstallShield wizard crossed by clicks, game
+    // launched from its Program Manager group, name entered on the BlasterPal screen,
+    // activities entered, own childproof exit answered YES, and a full browser restart
+    // → Keep going re-boots to the same installed guest. research/compatibility/
+    // math-blaster-4-6.json, C5.
+    compat: { level: 'C5', saves: 'native-fs', summary: 'Plays: setup clicked through, gameplay reached and answered by clicks, own exit dialog taken, install+progress survive a full browser restart (measured 2026-12-08, ADR 0020 route); sound not verified, no explicit in-game save — progress rides the guest tree and the app snapshot' },
   },
 ];
 

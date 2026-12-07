@@ -947,6 +947,75 @@ describe('build.files: app-served binaries into the guest tree (ADR 0020)', () =
     await expect(jsdosBuilder.build('unit-game', fat)).rejects.toThrow(/cap/);
   });
 
+  it('build.files member: extracts one zip member (deflated) into the named path', async () => {
+    const spec = parseJsdosBuild({
+      mounts: [{ drive: 'C', source: 'a.zip' }],
+      files: [{ source: 'donor.zip', path: 'c/windows/system/mcicda.drv', member: 'WINDOWS/SYSTEM/MCICDA.DRV' }],
+    });
+    expect(spec.files).toEqual([{ source: 'donor.zip', path: 'c/windows/system/mcicda.drv', member: 'WINDOWS/SYSTEM/MCICDA.DRV' }]);
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], files: [{ source: 'z', path: 'c/x', member: '' }] })).toThrow(/member/);
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], files: [{ source: 'z', path: 'c/x', member: '../etc/passwd' }] })).toThrow(/member/);
+
+    // A donor zip that looks like win31-bloat.zip: the driver deflated beside
+    // a wall of other entries.
+    const drv = 'MCICDA driver bytes, not really text but close enough to diff';
+    const donor = makeZip([
+      { name: 'WINDOWS/README.TXT', content: 'the rest of the tree' },
+      { name: 'WINDOWS/SYSTEM/MCICDA.DRV', content: drv, method: 8 },
+      { name: 'EXTRA/SHARE.DRV', content: 'other' },
+    ]);
+    const osZip = makeZip([{ name: 'WINDOWS/PROGMAN.EXE', content: 'MZ' }]);
+    await stageSource('unit-game', 'os.zip', osZip);
+    await stageSource('unit-game', 'donor.zip', donor);
+    await jsdosBuilder.build(
+      'unit-game',
+      recipeFor(
+        {
+          mounts: [{ drive: 'C', source: 'os.zip' }],
+          files: [{ source: 'donor.zip', path: 'c/WINDOWS/SYSTEM/MCICDA.DRV', member: 'windows\\system\\mcicda.drv' }],
+        },
+        { 'os.zip': osZip.length, 'donor.zip': donor.length },
+      ),
+    );
+    const bundle = await bundleOf('unit-game');
+    const entries = unzipSync(bundle.bytes); // fflate verifies every CRC
+    expect(new TextDecoder().decode(entries['c/WINDOWS/SYSTEM/MCICDA.DRV'])).toBe(drv);
+    expect(entries['c/WINDOWS/PROGMAN.EXE']).toBeDefined(); // the mount tree is intact beside it
+    // the SYSTEM subfolder the member needed exists exactly once
+    expect(bundle.names.filter((name) => name === 'c/WINDOWS/SYSTEM/')).toHaveLength(1);
+  });
+
+  it('build.files member: a missing member and a lying size fail loudly; the cap is the member', async () => {
+    const donor = makeZip([{ name: 'WINDOWS/SYSTEM/OTHER.DRV', content: 'x' }]);
+    const osZip = makeZip([{ name: 'WIN.COM', content: 'MZ' }]);
+    await stageSource('unit-game', 'os.zip', osZip);
+    await stageSource('unit-game', 'donor.zip', donor);
+    const missing = recipeFor(
+      { mounts: [{ drive: 'C', source: 'os.zip' }], files: [{ source: 'donor.zip', path: 'c/W/SYS/MCICDA.DRV', member: 'WINDOWS/SYSTEM/MCICDA.DRV' }] },
+      { 'os.zip': osZip.length, 'donor.zip': donor.length },
+    );
+    await expect(jsdosBuilder.build('unit-game', missing)).rejects.toThrow(/member WINDOWS\/SYSTEM\/MCICDA.DRV is not in donor.zip/);
+
+    // A zip source bigger than RECIPE_FILE_CAP is legal (the archive travels
+    // the normal verified-source pipeline); the *member* must fit the cap.
+    const fatDonor = makeZip([{ name: 'WINDOWS/SYSTEM/MCICDA.DRV', content: 'a'.repeat(2 * 1024 * 1024), method: 8 }]);
+    await stageSource('unit-game', 'fat.zip', fatDonor);
+    const fat = recipeFor(
+      { mounts: [{ drive: 'C', source: 'os.zip' }], files: [{ source: 'fat.zip', path: 'c/W/SYS/MCICDA.DRV', member: 'WINDOWS/SYSTEM/MCICDA.DRV' }] },
+      { 'os.zip': osZip.length, 'fat.zip': fatDonor.length },
+    );
+    await expect(jsdosBuilder.build('unit-game', fat)).rejects.toThrow(/member .* cap/);
+
+    // The recipe's declared size must agree with the staged archive bytes.
+    const crook = makeZip([{ name: 'a/b.drv', content: 'hello' }]);
+    await stageSource('unit-game', 'crook.zip', crook);
+    const lying = recipeFor(
+      { mounts: [{ drive: 'C', source: 'os.zip' }], files: [{ source: 'crook.zip', path: 'c/w/b.drv', member: 'a/b.drv' }] },
+      { 'os.zip': osZip.length, 'crook.zip': crook.length + 5 },
+    );
+    await expect(jsdosBuilder.build('unit-game', lying)).rejects.toThrow(/bytes on disk; the recipe says/);
+  });
+
   it('keeps a single-mount spec with files away from CD auto-detection', async () => {
     const zip = makeZip([{ name: 'CD/GAME.CUE', content: 'FILE "GAME.BIN" BINARY\r\n' }]);
     await stageSource('unit-game', 'game.zip', zip);
