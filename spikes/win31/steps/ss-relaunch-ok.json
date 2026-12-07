@@ -1,0 +1,1 @@
+[ {"wait":75000}, {"shot":"22-error", "desc":"the media error dialog, as the game draws it"}, {"key":"Enter"}, {"wait":20000}, {"shot":"23-after-ok", "desc":"Enter presses OK: does the game continue or leave Windows?"}, {"key":"Enter"}, {"wait":25000}, {"shot":"24-after-ok2", "desc":"second OK"}, {"changed":["22-error","24-after-ok2"],"min":0.2}, {"home":true} ]

@@ -11,6 +11,10 @@
  *     "autoexec": ["copy d:\\iniback\\*.* d:\\windows\\"], "start": "d:\\windows\\win",
  *     "memsize": 16 }
  *
+ * A mount with `isoFrom` (and the `zip`/`file` it comes from) is written into a
+ * clean ISO 9660 image first, by the app's own `src/runtime/iso9660.ts` — the
+ * spike boots the same bytes the builder would emit, not a look-alike.
+ *
  * Unlike the app's builder this recompresses (level 6) instead of copying the
  * deflated streams; the bundle bytes differ, the guest filesystem does not.
  */
@@ -49,9 +53,34 @@ function addFile(name, bytes) {
   entries[name] = bytes;
 }
 
+const iso9660 = await import('../../src/runtime/iso9660.ts');
 for (const mount of spec.mounts) {
   const drive = mount.drive.toLowerCase();
   const file = expand(mount.zip ?? mount.file);
+  if (mount.isoFrom !== undefined) {
+    const entriesOfZip = file.toLowerCase().endsWith('.zip')
+      ? Object.entries(unzipSync(new Uint8Array(readFileSync(file)))).filter(([, bytes]) => bytes.length > 0)
+      : [[mount.as ?? file.slice(file.lastIndexOf('/') + 1), new Uint8Array(readFileSync(file))]];
+    const input = {
+      volumeId: mount.label ?? 'SPIKEDISC',
+      files: entriesOfZip.map(([name, bytes]) => ({
+        path: name.replace(/\\/g, '/'),
+        size: bytes.length,
+        open: async function* () { yield bytes; },
+      })),
+    };
+    const chunks = [];
+    const measured = await iso9660.writeIso9660(input, (chunk) => chunks.push(chunk.slice()));
+    const image = new Uint8Array(measured.bytes);
+    let at = 0;
+    for (const chunk of chunks) {
+      image.set(chunk, at);
+      at += chunk.length;
+    }
+    addFile(`${mount.isoFrom}/DISC.IMG`, image);
+    console.log(`built ${mount.isoFrom}/DISC.IMG from ${file}: ${image.length} bytes, ${measured.mangled.length} name(s) mangled`);
+    continue;
+  }
   const data = readFileSync(file);
   if (file.toLowerCase().endsWith('.zip')) {
     for (const [name, bytes] of Object.entries(unzipSync(new Uint8Array(data)))) {

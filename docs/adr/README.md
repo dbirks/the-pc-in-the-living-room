@@ -51,3 +51,4 @@ One row per file, in number order. Title and Status are quoted from each ADR's o
 | 0012 | Win9x install and play in the browser: milestone 6 unblocked, and what the builder must add | Accepted (install-in-browser demonstrated for two titles; play needs a 256-colour + 1:1-pointer guest built off-device) |
 | 0013 | PWA offline strategy: small precache, install-time engine warm-up, update that never interrupts play | Accepted |
 | 0014 | Pointer input into js-dos guests: absolute forwarding from the runtime | Accepted |
+| 0017 | Write our own ISO 9660 image at install time (`isoFrom`), and what it bought | Accepted (writer, wiring, mount built, tested and installed; the Windows 3.1 media check it aimed at **still fails**) |

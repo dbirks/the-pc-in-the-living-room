@@ -126,15 +126,13 @@ export const recipes: Recipe[] = [
     },
   },
   {
-    // Archive.org `SOLARSYS_WIN` data area folder-mounted on D: as a real
-    // CD-ROM (`-t cdrom -label MSBSOLAR`). The imgmount-ISO alternative was tried
-    // first and REJECTED by evidence: both published `MSBSOLAR.iso` dumps
-    // (items MSBSOLAR and TheMagicSchoolBusExploresTheSolarSystem1994) carry
-    // corrupt root-directory pointers in their PVDs (root lba beyond end of
-    // file, big-endian mirror zero) and DOSBox-X aborts the wasm on mounting
-    // them (research/win31-playtest.md §7) — a broken-dump problem, not a
-    // js-dos bug. The folder cdrom at least boots, installs and persists; the
-    // media check on relaunch still fails, so the disc remains the open blocker.
+    // Archive.org `SOLARSYS_WIN` data area folder-mounted on D: as a labelled
+    // CD-ROM. Our own ISO 9660 image of the same files (`isoFrom`, ADR 0017) was
+    // built and run through the app: the media check on relaunch fails
+    // identically, while the game boots ~75 s later and takes 264 MB instead of
+    // 143 MB — so the folder mount stays. The published ISOs are well-formed
+    // (round 2's "corrupt PVD" was an offset bug, research/win31-playtest.md §8);
+    // next: install from item MSBSOLAR's own disc (different binaries).
     // C: is the writable Windows tree (`emularity_win31`); Kids Setup installs
     // to C:\MSKIDS and writes [Media] roots pointing at D:. A generated
     // C:\W31APP.BAT (builder `writes`) replaces the archive's D:-hard-wired
@@ -250,14 +248,17 @@ export const recipes: Recipe[] = [
     compat: { level: 'C1', saves: 'unknown', summary: 'Not tested yet' },
   },
   {
-    // Math Blaster Ages 4-6 (Mindscape 1996, Win 3.1 binary MBJR.EXE). The retail
-    // disc is a loose single MODE2/2352 .bin whose name contains spaces and
-    // parentheses — the builder's first job (research/win31-playtest.md §6): the
-    // `as` rename stores it 8.3-safe as `d/MB46.BIN`, and this fork's LoadIsoFile
-    // probes the stride of a lone .bin (cdrom_image.cpp L1030-1043: 2048, 2352
-    // mode1, 2336/2352 mode2, 2448), so `imgmount … -t cdrom` mounts it without
-    // its .cue at all — the cue sheet is a js-dos bug we do not need here
-    // (js-dos #433). Windows 3.1 on C: like the MSB titles.
+    // Math Blaster for 1st Grade (Mindscape 1996), whose 16-bit Windows 3.1
+    // binary MBJR.EXE (316,672 B) is on the retail disc and nowhere else. The
+    // disc is a loose MODE2/2352 track dump, so there is nothing to unpack: the
+    // builder reads its raw sectors (user data at +24) and re-frames them into a
+    // clean 2048-byte-per-sector image, `isoFrom` (docs/adr/0017-generated-iso.md).
+    // That drops the 300 run-out sectors the dump carries, keeps the disc's own
+    // volume descriptor and directory records byte for byte, and hands imgmount
+    // a `-t iso` image instead of a .bin whose framing DOSBox-X has to guess.
+    // Round 2's "the retail bin has a corrupt PVD" reading was an offset bug: its
+    // root record is at PVD 156, not 158, and reads root LBA 20 / 4096 bytes,
+    // both-endian mirrors agreeing (research/win31-playtest.md §8).
     id: 'math-blaster-4-6',
     title: 'Math Blaster for 1st Grade',
     edition:
@@ -286,7 +287,7 @@ export const recipes: Recipe[] = [
     build: {
       mounts: [
         { drive: 'C', source: 'win31_nonshell.zip' },
-        { drive: 'D', source: 'Math Blaster - Ages 4-6 (USA).bin', as: 'MB46.BIN', iso: 'd/MB46.BIN' },
+        { drive: 'D', source: 'Math Blaster - Ages 4-6 (USA).bin', isoFrom: 'd', label: 'MB4_6' },
       ],
       backend: 'dosboxX',
       memsize: 16,
@@ -303,9 +304,9 @@ export const recipes: Recipe[] = [
         'if not exist c:\\mbjr\\mbjr.exe c:\\w31app d:\\setup',
       ],
     },
-    // Not installed yet: the recipe only builds since the imgmount/`as` fix; see
-    // research/compatibility/math-blaster-4-6.json for what has actually been run.
-    compat: { level: 'C1', saves: 'unknown', summary: 'Recipe builds with the quoted/as imgmount; not run yet' },
+    // Not installed yet: see research/compatibility/math-blaster-4-6.json for what
+    // has actually been run.
+    compat: { level: 'C1', saves: 'unknown', summary: 'Recipe builds its CD image; not run yet' },
   },
 ];
 

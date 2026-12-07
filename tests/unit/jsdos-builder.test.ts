@@ -951,12 +951,12 @@ describe('jsdosBuilder.build with the Win 3.1 builder keys', () => {
 // ---------------------------------------------------------------------------
 
 describe('Win 3.1 recipe specs', () => {
-  it('msb-solar-system puts Windows on C:, a built CD image on D: and the swap on the RAM drive', () => {
+  it('msb-solar-system puts Windows on C:, the disc folder as a labelled CD-ROM on D: and the swap on the RAM drive', () => {
     const spec = parseJsdosBuild(getRecipe('msb-solar-system')!.build);
     expect(autoexecLines(spec)).toEqual(
       expect.arrayContaining([
         'mount c c',
-        'imgmount d d/DISC.IMG -t iso',
+        'mount d d -t cdrom -label MSBSOLAR',
         'imgmount r -t ram -size 16384',
         'if exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app c:\\mskids\\msbsolar\\msbsolar.exe',
         'if not exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app d:\\setup',

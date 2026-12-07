@@ -1,0 +1,51 @@
+{
+  "game": "msb-solar-system",
+  "phase": "restart",
+  "steps": [
+    "{\"wait\":150000}",
+    "{\"shot\":\"22-error\",\"desc\":\"the media error dialog, as the game draws it\"}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":20000}",
+    "{\"shot\":\"23-after-ok\",\"desc\":\"Enter presses OK: does the game continue or leave Windows?\"}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":25000}",
+    "{\"shot\":\"24-after-ok2\",\"desc\":\"second OK\"}",
+    "changed 22-error→24-after-ok2: 77.58% of sampled pixels",
+    "{\"changed\":[\"22-error\",\"24-after-ok2\"],\"min\":0.2}",
+    "{\"home\":true}"
+  ],
+  "shots": [
+    {
+      "name": "22-error",
+      "desc": "the media error dialog, as the game draws it",
+      "file": "/tmp/iso/clean/22-error.png",
+      "bytes": 7655,
+      "colors": 6,
+      "mean": 59.1,
+      "white": 19.7
+    },
+    {
+      "name": "23-after-ok",
+      "desc": "Enter presses OK: does the game continue or leave Windows?",
+      "file": "/tmp/iso/clean/23-after-ok.png",
+      "bytes": 5339,
+      "colors": 8,
+      "mean": 194.4,
+      "white": 0.2
+    },
+    {
+      "name": "24-after-ok2",
+      "desc": "second OK",
+      "file": "/tmp/iso/clean/24-after-ok2.png",
+      "bytes": 9652,
+      "colors": 12,
+      "mean": 223.3,
+      "white": 70.8
+    }
+  ],
+  "errors": [],
+  "install": null,
+  "notes": []
+}

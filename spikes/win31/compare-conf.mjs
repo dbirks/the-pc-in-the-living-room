@@ -33,11 +33,13 @@ const js = ts
   .replace(/\(start: string\)/, '(start)')
   .replace(/\(spec: JsdosBuildSpec\)/g, '(spec)')
   .replace(/\)\!(?=[.);,\s])/g, ')')
+  .replace(/\((\w+): [A-Za-z<>,[\] |]+\)/g, '($1)')
   .replace(/: string\[\]/g, '')
   .replace(/readonly /g, '');
 
 const builder = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
-const spec = JSON.parse(readFileSync(resolve(here, 'steps/recipe-msb-solar-system.json'), 'utf8'));
+const specPath = process.argv[process.argv.indexOf('--spec') + 1] || 'steps/recipe-msb-solar-system.json';
+const spec = JSON.parse(readFileSync(resolve(here, specPath), 'utf8'));
 if (process.argv.includes('--mouse-integration')) spec.mouseIntegration = true;
 
 const mine = builder.dosboxConf(spec);

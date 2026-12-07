@@ -88,7 +88,7 @@
   "runtime": {
     "candidate": "jsdos-dosboxx",
     "guestOs": "Win3.1",
-    "notes": "**Changed 2026-12-06 by compat-fixes after C8 header forensics: the Win 3.1 path is now the primary candidate, Win95 the fallback.** Both retail discs ship a native 16-bit executable (MBJR.EXE, 316,672 B, NE magic at e_lfanew, targetOS=0x02 Windows, otherFlags=0x00 i.e. NOT a Win32s app, expectedWindowsVersion 0x030A = '3.10') alongside the 32-bit one (MBJR32.EXE, PE32 i386), and both READMEs state 'for Windows(R) 3.1 and Windows(R) 95' with a Program Manager install path - so the catalogue/Steam-community 'runs well under Windows 3.1' reports agree with the shipped binary instead of contradicting it. Caveats keeping this at C1: no Win32s redistributable is on either disc (none is needed if MBJR.EXE is a plain 3.1 app, but that is exactly what C3 must prove); which binary SETUP.EXE installs on a 16-bit host is unknown; and nothing was booted or run by this worker. The `mb-46` rebuild image has no 16-bit app, so a recipe that points at mb-46 must use the Win95 guest (v86 / js-dos Sockdrive) instead. A Steam DOSBox+Win3.1 guide reports 'Davidson Math Blaster Jr = Runs Well' and Eli's lists Win 3.1 requirements (486-33/8 MB/2x CD/SVGA 256)."
+    "notes": "2026-12-07 iso-writer: the disc is mounted as an ISO 9660 image that *we* generate at install time (`isoFrom`, `imgmount d d/DISC.IMG -t iso`); no folder mount and no `Mounted subdirectory: limited support` any more. Never installed on this pipeline: the blocker is still the click-only InstallShield setup plus the pointer question, and the disk floor this round. Earlier: **Changed 2026-12-06 by compat-fixes after C8 header forensics: the Win 3.1 path is now the primary candidate, Win95 the fallback.** Both retail discs ship a native 16-bit executable (MBJR.EXE, 316,672 B, NE magic at e_lfanew, targetOS=0x02 Windows, otherFlags=0x00 i.e. NOT a Win32s app, expectedWindowsVersion 0x030A = '3.10') alongside the 32-bit one (MBJR32.EXE, PE32 i386), and both READMEs state 'for Windows(R) 3.1 and Windows(R) 95' with a Program Manager install path - so the catalogue/Steam-community 'runs well under Windows 3.1' reports agree with the shipped binary instead of contradicting it. Caveats keeping this at C1: no Win32s redistributable is on either disc (none is needed if MBJR.EXE is a plain 3.1 app, but that is exactly what C3 must prove); which binary SETUP.EXE installs on a 16-bit host is unknown; and nothing was booted or run by this worker. The `mb-46` rebuild image has no 16-bit app, so a recipe that points at mb-46 must use the Win95 guest (v86 / js-dos Sockdrive) instead. A Steam DOSBox+Win3.1 guide reports 'Davidson Math Blaster Jr = Runs Well' and Eli's lists Win 3.1 requirements (486-33/8 MB/2x CD/SVGA 256)."
   },
   "install": {
     "steps": [
@@ -142,6 +142,11 @@
       "date": "2026-12-07",
       "by": "win31-builder",
       "what": "Recipe added (`math-blaster-4-6`) with the retail bin as the sole CD source; builder now supports BOTH routes the §6 blocker named — quoted imgmount (`imgmount d \"d/Math Blaster - Ages 4-6 (USA).bin\" -t cdrom`) and the 8.3 rename (`as: 'MB46.BIN'`) — each covered by unit tests. Remote HTTP-range probe of the bin (no download): CD001 at 16*2352+24 confirms single-track MODE2/2352 that this fork's LoadIsoFile stride-probe accepts (cdrom_image.cpp L1030-1043), BUT the root-directory extent fields read as garbage (lba 1310754 in a 128,811-sector image, BE mirror zero) — the same corrupt-root signature that makes imgmounting the Solar ISO dumps abort the wasm. The 303 MB install was therefore not attempted this round: the disc dump gates it, not the builder."
+    },
+    {
+      "date": "2026-12-07",
+      "by": "iso-writer",
+      "what": "Recipe now hands the guest a real CD instead of a raw track: `isoFrom` re-frames the pinned MODE2/2352 dump sector by sector (user data at +24) into a 263,166,976-byte ISO 9660 image at install time, so DOSBox reads the retail volume descriptor, path tables and directory records byte for byte (volid `MB4_6`, root extent 20/20, root size 4,096, 128,511 sectors = the disc's own claim) and the dump's 15 % sync/ECC and 300 run-out sectors stop reaching the guest's MEMFS. Correcting §7f: the dump's PVD is NOT corrupt — round 2 read the root record at PVD offset 158 instead of 156, which is why it looked like garbage. Not installed this round: 303 MB source + 263 MB bundle + a second copy in js-dos' cache did not fit above the 4 GB free floor, and its `SETUP.EXE` (44,928 B, InstallShield-era) is click-only, so it waits on the pointer question too. C1 unchanged."
     }
   ],
   "knownIssues": [
@@ -150,7 +155,8 @@
     "32-bit Win95 guest means the DOSBox-X Windows 3.1 plan does not cover this title.",
     "CD contains Acrobat Reader; the print kit is irrelevant for a 7-year-old but adds install steps to skip.",
     "BLOCKER (acquisition): to play MBJR.EXE the recipe needs the data track as an ISO (the cue declares a single MODE2/2352 track, so ISO 9660 extraction is lossless for play — no CD-DA on this disc) stored under a space-free name. Two routes: (a) one-line builder patch to quote the imgmount path — `imgmount d \"e/Math Blaster - Ages 4-6 (USA).bin\" -t cdrom`; (b) a `rename`/`as` field per mount so the recipe can pack the file as MB46.BIN. Route (a) is 1 line in autoexecLines; (b) is cleaner but touches the recipe schema.",
-    "BLOCKER (input, shared): pointer events do not reach a Windows guest — research/win31-playtest.md §4a."
+    "BLOCKER (input, shared): pointer events do not reach a Windows guest — research/win31-playtest.md §4a.",
+    "Mount is now a re-framing of the retail MODE2/2352 dump rather than the dump itself (2026-12-07); never installed on this pipeline, so the framing change is untested in the guest."
   ],
   "references": [
     "https://archive.org/metadata/math-blaster-ages-4-6",

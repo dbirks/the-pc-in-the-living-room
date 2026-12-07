@@ -3,7 +3,7 @@
  * guest actually wrote. This is the installed-game evidence for the Win 3.1
  * titles: the installer ran inside the emulator, so `C:\MSKIDS\…` shows up here.
  *
- *   node spikes/win31/dump-changes.mjs --game msb-solar-system --port 9631 [--filter mskids]
+ *   node spikes/win31/dump-changes.mjs --game msb-solar-system --base http://127.0.0.1:9417 [--filter mskids]
  */
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ const flag = (n, d) => {
   const i = argv.indexOf(`--${n}`);
   return i >= 0 ? argv[i + 1] : d;
 };
-const BASE = `http://localhost:${flag('port', 9631)}`;
+const BASE = flag('base', `http://localhost:${flag('port', 9631)}`);
 const GAME = flag('game', '');
 const FILTER = (flag('filter', '') || '').toLowerCase();
 const OUT = resolve(import.meta.dirname, `out/${GAME}-changes.zip`);

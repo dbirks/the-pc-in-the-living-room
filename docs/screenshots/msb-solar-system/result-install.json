@@ -1,0 +1,15 @@
+{
+  "game": "msb-solar-system",
+  "phase": "install",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "install": {
+    "done": true,
+    "card": "Ready!Show to kidsTest playBack to library",
+    "seconds": 81
+  },
+  "notes": [
+    "approved: true"
+  ]
+}

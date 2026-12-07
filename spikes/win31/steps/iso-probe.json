@@ -1,0 +1,1 @@
+[ { "until": "canvas", "timeout": 120000 }, { "wait": 25000 }, { "shot": "01-iso-probe", "desc": "DOS: vol d: and dir d: on the generated ISO" } ]

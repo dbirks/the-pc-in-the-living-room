@@ -22,6 +22,9 @@ export function startLines(start) {
   return out;
 }
 
+/** The bundle file name of an image the builder generated (builder `ISO_IMAGE`). */
+export const ISO_IMAGE = 'DISC.IMG';
+
 /** builder `quoteMountArg`: quote when a plain split would break the path. */
 export function quoteMountArg(value) {
   if (/[^A-Za-z0-9._:/\\+-]/.test(value)) {
@@ -40,6 +43,10 @@ export function autoexecLines(spec) {
     const label = mount.label !== undefined
       ? ` -label ${mount.label.includes(' ') ? `"${mount.label}"` : mount.label}`
       : '';
+    if (mount.isoFrom !== undefined) {
+      lines.push(`imgmount ${drive} ${quoteMountArg(`${mount.isoFrom}/${ISO_IMAGE}`)} -t iso`);
+      continue;
+    }
     if (mount.iso !== undefined) {
       lines.push(`imgmount ${drive} ${quoteMountArg(mount.iso)}${mount.type === 'floppy' ? '' : ' -t cdrom'}${label}`);
       continue;

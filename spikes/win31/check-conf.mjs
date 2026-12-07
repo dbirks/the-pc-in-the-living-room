@@ -3,7 +3,10 @@
  * wrote into OPFS and diff it against conf.mjs (the copy the spike boots with).
  * If these ever disagree, the spike's verdicts say nothing about the app.
  *
- *   node spikes/win31/check-conf.mjs --game msb-solar-system --port 9631 --spec <spec.json>
+ *   node spikes/win31/check-conf.mjs --game msb-solar-system --base http://127.0.0.1:9417 --spec <spec.json>
+ *
+ * `--base` matters: OPFS is per-origin, so `localhost` and `127.0.0.1` are two
+ * different storages, and reading the bundle from the wrong one says NotFoundError.
  */
 import { chromium } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,7 +19,7 @@ const flag = (n, d) => {
   const i = argv.indexOf(`--${n}`);
   return i >= 0 ? argv[i + 1] : d;
 };
-const BASE = `http://localhost:${flag('port', 9631)}`;
+const BASE = flag('base', `http://localhost:${flag('port', 9631)}`);
 const GAME = flag('game', '');
 const SPEC = JSON.parse(readFileSync(resolve(flag('spec', '')), 'utf8'));
 

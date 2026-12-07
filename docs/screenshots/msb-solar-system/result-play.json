@@ -1,0 +1,90 @@
+{
+  "game": "msb-solar-system",
+  "phase": "play",
+  "steps": [
+    "{\"wait\":45000}",
+    "{\"shot\":\"10-setup-1\",\"desc\":\"Kids Setup page 1, launched through the app's autoexec\"}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":8000}",
+    "{\"shot\":\"11-setup-2\",\"desc\":\"Setup page 2\"}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":25000}",
+    "{\"shot\":\"12-setup-3\",\"desc\":\"files copying from C: (the disc content)\"}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":25000}",
+    "{\"shot\":\"13-setup-4\",\"desc\":\"display performance test\"}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":25000}",
+    "{\"shot\":\"14-setup-5\",\"desc\":\"setup complete\"}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":10000}",
+    "{\"shot\":\"15-desktop\",\"desc\":\"Program Manager after Done: the game is installed\"}",
+    "changed 10-setup-1→15-desktop: 55.67% of sampled pixels",
+    "{\"changed\":[\"10-setup-1\",\"15-desktop\"],\"min\":2}",
+    "{\"home\":true}"
+  ],
+  "shots": [
+    {
+      "name": "10-setup-1",
+      "desc": "Kids Setup page 1, launched through the app's autoexec",
+      "file": "/tmp/iso/clean/10-setup-1.png",
+      "bytes": 20036,
+      "colors": 13,
+      "mean": 110.2,
+      "white": 1.8
+    },
+    {
+      "name": "11-setup-2",
+      "desc": "Setup page 2",
+      "file": "/tmp/iso/clean/11-setup-2.png",
+      "bytes": 20689,
+      "colors": 13,
+      "mean": 109.3,
+      "white": 1.8
+    },
+    {
+      "name": "12-setup-3",
+      "desc": "files copying from C: (the disc content)",
+      "file": "/tmp/iso/clean/12-setup-3.png",
+      "bytes": 18706,
+      "colors": 13,
+      "mean": 123.6,
+      "white": 6
+    },
+    {
+      "name": "13-setup-4",
+      "desc": "display performance test",
+      "file": "/tmp/iso/clean/13-setup-4.png",
+      "bytes": 21443,
+      "colors": 14,
+      "mean": 122.9,
+      "white": 26.3
+    },
+    {
+      "name": "14-setup-5",
+      "desc": "setup complete",
+      "file": "/tmp/iso/clean/14-setup-5.png",
+      "bytes": 42289,
+      "colors": 19,
+      "mean": 142.2,
+      "white": 26
+    },
+    {
+      "name": "15-desktop",
+      "desc": "Program Manager after Done: the game is installed",
+      "file": "/tmp/iso/clean/15-desktop.png",
+      "bytes": 25077,
+      "colors": 19,
+      "mean": 141.6,
+      "white": 25.7
+    }
+  ],
+  "errors": [],
+  "install": null,
+  "notes": []
+}

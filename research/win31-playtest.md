@@ -515,3 +515,176 @@ NOTES: Task 2 answered honestly: NO — folder-mount `-t cdrom -label` does not 
   the same corrupt-root signature, so the 303 MB install was not burned this round. e2e/
   pnpm e2e e2e/play-dos.spec.ts: the core install/play/save/keep-going test passed (flaky once); the file's new mouse test (line 217, jsdos-mouse WIP, not mine) fails. Profiles deleted; df -h ~ stayed ≥ 4.0 GB.
 ```
+
+# Round 3 — iso-writer (2026-12-07, 01:45 → 04:00 local)
+
+Task: build a correct ISO 9660 image at install time from the disc's files, mount it
+`imgmount d <iso> -t iso`, and see whether Solar System's media check then passes. Code:
+`src/runtime/iso9660.ts` (new writer/reader), one new builder mount option `isoFrom`, three recipes
+switched to it, `docs/adr/0017-generated-iso.md`, and `spikes/win31/probe-pvd.mjs` (the volume-descriptor
+probe that corrected this round's premise, and then corrected itself — see §8a). Screenshots:
+`docs/screenshots/msb-solar-system/10…15` (Kids Setup on the new layout), `20/21` (the media dialog),
+`22…24` (Enter dismisses it onto Program Manager), `00-library.png` (the shelf, installed).
+
+## 8a. First: the "corrupt published ISO" premise of §7c was an offset bug
+
+§7c read the root-directory extent at Primary Volume Descriptor offset 158 and found `1441826`,
+with a zero big-endian mirror, and concluded both Solar dumps were corrupt. ECMA-119 Table 4 puts
+*Directory Record for Root Directory* at **BP 157-190**, i.e. offset **156**, and the extent field
+two bytes inside that record, as a little-endian/big-endian pair. Probing the published images
+again at the right offsets, over HTTP range (no download — `range` reads of the PVD sector and of
+the root extent):
+
+| image | framing | PVD | root extent LE/BE | root size | path tables | application id |
+|---|---|---|---|---|---|---|
+| Archive `MSBSOLAR` › `MSBSOLAR.iso`, 261,912,576 B, sha1 `050ee1ecdde192ca1a638e74b523b38427e5638c` | MODE1/2048 | `CD001` v1, volid `MSBSOLAR`, space 127,587 = 127,587 (the file holds 127,887 sectors: 300 run-out) | **22 / 22** | 240 / 240 | 102 B at 18 and 20 | `CDIMAGE V2.03 (03/28/95 TM)` |
+| Archive `math-blaster-ages-4-6` › `Math Blaster - Ages 4-6 (USA).bin`, 302,963,472 B | **MODE2/2352**, user data at +24 | `CD001` v1, volid `MB4_6`, space 128,511 = 128,511 (128,811 present) | **20 / 20** | 4,096 / 4,096 | 92 B at 18 and 19 | `TOAST ISO 9660 BUILDER … 1993-1996 MILES SOFTWARE` |
+| local `dk-human-body/DKMMMAHB.iso`, 624,304,128 B | MODE1/2048 | valid, sysid `APPLE COMPUTER, INC., TYPE: 0002` | 20 / 20 | 2,048 | 462 B at 18 and 19 | `TOAST ISO 9660 BUILDER` |
+| local `math-blaster-6-9/MEGAMB.iso`, 409,544,704 B | MODE1/2048 | valid | 20 / 20 | 2,048 | 114 B at 18 and 19 | `TOAST ISO 9660 BUILDER` |
+| local `math-blaster-4-6/MB_46.iso`, 90,447,872 B | MODE1/2048 | valid, space 44,164 = the file exactly | 33 / 33 | 3,896 | 64 B at 31 and 32 | `EASY CD CREATOR 5.0 … ROXIO`, sysid `CD-RTOS CD-BRIDGE`; its root is `ACRO/ ACROBAT/ AUTORUN.INF …` — **the bundled software volume, not the game** |
+
+Both dumps that matter are structurally sound: the mirrors agree, the root extent is in range, and
+the root directory parses into a clean record stream (`MSBSOLAR.iso`: `KIDSCAT/`, `MSBSOLAR/`,
+`README.TXT` 3,305, `SETUP.EXE` 600,432 — the retail root, four entries; the `.bin`: 68 entries
+including `MBJR.EXE` 316,672, `SETUP.EXE` 44,928, `MBJR.RES` 64,671,478, and `TOAST`-era 4-byte
+alignment gaps). `bsdtar` still refuses `MB_46.iso` (`Invalid location of extent of file`) although
+its descriptor layer agrees with itself and with the file length to the byte, so that dump's fault
+lies deeper than the volume descriptors — and its root lists Acrobat, not Math Blaster, so nothing
+here depends on it. So the §6/§7f
+sentence "its root-extent fields read as garbage, the same signature as the two Solar ISOs" is
+withdrawn, and with it the conclusion that the imgmount route was rejected by evidence: **it was
+never tested against a valid image.** The `RuntimeError: unreachable` round 2 saw is easier to
+explain: the file it mounted, `~/retro-media/_research/probe/msbsolar-head.iso`, is a 4 MB *head*
+of a 127,587-sector volume, so every file extent in it lies past the end of the file. (The
+`bsdtar: Invalid location of extent of file` on the local `MB_46.iso` is the same class of problem
+on someone else's dump: `SOUNDS/SSNPM01.WAV` is recorded at LBA 44,008 for 440,372 bytes in a
+44,164-sector image — that dump is truncated by 60 sectors, not corrupt.)
+
+## 8b. The writer, and the three proofs that it is a disc
+
+`src/runtime/iso9660.ts`: Level 1 only — PVD with both-byte mirrors, terminator at 17, path tables
+L+M in directory-number order, directory records that never cross a sector boundary, `BASE.EXT;1`
+identifiers, one extent per file padded to 2048, and a volume label from the recipe. It is a
+streamer: `planIso9660()` sizes the volume from *sizes alone*, `iso9660Chunks()` yields one region
+at a time, and the builder measures (CRC+size) in one pass and writes in a second, so a 250 MB disc
+uses chunks, not RAM, and no temp file.
+
+1. **Its own reader**: `checkIso9660()` returns `[]` (mirrors agree, both path tables list the same
+   directories the directory records do, no extent overlaps or runs off the end).
+2. **An independent parser**: `bsdtar --version` → libarchive 3.8.11 (this box has no `isoinfo`, no
+   `xorriso`). It lists the tree, extracts it, and the extracted `SETUP.EXE` / `BIG.CMF` match the
+   source bytes; `isosize -x` reports exactly the sector count the PVD claims. The unit test does the
+   same and skips itself if bsdtar disappears.
+3. **The emulator**: a spike bundle (`spikes/win31/out/iso-probe.jsdos`, spec
+   `spikes/win31/out/spec-iso.json`, booted with `drive.mjs --target spike`) whose D: is a generated
+   image, prints on the guest's screen:
+
+   ```
+   Volume in drive D is SPIKEDIS.C          ← the label, out of our PVD, through MSCDEX
+   Directory of D:\
+   MSBSOLAR        <DIR>   README TXT   25   SETUP EXE  66
+   Directory of D:\MSBSOLAR
+   MSBSOLAR CMF  4,099   MSBSOLAR TDF  1,024   README HLP  5
+   fake disc for fs probing                 ← `type d:\README.TXT`: data reads too
+   ```
+
+   …with no `Mounted subdirectory: limited support` anywhere. `/tmp/iso/shots/01-iso-probe.png`.
+
+Names: `SOLARSYS.zip` (195 entries) and `HUMANBODY.zip` are already 8.3 uppercase, so nothing is
+mangled; the writer *reports* every rewrite it has to make (`LONGFILENAME.DAT` → `LONGFILE.DAT;1`),
+because a mangled name is a file the game will not find.
+
+## 8c. Solar System through the app: a real CD, and the same error (task question: NO)
+
+Clean profile, `--phase install` (port 9417): download + verify + **build the image** in **89 s**,
+bundle **264,128,572 B** (round 2's folder mount: 143,512,458 B — the image replaces the loose tree,
+it does not double it), 627 MB profile, `df -h ~` 4.6 GB at the end. `check-conf.mjs` →
+`conf identical to conf.mjs: true`; the bundle's `d/DISC.IMG` is a *stored* 261,324,800-byte image
+whose PVD reads volid `MSBSOLAR`, space size 127,600 (= its own size exactly), root record 34 bytes
+at 156 with extent 20/20 and size 2,048/2,048, path tables at 18/19, and whose root directory is
+`KIDSCAT/`, `MSBSOLAR/`, `README.TXT`, `SETUP.EXE` — the retail disc's root, four entries, same
+names, and every file the media check reads at the size the retail disc's own records give
+(`MSBSOLAR/MSBSOLAR.CMF` = 118,043,808 in both).
+
+`--phase play` with `steps/ss-install-full.json`: Kids Setup ran to completion (10…15 in
+`docs/screenshots/msb-solar-system/`, 55.67 % changed) and Home saved. `--phase restart` (a **new
+browser process**, shelf, *Keep going*):
+
+* At **75 s** after *Keep going* the canvas was still **black** (`20-relaunch.png`,
+  `21-relaunch-later.png`, 0 % changed over 45 s): with a 261 MB image to inflate out of the bundle,
+  the ISO route boots *later* than round 2's folder mount did. That is a consequence of the change
+  worth knowing — a relaunch step file needs ~150 s, not 75 s.
+* At **150 s**: `22-error.png` — the same STOP dialog the folder mount produced, *"Problem loading or
+  finding files. Please run Magic School Bus Setup again."* — 7,655 bytes, 6 colours, mean 59.1,
+  white 19.7 %, and **byte-identical to the dialog captured from the patched bundle** described below.
+    `Enter` dismisses it onto Program Manager, *Microsoft Kids* group and its three icons, the game's
+  icon selected healthy (`23-after-ok.png`, `24-after-ok2.png`, 77.58 % changed): the guest is fine,
+  the install is fine, the CD is fine — only the title's own check fails.
+* The install itself is right this time (`dump-changes.mjs`): 68 entries / 4,802,390 B, **zero swap
+  entries** (the §7d RAM-drive fix holds on the ISO layout too), and
+  `c/MSKIDS/MSBSOLAR/MSBSOLAR.INI` `[Media]` = `root1=root2=D:\MSBSOLAR\`,
+  `cmf2=D:\MSBSOLAR\MSBSOLAR.CMF`, `mdf2=C:\MSKIDS\MSBSOLAR\MSBSOLAR.MDF` — every path resolvable
+  against the image we mounted.
+* Every file the media check can see is on the disc image at the size the retail disc's own
+  directory records give (`MSBSOLAR/MSBSOLAR.CMF` = 118,043,808 in both), so this is not a
+  missing-file problem either.
+
+Two follow-ups were then run *against this installed bundle*, in place, because its `[autoexec]` and
+`c/W31APP.BAT` entries are ZIP members **stored with method 0 at a fixed size** — so a
+length-preserving rewrite plus fresh CRC-32s in the local header and the central directory record
+changes the guest's behaviour with no rebuild and no re-download (patch both copies the profile
+holds: the app's bundle and js-dos' own cache copy; both are ~264 MB files under
+`Default/File System/`):
+
+| experiment | patch | result |
+|---|---|---|
+| working directory | `cd \` → `cd%2` in `c/W31APP.BAT` (113 B, CRC `0xe01ab999`) + the folder passed as `%2` on the `[autoexec]` game line, paying for it by dropping the `if not exist … d:\setup` branch (`if exist` is DOS's only conditional and the line had to stay inside the conf's 1,037 bytes) | same dialog; `/tmp/iso/shots3/22-error.png` byte-identical to `docs/screenshots/msb-solar-system/22-error.png` (7,655 B, 6 colours, 19.7 % white). Not *measured* to have reached the guest — the durable changes ZIP still carried the pre-patch entry — so: unpromising rather than refuted. |
+| memory gate | `memsize=16` → `memsize=64`, `imgmount r -t ram -size 16384` → `-size 8192 ` (both same-length; conf CRC `0xcd439a4e`; `testzip` → `None`) | same dialog, same 7,655-byte screenshot. The guest was indeed asking for 5.5 MB free out of a 16 MB machine that also carried a 16 MB RAM drive, and giving it 64 MB changed nothing. |
+
+Both were reverted (`memsize=16`, `-size 16384` re-written and re-verified byte-identical to the
+builder's own conf), so the installed bundle still matches the recipe. What is left standing after
+this round is the *repack* itself: the zip's `MSBSOLAR.DLL` (92,496) is not the disc's (92,912), its
+`MSPAM.DLL` (342,848) is not the disc's (342,816), its `SETUP.EXE` (600,464) is not the disc's
+(600,432). Installing from a re-framed `MSBSOLAR.iso` — the published image, sha1
+`074a452204a94990e4abd1c51a63308b5490f75b`, 262 MB — is the experiment that separates "the repack is
+not what the title expects" from anything about our mount, and it is the next round's first job.
+
+## 8d. Math Blaster Jr: the recipe builds, the disc is fine, the install was not affordable
+
+`math-blaster-4-6` now uses `isoFrom` too, and because its source is a raw MODE2/2352 track the
+builder **re-frames it sector by sector** (`probeRawIso` → `rawIsoToIsoChunks`, user data at +24)
+rather than re-cutting a volume from a file listing: the disc's own volume descriptor, path tables
+and directory records — the very structures a media check reads — then survive byte for byte, the
+300 run-out sectors the dump carries (128,511 claimed, 128,811 present) fall off, and the 15 % of
+the file that is sync/ECC stops costing MEMFS (303 MB on disk → 263 MB in the guest). The unit test
+covers the framing and the byte-exactness both ways; the builder refuses a `.bin` that holds no
+volume (`iso-bad` case) instead of letting DOSBox mount it.
+
+Not installed this round, on the floor rule rather than on evidence: 303 MB of source + a 263 MB
+image in the bundle + a second 263 MB copy in js-dos' own bundle cache is ~830 MB, and `df -h ~`
+was already at 4.6 GB with the Solar profile on disk; keeping 4 GB free for the four other workers
+came first. Delete `.p-msb-solar-system`, re-run `--phase install --game math-blaster-4-6`, and the
+question "does `MBJR.EXE` start?" costs one download. Note that its `SETUP.EXE` (44,928 B, an
+InstallShield-era 16-bit setup) will want clicks, so it lands behind the same pointer question that
+§4a leaves open — and that ADR 0014's absolute-forwarding runtime patch has since been measured to
+make a *DOS* guest answer clicks, which the Windows case has not yet been.
+
+## Commands (this round)
+
+```
+pnpm vitest run tests/unit/iso9660.test.ts tests/unit/jsdos-builder.test.ts   → 21 + 43 passed
+pnpm typecheck | pnpm exec eslint src/runtime/iso9660.ts src/runtime/jsdos-builder.ts src/catalog/recipes.ts
+node spikes/win31/compare-conf.mjs --spec steps/recipe-msb-solar-system-iso.json  → identical: true
+node spikes/win31/mk-bundle.mjs spikes/win31/out/iso-probe.jsdos spikes/win31/out/spec-iso.json
+node spikes/win31/drive.mjs --target spike --bundle out/iso-probe.jsdos --steps spikes/win31/steps/iso-probe.json --port 9655 --shots /tmp/iso/shots
+pnpm exec vite build && node server/serve.mjs --port 9417 --dir dist
+node spikes/win31/app-play.mjs --game msb-solar-system --phase install --base http://127.0.0.1:9417 --shots docs/screenshots/msb-solar-system
+node spikes/win31/app-play.mjs --game msb-solar-system --phase play    --base http://127.0.0.1:9417 --steps spikes/win31/steps/ss-install-full.json   --shots …
+node spikes/win31/app-play.mjs --game msb-solar-system --phase restart --base http://127.0.0.1:9417 --steps spikes/win31/steps/ss-relaunch-ok.json    --shots …
+node spikes/win31/app-play.mjs --game msb-solar-system --phase restart --base http://127.0.0.1:9417 --steps spikes/win31/steps/ss-relaunch-slow.json  --shots …   # 150 s first wait: what this route needs
+node spikes/win31/check-conf.mjs   --game msb-solar-system --base http://127.0.0.1:9417 --spec spikes/win31/steps/recipe-msb-solar-system-iso.json
+node spikes/win31/dump-changes.mjs --game msb-solar-system --base http://127.0.0.1:9417
+node spikes/jsdos/busytown-zip-list.mjs SOLARSYS_WIN SOLARSYS.zip     → 195 entries, all already 8.3
+PROBE_SIZE=261912576 node spikes/win31/probe-pvd.mjs "https://archive.org/download/MSBSOLAR/MSBSOLAR.iso"
+                                        # the §8a table, over range requests; it prints the offsets it used
+```
