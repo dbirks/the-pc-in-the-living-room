@@ -1,6 +1,6 @@
 # 0006. Serving the app and relaying acquisitions on the living-room box
 
-Status: Accepted
+Status: Accepted; amended by 0011
 Date: 2026-12-06
 Supersedes: — (refines `0003`, which stays Accepted for the CORS facts and the acquisition decision)
 

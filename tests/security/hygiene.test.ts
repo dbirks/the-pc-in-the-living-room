@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const MB = 1024 * 1024;
+const KB = 1024;
 
 function git(args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * MB });
@@ -25,16 +26,55 @@ function untracked(): string[] {
 
 describe('repository hygiene', () => {
   const MEDIA = /\.(iso|bin|cue|img|ccd|sub|mdf|mds|vhd|vhdx|qcow2|jsdos|7z|rar|zip|sav|das|dsk|nrg|exe|com|dll)$/i;
-  // Freely redistributable fixture of our own making (project rules): 584 bytes,
-  // source is in the same directory. Anything else matching MEDIA is a finding.
-  const ALLOWED_BINARY_FIXTURES = ['fixtures/dos-counter/COUNTER.COM'];
+  // Freely redistributable fixtures of our own making (project rules), in two shapes:
+  //   * `fixtures/dos-counter/` — the 584-byte DOS COM program (with its source and
+  //     build script next to it), which the bundle builder packs into a .jsdos.
+  //   * `public/fixtures/**` — what the app itself serves at /fixtures/…: the 704-byte
+  //     dos-counter.zip the curated `dos-counter` recipe installs, so
+  //     e2e/play-dos.spec.ts plays a real game with no network. This one is a
+  //     *directory* allowance, so it is capped: every file under it must stay at or
+  //     below FIXTURE_CAP (asserted below, both tracked and on disk). A real game
+  //     disc is 100-500 MB, so anything near that is media no matter which folder
+  //     somebody dropped it in; the cap keeps this allowance from becoming the hole
+  //     the whole rule was written to plug. Nothing else matching MEDIA is allowed,
+  //     and the first test pins the exact tracked list, so a new fixture is a
+  //     deliberate one-line edit rather than a file somebody dropped in.
+  const ALLOWED_BINARY_FIXTURES = ['fixtures/dos-counter/COUNTER.COM', 'public/fixtures/dos-counter.zip'];
+  const SERVED_FIXTURE_DIR = 'public/fixtures/';
+  const FIXTURE_CAP = 1 * MB;
+
+  /** A MEDIA-named path this repo is allowed to carry, at the size it has on disk. */
+  function mediaAllowed(path: string, size: number): boolean {
+    if (path.startsWith('fixtures/dos-counter/')) return true; // the fixture and its source
+    if (ALLOWED_BINARY_FIXTURES.includes(path)) return true;
+    return path.startsWith(SERVED_FIXTURE_DIR) && size <= FIXTURE_CAP; // capped, see above
+  }
+
+  function sizeOf(path: string): number {
+    try {
+      return statSync(join(process.cwd(), path)).size;
+    } catch {
+      return 0; // gone (another worker's temp file); nothing else to say about it
+    }
+  }
 
   it('tracks no game media, OS image, browser profile or save file', () => {
-    const offenders = tracked().filter(
-      (p) => MEDIA.test(p) && !p.startsWith('fixtures/dos-counter/'),
-    );
+    const offenders = tracked().filter((p) => MEDIA.test(p) && !mediaAllowed(p, sizeOf(p)));
     expect(offenders).toEqual([]);
-    expect(tracked().filter((p) => MEDIA.test(p))).toEqual(ALLOWED_BINARY_FIXTURES);
+    expect(tracked().filter((p) => MEDIA.test(p)).sort()).toEqual([...ALLOWED_BINARY_FIXTURES].sort());
+  });
+
+  it(`keeps every file under ${SERVED_FIXTURE_DIR} at or below ${FIXTURE_CAP / MB} MB (the directory allowance)`, () => {
+    const tooBig = [...tracked(), ...untracked()]
+      .filter((p) => MEDIA.test(p) && p.startsWith(SERVED_FIXTURE_DIR) && sizeOf(p) > FIXTURE_CAP)
+      .map((p) => `${p} ${Math.round(sizeOf(p) / KB)} KB`);
+    expect(tooBig).toEqual([]);
+    // The allowance is path *and* size, not "whatever is in that folder": a disc
+    // image parked among our fixtures is still a finding.
+    expect(MEDIA.test('public/fixtures/magic-school-bus.iso'), 'disc images still match').toBe(true);
+    expect(mediaAllowed('public/fixtures/our-own.bin', 900 * KB), 'small and ours: fine').toBe(true);
+    expect(mediaAllowed('public/fixtures/magic-school-bus.iso', 64 * MB), 'a 64 MB disc is not a fixture').toBe(false);
+    expect(mediaAllowed('public/games/math-blaster.bin', 64 * MB), 'outside that folder: never allowed').toBe(false);
   });
 
   it('tracks no .env, key or credential file', () => {

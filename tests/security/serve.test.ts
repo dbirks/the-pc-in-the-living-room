@@ -7,6 +7,7 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
+import { connect as netConnect } from 'node:net';
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
@@ -22,6 +23,7 @@ let outside = '';
 let port = 0;
 let child: ChildProcessWithoutNullStreams;
 let stderr = '';
+let stdout = '';
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -32,6 +34,41 @@ function freePort(): Promise<number> {
       probe.close(() => resolve(p));
     });
   });
+}
+
+/** A request against an explicit host — how we prove what address the box listens on. */
+function lanRequest(host: string, path: string, targetPort = port): Promise<Resp> {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({ host, port: targetPort, path, method: 'GET', timeout: 4000 }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c) => chunks.push(c as Buffer));
+      res.on('end', () =>
+        resolve({
+          status: res.statusCode ?? 0,
+          headers: Object.fromEntries(
+            Object.entries(res.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)]),
+          ),
+          body: Buffer.concat(chunks).toString('utf8'),
+        }),
+      );
+    });
+    req.on('error', reject);
+    req.on('timeout', () => req.destroy(new Error('timed out')));
+    req.end();
+  });
+}
+
+async function waitForListening(p: number, host: string): Promise<void> {
+  const deadline = Date.now() + 5000;
+  for (;;) {
+    try {
+      await lanRequest(host, '/', p);
+      return;
+    } catch {
+      if (Date.now() > deadline) throw new Error(`nothing listening on ${host}:${p}`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
 }
 
 interface Resp {
@@ -81,7 +118,9 @@ beforeAll(async () => {
     cwd: process.cwd(),
     env: process.env,
   });
-  child.stdout.resume();
+  child.stdout.on('data', (chunk: Buffer) => {
+    stdout += chunk.toString('utf8');
+  });
   child.stderr.on('data', (chunk: Buffer) => {
     stderr += chunk.toString('utf8');
   });
@@ -128,13 +167,15 @@ describe('serve.mjs: static file handling', () => {
     });
   }
 
-  it('SEC-SRV-SYMLINK (med, characterisation): a symlink below the docroot is followed out of it', async () => {
-    // safeJoin only confines the *lexical* path; statSync/createReadStream then
-    // happily follow a symlink that points above the root. serve.mjs never
-    // resolves realpath, so whatever ends up inside --dir decides what is served.
+  it('SEC-SRV-SYMLINK (med, FIXED): a symlink below the docroot is not followed out of it', async () => {
+    // safeJoin() confined the *lexical* path only; the handler now realpath()s the
+    // resolved file and requires it to sit inside realpath(--dir), so a symlink left
+    // below --dir by a vendor checkout or a `cp -a` answers 404 instead of /etc/passwd.
     const res = await get('/link/secret.txt');
-    expect(res.status).toBe(200);
-    expect(res.body).toContain(SECRET);
+    expect(res.status).toBe(404);
+    expect(res.body).not.toContain(SECRET);
+    // …while real files below the docroot still work.
+    expect((await get('/assets/app.js')).status).toBe(200);
   });
 
   it('serve.mjs does send the cross-origin isolation trio', async () => {
@@ -145,13 +186,33 @@ describe('serve.mjs: static file handling', () => {
     expect(res.headers['cache-control']).toBe('no-cache');
   });
 
-  // it.fails = expected to fail until serve.mjs sends the header set proposed in
-  // docs/security-review.md §SEC-SRV-HEADERS (CSP, nosniff, Referrer-Policy).
-  it.fails('SEC-SRV-HEADERS (med): no CSP, no nosniff, no Referrer-Policy on any response', async () => {
-    const res = await get('/');
-    expect(res.headers['content-security-policy']).toBeTypeOf('string');
-    expect(res.headers['x-content-type-options']).toBe('nosniff');
-    expect(res.headers['referrer-policy']).toBe('same-origin');
+  it('SEC-SRV-HEADERS (med, FIXED): CSP, nosniff, Referrer-Policy and Permissions-Policy on every response', async () => {
+    for (const path of ['/', '/assets/app.js', '/nothing-here', '/%zz']) {
+      const res = await get(path);
+      expect(res.headers['x-content-type-options'], path).toBe('nosniff');
+      expect(res.headers['referrer-policy'], path).toBe('no-referrer');
+      expect(res.headers['permissions-policy'], path).toContain('camera=()');
+      const csp = res.headers['content-security-policy'];
+      expect(csp, path).toBeTypeOf('string');
+      // The four things a hostile HTML file served from this origin would need.
+      for (const directive of [
+        "default-src 'self'",
+        // 'unsafe-eval' is measured, not sloppiness: js-dos 8.5.4's own loader
+        // eval.call(window, glueSource) and the game does not boot without it (ADR 0011).
+        // What still has to be absent is the thing that stops hostile content running:
+        "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob:",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'self'",
+      ]) {
+        expect(csp, `${directive} missing on ${path}`).toContain(directive);
+      }
+      expect(csp, `inline script must stay blocked on ${path}`).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+      expect(csp, path).not.toMatch(/https?:\/\/[^;"]*\.example/);
+      // Measured decision (ADR 0011): the box is http:// on a LAN, and upgrading
+      // insecure requests would break every /api/ call.
+      expect(csp, path).not.toContain('upgrade-insecure-requests');
+    }
   });
 
   it('SEC-SRV-RANGE (low): advertise-accept-ranges but ignore Range', async () => {
@@ -161,33 +222,90 @@ describe('serve.mjs: static file handling', () => {
     expect(res.body).toContain('console.log');
   });
 
-  it('SEC-SRV-BIND (med): the default bind address is 0.0.0.0, so /api/ (an unauthenticated, allow-listed proxy) is open to the whole LAN', async () => {
+  it('SEC-SRV-BIND (med, FIXED): the default bind is 127.0.0.1, so /api/ is not open to the LAN', async () => {
     const addrs = Object.values(networkInterfaces())
       .flatMap((list) => list ?? [])
       .filter((a) => a.family === 'IPv4' && !a.internal);
     if (addrs.length === 0) return; // a box with no LAN interface: nothing to prove here
     const lanIp = addrs[0]!.address;
-    const res = await new Promise<number>((resolve, reject) => {
-      const req = httpRequest({ host: lanIp, port, path: '/api/other', method: 'GET' }, (r) => {
-        r.resume();
-        r.on('end', () => resolve(r.statusCode ?? 0));
-      });
-      req.on('error', reject);
-      req.end();
-    });
-    // 404 = the relay answered *on the LAN address*; the relay has no auth at all.
-    expect(res).toBe(404);
+    // Before the fix this answered 404 (the relay, unauthenticated, on every interface).
+    // Now the socket is not even listening there: ECONNREFUSED, not an answer.
+    await expect(lanRequest(lanIp, '/api/other')).rejects.toThrow();
+    // …and the same path on loopback still works, so it is the bind, not the route.
+    expect((await get('/api/other')).status).toBe(404);
   });
 
-  it('SEC-SRV-CRASH (high): one malformed percent-encoded URL kills the whole server', async () => {
-    // `safeJoin()` calls decodeURIComponent() outside any try/catch, so a
-    // URIError escapes the request listener and node exits: an unauthenticated
-    // LAN peer (or any link a child clicks) takes the living-room box down.
-    await get('/%zz').catch(() => undefined);
-    const deadline = Date.now() + 3000;
-    while (alive() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
-    expect(alive(), `server survived /%zz; stderr was:\n${stderr}`).toBe(false);
-    expect(child.exitCode).not.toBe(0);
-    expect(stderr).toContain('URIError');
+  it('serve.mjs starts with the bind address in its first line and honours --host/RL_HOST', async () => {
+    expect(stdout).toMatch(/bound to 127\.0\.0\.1/);
+    const lanIp = Object.values(networkInterfaces())
+      .flatMap((list) => list ?? [])
+      .find((a) => a.family === 'IPv4' && !a.internal)?.address;
+    if (!lanIp) return; // no second address to bind
+    const port2 = await freePort();
+    const child2 = spawn(process.execPath, [SERVE, '--port', String(port2), '--dir', root, '--host', lanIp], {
+      cwd: process.cwd(),
+    });
+    child2.stdout.resume();
+    child2.stderr.resume();
+    try {
+      await waitForListening(port2, lanIp);
+      expect((await lanRequest(lanIp, '/api/other', port2)).status).toBe(404);
+    } finally {
+      child2.kill('SIGKILL');
+    }
+    // Same via the environment variable, and with the warning the operator must see.
+    const port3 = await freePort();
+    const child3 = spawn(process.execPath, [SERVE, '--port', String(port3), '--dir', root], {
+      cwd: process.cwd(),
+      env: { ...process.env, RL_HOST: '0.0.0.0' },
+    });
+    let out3 = '';
+    child3.stdout.on('data', (chunk: Buffer) => {
+      out3 += chunk.toString('utf8');
+    });
+    child3.stderr.on('data', (chunk: Buffer) => {
+      out3 += chunk.toString('utf8');
+    });
+    try {
+      await waitForListening(port3, '127.0.0.1');
+      expect(out3).toMatch(/bound to 0\.0\.0\.0/);
+      expect(out3).toMatch(/unauthenticated/);
+    } finally {
+      child3.kill('SIGKILL');
+    }
+  });
+
+  it('SEC-SRV-CRASH (high, FIXED): one malformed percent-encoded URL is a 400 and the server keeps serving', async () => {
+    // `safeJoin()` used to call decodeURIComponent() outside any try/catch, so a
+    // URIError escaped the request listener and node exited: an unauthenticated LAN
+    // peer (or any link a child clicks) took the living-room box down.
+    for (const bad of ['/%zz', '/%e0%a4%', '/assets/%ff%fe.js', '/%2f%zz']) {
+      const res = await get(bad).catch((err: Error) => err);
+      if (res instanceof Error) throw res; // the connection must not die either
+      expect(res.status, `${bad}`).toBe(400);
+    }
+    expect(alive(), `server died on a bad URL; stderr was:\n${stderr}`).toBe(true);
+    expect((await get('/')).status).toBe(200); // still answers afterwards
+    expect(stderr).not.toContain('URIError');
+  });
+
+  it('survives a request line the HTTP parser itself rejects (400, not a dead process)', async () => {
+    // A target containing a space never reaches the handler — it dies in the parser.
+    // Before the fix the process died on the next similar request; now `clientError`
+    // is handled and the listener is wrapped end to end, so the box keeps serving.
+    await new Promise<void>((resolve) => {
+      const socket = netConnect(port, '127.0.0.1', () => {
+        socket.write('GET /bad url HTTP/1.1\r\nHost: x\r\n\r\n');
+      });
+      socket.on('data', () => undefined);
+      socket.on('error', () => undefined);
+      socket.setTimeout(1200, () => {
+        socket.destroy();
+        resolve();
+      });
+      socket.on('close', () => resolve());
+    });
+    expect(alive(), `server died on a malformed request line; stderr was:\n${stderr}`).toBe(true);
+    expect((await get('/')).status).toBe(200);
   });
 });

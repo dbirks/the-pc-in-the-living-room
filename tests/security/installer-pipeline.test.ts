@@ -9,7 +9,7 @@ import { ReadableStream } from 'node:stream/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearAllTables, db } from '../../src/lib/db';
 import * as opfs from '../../src/lib/opfs';
-import { cancelInstall, registerBuilder, startInstall } from '../../src/lib/installer';
+import { cancelInstall, registerBuilder, resumeInstall, startInstall, unverifiedFilesOf } from '../../src/lib/installer';
 import { downloadToOpfs } from '../../src/lib/acquire';
 import { normalizeEntryPath } from '../../src/runtime/scummvm-builder';
 import { parseJsdosBuild } from '../../src/runtime/jsdos-builder';
@@ -188,42 +188,105 @@ describe('installer: verification and quota', () => {
     expect(await opfs.exists('games/hashed/src/tampered.zip.part.json')).toBe(false);
   });
 
-  // it.fails = the finding: goes green when a recipe source without a digest is
-  // refused instead of trusted. See docs/security-review.md §SEC-INST-HASH.
-  it.fails('SEC-INST-HASH (med): a source with no sha1 is installed on trust — byte count is the only check', async () => {
-    // recipeFromArchiveItem copies whatever IA publishes and `sha1` is optional
-    // there; the local-import path has no digest at all. downloadToOpfs then
-    // verifies nothing but the size, and installer.verifyFiles() re-checks only
-    // the size too — so any same-length substitution is committed and marked
-    // ready. Fix: require sha1 in startInstall()/acquire when the source came
-    // from a relay, and re-hash in verifyFiles().
+  it('SEC-INST-HASH (med, FIXED): a source with no published checksum is installed, hashed and flagged', async () => {
+    // recipeFromArchiveItem used to copy whatever IA published and `sha1` was optional
+    // there; the local-import path had no digest at all; verifyFiles() re-checked only
+    // the size. So a same-length substitution was committed and marked ready.
+    // The fix: acquire's digest is always recorded on the install row, verifyFiles()
+    // re-hashes, and a source nothing was published about is logged as unverified.
     const gameId = 'unhashed';
     await startInstall(
       recipe({ id: gameId, sources: [{ name: 'tampered.zip', size: TAMPERED.length, role: 'game' }] }),
       { localFiles: new Map([['tampered.zip', new File([TAMPERED], 'tampered.zip')]]) },
     );
     await settle(gameId);
-    expect((await db.installs.get(gameId))?.state).toBe('error');
+    const row = await db.installs.get(gameId);
+    expect(row?.state).toBe('done'); // the parent's own file still installs…
+    expect(row?.files[0]?.sha1).toBe(sha1(TAMPERED)); // …with what its bytes hashed to on the row
+    const logs = await db.logs.toArray();
+    expect(
+      logs.some((log) => log.level === 'warn' && /without a published checksum/.test(log.message)),
+      'the install log must say the source was unverified',
+    ).toBe(true);
+    expect(unverifiedFilesOf(row).map((file) => file.name)).toEqual(['tampered.zip']);
   });
 
-  it('SEC-INST-URL (low, characterisation): recipe.sources[].relayPath is fetched verbatim', async () => {
-    // Curated data only ever says '/api/…' today, but nothing in
-    // installer.ts/acquire.ts requires same-origin: relayPath is passed to
-    // fetch() as-is. A recipe with 'https://evil.example/x.zip' — or a future
-    // "load this recipe file" feature, which is exactly what ADR 0003's manual
-    // path invites — sends the browser (and its cookies) anywhere, with no
-    // digest to fall back on. Fix: urlFor() must assert the URL starts with
-    // '/api/' or the app's own origin.
+  it('SEC-INST-HASH (med, FIXED): bytes that changed after the download are caught by the re-hash', async () => {
+    // Same length, different bytes — exactly what the old size-only check let through.
+    const gameId = 'swapped';
+    await startInstall(
+      recipe({ id: gameId, sources: [{ name: 'good.zip', size: PAYLOAD.length, sha1: sha1(PAYLOAD), role: 'game' }] }),
+      { localFiles: new Map([['good.zip', new File([PAYLOAD], 'good.zip')]]) },
+    );
+    await settle(gameId);
+    expect((await db.installs.get(gameId))?.state).toBe('done');
+    expect(await opfs.exists('games/swapped/src/good.zip')).toBe(true);
+
+    // Something rewrote the committed file (a mutated mirror that only shows up now, a
+    // damaged OPFS block, whatever): resumeInstall re-walks the pipeline and re-hashes.
+    await opfs.writeFile('games/swapped/src/good.zip', new Blob([TAMPERED]));
+    await db.installs.update(gameId, { state: 'paused' });
+    await resumeInstall(gameId);
+    await settle(gameId);
+    const row = await db.installs.get(gameId);
+    expect(row?.state).toBe('error');
+    // The parent reads the stock sentence; the detail goes to the log.
+    expect(String(row?.error)).toMatch(/damaged/i);
+    const logs = await db.logs.toArray();
+    const detailOf = (log: (typeof logs)[number]): string => JSON.stringify(log.detail ?? '');
+    expect(logs.some((log) => /checksum mismatch after download/.test(detailOf(log)))).toBe(true);
+    expect(await opfs.exists('games/swapped/src/good.zip')).toBe(false); // so the next try re-fetches
+  });
+
+  it('SEC-INST-HASH (med, FIXED): a downloaded source without any digest is refused up front', async () => {
+    // ADR 0003 invites "recipe files"; one that downloads bytes and names no checksum
+    // is refused before a row exists or a request goes out. (IA publishes md5 for every
+    // file — measured live — so `recipeFromArchiveItem` never produces one of these.)
+    await expect(
+      startInstall(recipe({ id: 'nodash', sources: [{ identifier: 'ITEM', name: 'x.zip', size: TAMPERED.length, role: 'game' }] })),
+    ).rejects.toThrow(/no sha1 or md5/);
+    expect(fetched).toEqual([]);
+    expect(await db.installs.get('nodash')).toBeUndefined();
+  });
+
+  it('SEC-INST-URL (low, FIXED): relayPath must be a same-origin path under our own prefixes', async () => {
+    // Curated data only ever said '/api/…' before, but nothing required it: relayPath
+    // went to fetch() as-is, and a recipe (data, per ADR 0003) could send the browser
+    // and its cookies anywhere, with no digest to fall back on.
     vi.stubGlobal('fetch', fetchImpl);
+    const foreign = [
+      'https://evil.example/x.zip',
+      'http://192.168.1.1/x.zip',
+      '//evil.example/x.zip',
+      'file:///etc/passwd',
+      'javascript:alert(1)',
+      '/api/../../etc/passwd',
+      '/etc/passwd',
+    ];
+    for (const bad of foreign) {
+      await expect(
+        startInstall(
+          recipe({
+            id: `foreign-${fetched.length}-${bad.length}`,
+            sources: [{ name: 'good.zip', size: PAYLOAD.length, relayPath: bad, role: 'game', sha1: sha1(PAYLOAD) }],
+          }),
+        ),
+      ).rejects.toThrow(/not this machine|same-origin/i);
+    }
+    expect(fetched).toEqual([]); // nothing left the app, not one request
+
+    // A path on our own relay still installs, and so does our bundled fixture tree.
     await startInstall(
       recipe({
-        id: 'foreign',
-        sources: [{ name: 'x.zip', size: PAYLOAD.length, relayPath: 'https://evil.example/x.zip', role: 'game' }],
+        id: 'own',
+        sources: [
+          { name: 'good.zip', size: PAYLOAD.length, relayPath: '/api/archive/download/ITEM/good.zip', role: 'game', sha1: sha1(PAYLOAD) },
+        ],
       }),
     );
-    await settle('foreign');
-    expect(fetched).toContain('https://evil.example/x.zip');
-    expect((await db.installs.get('foreign'))?.state).toBe('done'); // accepted, unverified
+    await settle('own');
+    expect((await db.installs.get('own'))?.state).toBe('done');
+    expect(fetched).toContain('/api/archive/download/ITEM/good.zip');
   });
 
   it('refuses to start an install the browser says will not fit, in parent words', async () => {

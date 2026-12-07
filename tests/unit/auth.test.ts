@@ -37,7 +37,7 @@ describe('setPassword', () => {
     expect(await isSetUp()).toBe(true);
     const stored = await secret();
     expect(stored.iterations).toBe(ITERATIONS);
-    expect(ITERATIONS).toBe(310_000);
+    expect(ITERATIONS).toBe(600_000); // OWASP floor for PBKDF2-SHA256 (SEC-GATE-ITER)
     expect(MIN_PASSWORD_LENGTH).toBe(4);
     expect(atob(stored.saltB64)).toHaveLength(16); // random 16-byte salt
     expect(atob(stored.hashB64)).toHaveLength(32); // SHA-256 output

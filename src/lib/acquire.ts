@@ -157,6 +157,16 @@ async function removeIfExists(path: string): Promise<void> {
   }
 }
 
+/**
+ * SHA-1 of a file already in OPFS, streamed in 1 MB chunks (SEC-INST-HASH: the install
+ * pipeline re-hashes a committed file instead of trusting its byte count).
+ */
+export async function sha1OfFile(file: File): Promise<string> {
+  const hasher = await createSHA1();
+  await hashFile(hasher, file);
+  return hasher.digest('hex');
+}
+
 async function statSize(path: string): Promise<number> {
   try {
     return (await opfs.readFile(path)).size;

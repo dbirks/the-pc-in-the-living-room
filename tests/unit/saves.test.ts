@@ -3,6 +3,7 @@ import { clearAllTables, db } from '../../src/lib/db';
 import * as opfs from '../../src/lib/opfs';
 import {
   ARCHIVE_MAGIC,
+  ARCHIVE_MAGIC_V1,
   KEEP_GENERATIONS,
   __setNow,
   addSave,
@@ -125,8 +126,25 @@ describe('deleteSaves', () => {
   });
 });
 
+/** importSaves() skips saves for a game that is not installed (SEC-SAVE-ORPHAN). */
+async function installGame(id: string): Promise<void> {
+  await db.games.put({
+    id,
+    recipeId: id,
+    title: id,
+    runtime: 'jsdos',
+    status: 'ready',
+    approved: true,
+    sizeBytes: 10,
+    installedAt: 1,
+    launch: {},
+  });
+}
+
 describe('export / import', () => {
   it('round-trips every generation into one blob', async () => {
+    await installGame('msb3');
+    await installGame('math-blaster');
     clock += 1_000;
     await addSave('msb3', 'fs', blob('msb3 save one'), blob('thumb-one'));
     clock += 1_000;
@@ -145,7 +163,7 @@ describe('export / import', () => {
     expect(await db.saves.count()).toBe(0);
 
     const result = await importSaves(archive);
-    expect(result).toEqual({ imported: 3, skipped: 0, warnings: [] });
+    expect(result).toEqual({ imported: 3, skipped: 0, warnings: [] }); // RLS2 carries its own checksums
     expect(await db.saves.count()).toBe(3);
 
     const msb3 = await listSaves('msb3');
@@ -171,6 +189,10 @@ describe('export / import', () => {
   });
 
   it('skips entries that point outside the payload or name an unsafe game', async () => {
+    await installGame('ok');
+    await installGame('far');
+    await installGame('weird');
+    // A first-format archive: no per-entry checksums, which importSaves must report.
     const manifest = {
       format: 1,
       exportedAt: Date.now(),
@@ -183,14 +205,14 @@ describe('export / import', () => {
     };
     const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
     const header = new Uint8Array(8 + manifestBytes.length);
-    header.set(new TextEncoder().encode(ARCHIVE_MAGIC), 0);
+    header.set(new TextEncoder().encode(ARCHIVE_MAGIC_V1), 0);
     new DataView(header.buffer).setUint32(4, manifestBytes.length, false);
     header.set(manifestBytes, 8);
     const archive = new Blob([header, new Uint8Array([1, 2, 3])]);
 
     const result = await importSaves(archive);
     expect(result.imported).toBe(1);
-    expect(result.warnings).toHaveLength(3);
+    expect(result.warnings).toHaveLength(4); // three bad entries + the missing-checksum notice
     expect(await listSaves('ok')).toHaveLength(1);
     expect(await opfs.exists(`saves/ok/42.bin`)).toBe(true);
     expect(await opfs.exists('saves/evil')).toBe(false);
@@ -199,6 +221,7 @@ describe('export / import', () => {
   });
 
   it('prunes to the kept generations after import', async () => {
+    await installGame('msb3');
     const rows = Array.from({ length: 5 }, (_unused, i) => ({
       gameId: 'msb3',
       createdAt: 100 + i,
@@ -209,7 +232,7 @@ describe('export / import', () => {
     const manifest = { format: 1, exportedAt: Date.now(), entries: rows };
     const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
     const header = new Uint8Array(8 + manifestBytes.length);
-    header.set(new TextEncoder().encode(ARCHIVE_MAGIC), 0);
+    header.set(new TextEncoder().encode(ARCHIVE_MAGIC_V1), 0);
     new DataView(header.buffer).setUint32(4, manifestBytes.length, false);
     header.set(manifestBytes, 8);
     const archive = new Blob([header, new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])]);

@@ -5,23 +5,38 @@
  *
  * OPFS layout (docs/ARCHITECTURE.md): saves/<gameId>/<createdAt>.bin (+ .png thumb)
  *
- * Export archive format "RLS1" (uncompressed, self-describing, versioned):
+ * Export archive format "RLS2" (uncompressed, self-describing, versioned):
  *
  *   offset  size  field
- *   0       4     magic  ASCII "RLS1"
+ *   0       4     magic  ASCII "RLS2"
  *   4       4     uint32 BE, N = manifest length in bytes
  *   8       N     manifest, UTF-8 JSON:
- *                 { format: 1, exportedAt: number, entries: [
+ *                 { format: 2, exportedAt: number, entries: [
  *                   { gameId, createdAt, kind, label?, size, offset,
- *                     thumbSize?, thumbOffset? } ] }
+ *                     sha256, thumbSize?, thumbOffset?, thumbSha256? } ] }
  *   8+N     ...   payload: concatenated save blobs, entry order, each blob
  *                 followed by its thumbnail when one was included
  *
  * `offset`/`thumbOffset` are byte offsets from the start of the payload
- * (8 + N). Importing writes the files first and inserts rows only after each
- * file lands, so a crash mid-import leaves an orphan file (harmless) rather
- * than a row pointing at nothing. Import is idempotent: a (gameId, createdAt)
- * pair already in the database is skipped, not duplicated.
+ * (8 + N). `sha256` is the lower-case hex SHA-256 of *that entry's bytes* — the
+ * one thing RLS1 lacked (SEC-SAVE-NODIGEST): every download in this app is
+ * digest-checked, so an imported save should be too, or a truncated or tampered
+ * archive is restored into a running game in silence.
+ *
+ * The previous format, "RLS1" (`format: 1`, no digests), is still imported — a
+ * backup a parent made last month must not become unreadable — but the import
+ * says so in its warnings. Importing writes the files first and inserts rows
+ * only after each file lands, so a crash mid-import leaves an orphan file
+ * (harmless) rather than a row pointing at nothing. Import is idempotent: a
+ * (gameId, createdAt) pair already in the database is skipped, not duplicated.
+ *
+ * Import bounds (SEC-SAVE-MEM/COUNT/ORPHAN): the blob is never materialised as
+ * one ArrayBuffer — `blob.size` is checked against `MAX_IMPORT_BYTES` before
+ * anything is read, the header, the manifest and every entry are read as their
+ * own slice, the manifest is capped at `MAX_MANIFEST_BYTES`, the entry list at
+ * `MAX_IMPORT_ENTRIES`, the rows per game at `MAX_ENTRIES_PER_GAME`, and an
+ * entry for a game id that is not installed is skipped and reported (an orphan
+ * row would otherwise be restored into a game the parent installs later).
  */
 import { db } from './db';
 import { logEvent } from './log';
@@ -30,7 +45,20 @@ import type { SaveKind, SaveRecord } from './types';
 
 /** Save generations kept per game. */
 export const KEEP_GENERATIONS = 3;
-export const ARCHIVE_MAGIC = 'RLS1';
+/** Magic of the archive this build writes (format 2, per-entry SHA-256). */
+export const ARCHIVE_MAGIC = 'RLS2';
+/** Magic of the checksum-less first format, still readable. */
+export const ARCHIVE_MAGIC_V1 = 'RLS1';
+/** Largest archive we will import; checked against `blob.size` before any read. */
+export const MAX_IMPORT_BYTES = 256 * 1024 * 1024;
+/** Largest manifest we will parse. */
+export const MAX_MANIFEST_BYTES = 8 * 1024 * 1024;
+/** Largest entry list we will walk. */
+export const MAX_IMPORT_ENTRIES = 10_000;
+/** Largest number of entries imported for one game (pruning then keeps KEEP_GENERATIONS). */
+export const MAX_ENTRIES_PER_GAME = KEEP_GENERATIONS * 4;
+/** Longest imported label we keep, and what we strip from it (SEC-SAVE-LABEL). */
+export const MAX_LABEL_LENGTH = 120;
 const ARCHIVE_HEADER_BYTES = 8;
 const GAME_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
@@ -60,14 +88,36 @@ interface ArchiveEntry {
   label?: string;
   size: number;
   offset: number;
+  /** Format 2 only: hex SHA-256 of the entry's own bytes. */
+  sha256?: string;
   thumbSize?: number;
   thumbOffset?: number;
+  /** Format 2 only. */
+  thumbSha256?: string;
 }
 
 interface ArchiveManifest {
   format: number;
   exportedAt: number;
   entries: ArchiveEntry[];
+}
+
+/** Strip control/format/surrogate characters and clamp — an imported label is not trusted text. */
+function clampLabel(label: unknown): string | undefined {
+  if (typeof label !== 'string') return undefined;
+  const clean = label.replace(/[^\P{C}\s]/gu, '').replace(/\s+/g, ' ').trim();
+  if (clean === '') return undefined;
+  return clean.slice(0, MAX_LABEL_LENGTH);
+}
+
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** One bounded read out of the archive; the whole blob is never materialised. */
+async function readSlice(blob: Blob, start: number, length: number): Promise<ArrayBuffer> {
+  return blob.slice(start, start + length).arrayBuffer();
 }
 
 /** now(), bumped past any existing generation so two saves never share a file. */
@@ -163,7 +213,7 @@ export async function addSave(
   return record;
 }
 
-/** One blob holding every save generation currently in the database. */
+/** One blob holding every save generation currently in the database (format RLS2). */
 export async function exportAllSaves(): Promise<Blob> {
   const rows = await db.saves.orderBy('createdAt').toArray();
   const entries: ArchiveEntry[] = [];
@@ -187,6 +237,7 @@ export async function exportAllSaves(): Promise<Blob> {
       kind: row.kind,
       size: bytes.byteLength,
       offset: cursor,
+      sha256: await sha256Hex(bytes),
     };
     if (row.label !== undefined) entry.label = row.label;
     parts.push(bytes);
@@ -197,6 +248,7 @@ export async function exportAllSaves(): Promise<Blob> {
         const thumb = await (await opfs.readFile(row.thumbPath)).arrayBuffer();
         entry.thumbOffset = cursor;
         entry.thumbSize = thumb.byteLength;
+        entry.thumbSha256 = await sha256Hex(thumb);
         parts.push(thumb);
         cursor += thumb.byteLength;
       } catch (err) {
@@ -209,7 +261,7 @@ export async function exportAllSaves(): Promise<Blob> {
     entries.push(entry);
   }
 
-  const manifest: ArchiveManifest = { format: 1, exportedAt: Date.now(), entries };
+  const manifest: ArchiveManifest = { format: 2, exportedAt: Date.now(), entries };
   const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
   const header = new Uint8Array(ARCHIVE_HEADER_BYTES + manifestBytes.length);
   header.set(new TextEncoder().encode(ARCHIVE_MAGIC), 0);
@@ -218,35 +270,52 @@ export async function exportAllSaves(): Promise<Blob> {
   return new Blob([header, ...parts], { type: 'application/octet-stream' });
 }
 
-function sliceBlob(buffer: ArrayBuffer, offset: number, length: number, type: string): Blob {
-  return new Blob([new Uint8Array(buffer, offset, length)], { type });
-}
-
-/** Restore an archive produced by exportAllSaves. */
+/**
+ * Restore an archive produced by exportAllSaves (RLS2), or by an older build (RLS1).
+ * Nothing is read before `blob.size` and the header have been checked.
+ */
 export async function importSaves(blob: Blob): Promise<ImportResult> {
   const result: ImportResult = { imported: 0, skipped: 0, warnings: [] };
-  const buffer = await blob.arrayBuffer();
-  const view = new DataView(buffer);
-  if (buffer.byteLength < ARCHIVE_HEADER_BYTES) throw new Error('Save archive is too small to be valid');
-  const magic = new TextDecoder().decode(new Uint8Array(buffer, 0, ARCHIVE_MAGIC.length));
-  if (magic !== ARCHIVE_MAGIC) throw new Error(`Not a save archive (magic ${JSON.stringify(magic)})`);
-  const manifestLength = view.getUint32(4, false);
-  const payloadStart = ARCHIVE_HEADER_BYTES + manifestLength;
-  if (payloadStart > buffer.byteLength) throw new Error('Save archive manifest is truncated');
+  if (typeof blob?.size !== 'number') throw new Error('Not a save archive (no readable file)');
+  if (blob.size > MAX_IMPORT_BYTES) {
+    throw new Error(`Save archive is too large (${Math.floor(MAX_IMPORT_BYTES / (1024 * 1024))} MB limit)`);
+  }
+  if (blob.size < ARCHIVE_HEADER_BYTES) throw new Error('Save archive is too small to be valid');
+
+  const header = new Uint8Array(await readSlice(blob, 0, ARCHIVE_HEADER_BYTES));
+  const magic = new TextDecoder().decode(header.subarray(0, ARCHIVE_MAGIC.length));
+  if (magic !== ARCHIVE_MAGIC && magic !== ARCHIVE_MAGIC_V1) {
+    throw new Error(`Not a save archive (magic ${JSON.stringify(magic)})`);
+  }
+  const format = magic === ARCHIVE_MAGIC ? 2 : 1;
+  const manifestLength = new DataView(header.buffer).getUint32(4, false);
+  if (manifestLength > MAX_MANIFEST_BYTES) throw new Error('Save archive manifest is too large');
+  if (ARCHIVE_HEADER_BYTES + manifestLength > blob.size) throw new Error('Save archive manifest is truncated');
 
   let manifest: ArchiveManifest;
   try {
-    const json = new TextDecoder().decode(new Uint8Array(buffer, ARCHIVE_HEADER_BYTES, manifestLength));
+    const json = new TextDecoder().decode(new Uint8Array(await readSlice(blob, ARCHIVE_HEADER_BYTES, manifestLength)));
     manifest = JSON.parse(json) as ArchiveManifest;
   } catch (err) {
     throw new Error('Save archive manifest is not JSON', { cause: err });
   }
-  if (manifest.format !== 1 || !Array.isArray(manifest.entries)) {
+  if (manifest.format !== format || !Array.isArray(manifest.entries)) {
     throw new Error(`Unsupported save archive format ${String(manifest.format)}`);
   }
+  if (manifest.entries.length > MAX_IMPORT_ENTRIES) {
+    throw new Error(`Save archive has too many entries (${MAX_IMPORT_ENTRIES} limit)`);
+  }
+  if (format === 1) {
+    result.warnings.push('This backup was written by an older version and carries no per-save checksums.');
+  }
+
+  const payloadStart = ARCHIVE_HEADER_BYTES + manifestLength;
+  const payloadBytes = blob.size - payloadStart;
+  const seenPerGame = new Map<string, number>();
+  const touchedGames = new Set<string>();
 
   for (const entry of manifest.entries) {
-    const problem = validateEntry(entry, buffer.byteLength - payloadStart);
+    const problem = validateEntry(entry, payloadBytes);
     if (problem) {
       result.warnings.push(problem);
       continue;
@@ -255,10 +324,36 @@ export async function importSaves(blob: Blob): Promise<ImportResult> {
       result.warnings.push(`Unsafe gameId in archive: ${JSON.stringify(entry.gameId)}`);
       continue;
     }
+    // SEC-SAVE-ORPHAN: a save for a game that is not installed is not ours to keep.
+    if (!(await db.games.get(entry.gameId))) {
+      result.warnings.push(`Skipped a save for "${entry.gameId}" — that game is not installed.`);
+      continue;
+    }
+    const perGame = (seenPerGame.get(entry.gameId) ?? 0) + 1;
+    if (perGame > MAX_ENTRIES_PER_GAME) {
+      if (perGame === MAX_ENTRIES_PER_GAME + 1) {
+        result.warnings.push(`More than ${MAX_ENTRIES_PER_GAME} saves for "${entry.gameId}" in the archive; the rest were skipped.`);
+      }
+      continue;
+    }
+    seenPerGame.set(entry.gameId, perGame);
+
     const existing = await db.saves.where('gameId').equals(entry.gameId).toArray();
     if (existing.some((row) => row.createdAt === entry.createdAt)) {
       result.skipped += 1;
       continue;
+    }
+
+    const bytes = await readSlice(blob, payloadStart + entry.offset, entry.size);
+    if (format === 2) {
+      const expected = typeof entry.sha256 === 'string' ? entry.sha256.toLowerCase() : '';
+      const actual = await sha256Hex(bytes);
+      if (expected === '' || expected !== actual) {
+        result.warnings.push(
+          `Save "${entry.gameId}" @ ${entry.createdAt} is damaged or was tampered with (checksum ${expected === '' ? 'missing' : 'mismatch'}); not restored.`,
+        );
+        continue;
+      }
     }
     const record: SaveRecord = {
       gameId: entry.gameId,
@@ -266,20 +361,24 @@ export async function importSaves(blob: Blob): Promise<ImportResult> {
       kind: entry.kind,
       opfsPath: savePath(entry.gameId, entry.createdAt),
     };
-    if (entry.label !== undefined) record.label = entry.label;
-    await opfs.writeFile(record.opfsPath, sliceBlob(buffer, payloadStart + entry.offset, entry.size, 'application/octet-stream'));
+    const label = clampLabel(entry.label);
+    if (label !== undefined) record.label = label;
+    await opfs.writeFile(record.opfsPath, new Blob([bytes], { type: 'application/octet-stream' }));
     if (entry.thumbOffset !== undefined && entry.thumbSize !== undefined) {
-      record.thumbPath = thumbPath(entry.gameId, entry.createdAt);
-      await opfs.writeFile(
-        record.thumbPath,
-        sliceBlob(buffer, payloadStart + entry.thumbOffset, entry.thumbSize, 'image/png'),
-      );
+      const thumb = await readSlice(blob, payloadStart + entry.thumbOffset, entry.thumbSize);
+      if (format === 2 && typeof entry.thumbSha256 === 'string' && entry.thumbSha256.toLowerCase() !== (await sha256Hex(thumb))) {
+        await logEvent('warn', 'Save thumbnail failed its checksum on import', { gameId: entry.gameId });
+      } else {
+        record.thumbPath = thumbPath(entry.gameId, entry.createdAt);
+        await opfs.writeFile(record.thumbPath, new Blob([thumb], { type: 'image/png' }));
+      }
     }
     record.id = await db.saves.add(record);
+    touchedGames.add(entry.gameId);
     result.imported += 1;
   }
 
-  for (const gameId of new Set(manifest.entries.map((entry) => entry.gameId))) {
+  for (const gameId of touchedGames) {
     await pruneSaves(gameId);
   }
   return result;

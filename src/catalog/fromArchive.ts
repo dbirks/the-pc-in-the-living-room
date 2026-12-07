@@ -81,6 +81,14 @@ export async function recipeFromArchiveItem(
   // Archive serves many generated files; "prefer the largest" skips stubs.
   const gameFile = candidatesByExtension(meta.files, ext)[0];
   if (!gameFile || gameFile.size <= 0) return null;
+  // SEC-INST-HASH: no digest, no install. IA publishes `md5` for every file it
+  // serves (verified 2026-12-07 against live `metadata/PUTTMOON-DOS`,
+  // `metadata/BLACKHOL_ZIP` and `metadata/msdos_Richard_Scarrys_Busytown_1993`, where
+  // the game zips carry both md5 and sha1), so a manifest entry without either is a
+  // manifest we should not be downloading game bytes from.
+  if (typeof gameFile.md5 !== 'string' || gameFile.md5 === '') {
+    if (typeof gameFile.sha1 !== 'string' || gameFile.sha1 === '') return null;
+  }
 
   const start = firstString(meta.metadata.emulator_start);
 
@@ -107,6 +115,9 @@ export async function recipeFromArchiveItem(
       toItem === identifier ? meta.files : (await getItemMetadata(toItem)).files;
     const osFile = osFiles.find((file) => file.name === toFile);
     if (!osFile) return null;
+    if (typeof osFile.md5 !== 'string' || osFile.md5 === '') {
+      if (typeof osFile.sha1 !== 'string' || osFile.sha1 === '') return null;
+    }
     sources.push({
       identifier: toItem,
       name: osFile.name,

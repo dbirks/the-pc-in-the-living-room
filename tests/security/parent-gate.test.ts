@@ -56,6 +56,26 @@ async function authRow(): Promise<AuthSecret> {
   return row.value;
 }
 
+/** A stored secret written the way an older build would have written it. */
+async function derive(password: string, iterations: number): Promise<AuthSecret> {
+  const salt = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(salt);
+  const key = await globalThis.crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, [
+    'deriveBits',
+  ]);
+  const bits = await globalThis.crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: salt as unknown as BufferSource, iterations },
+    key,
+    256,
+  );
+  const hash = new Uint8Array(bits);
+  let binary = '';
+  for (const b of salt) binary += String.fromCharCode(b);
+  let hashText = '';
+  for (const b of hash) hashText += String.fromCharCode(b);
+  return { saltB64: btoa(binary), hashB64: btoa(hashText), iterations };
+}
+
 beforeEach(async () => {
   cleanup();
   clock = CLOCK;
@@ -87,13 +107,22 @@ describe('parent gate: password hashing defaults', () => {
     expect(raw).not.toContain('triceratops');
   });
 
-  it.fails('SEC-GATE-ITER (med): PBKDF2-SHA256 rounds are below the current OWASP floor', async () => {
-    // OWASP Password Storage Cheat Sheet (checked 2026-12) recommends 600 000
-    // iterations for PBKDF2-HMAC-SHA256; auth.ts ships 310 000. Raise the
-    // constant and re-hash on next successful unlock (the row already carries
-    // `iterations`, so old hashes keep verifying — see verifyPassword()).
-    // it.fails on purpose: it goes green the moment the constant is raised.
+  it('SEC-GATE-ITER (med, FIXED): PBKDF2-SHA256 is at the OWASP floor, and an old row is re-hashed on unlock', async () => {
+    // OWASP Password Storage Cheat Sheet (checked 2026-12): 600 000 rounds for
+    // PBKDF2-HMAC-SHA256. The shipped constant now meets it, and a row written under a
+    // lower count is upgraded the next time the parent types the right password.
     expect(ITERATIONS).toBeGreaterThanOrEqual(600_000);
+
+    const legacy = await derive('triceratops', 1000);
+    await db.settings.put({ key: 'auth', value: legacy });
+    await db.settings.put({ key: 'setupDone', value: true });
+
+    expect(await unlock('triceratops')).toBe(true);
+    const after = await authRow();
+    expect(after.iterations).toBe(ITERATIONS);
+    expect(after.saltB64).not.toBe(legacy.saltB64); // fresh salt with the new count
+    expect(await verifyPassword('triceratops')).toBe(true);
+    expect(await verifyPassword('Triceratops')).toBe(false);
   });
 
   it('SEC-GATE-LEN (low, characterisation): the minimum password length is 4 characters', async () => {
@@ -148,19 +177,32 @@ describe('parent gate: the unlock window', () => {
     expect(await screen.findByTestId('login-screen')).toBeTruthy();
   });
 
-  it('SEC-GATE-30S (low): an already-open admin screen stays readable for up to GUARD_INTERVAL_MS after expiry', async () => {
+  it('SEC-GATE-30S (low, FIXED): an already-open admin screen closes on the first gesture or route change after expiry', async () => {
     await setPassword('triceratops');
     await unlock('triceratops');
     renderAdminDeepLink();
     await screen.findByTestId('admin-body'); // unlocked: admin is on screen
     clock += UNLOCK_MS + 1000; // expiry happens while the screen is open
     expect(isUnlocked()).toBe(false); // the library check says locked …
-    // … but nothing re-renders until the 30 s interval (or a focus event) fires:
-    // the parent's open library page — with the Archive search box and the
-    // delete buttons — is still live for the child who picks up the tablet.
-    expect(screen.queryByTestId('admin-body')).not.toBeNull();
+    // …and the fix is that *any* interaction, route change or visibility flip
+    // re-runs it — the parent's open library page, with its Archive search box and
+    // its delete buttons, is not handed to the child who picks up the tablet.
     act(() => {
-      window.dispatchEvent(new Event('focus')); // this is the fix's own trigger
+      window.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    });
+    await waitFor(() => expect(screen.queryByTestId('admin-body')).toBeNull());
+    expect(await screen.findByTestId('login-screen')).toBeTruthy();
+  });
+
+  it('SEC-GATE-30S (low, FIXED): becoming visible again re-checks the window too', async () => {
+    await setPassword('triceratops');
+    await unlock('triceratops');
+    renderAdminDeepLink();
+    await screen.findByTestId('admin-body');
+    clock += UNLOCK_MS + 1000;
+    act(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
     });
     await waitFor(() => expect(screen.queryByTestId('admin-body')).toBeNull());
     expect(await screen.findByTestId('login-screen')).toBeTruthy();

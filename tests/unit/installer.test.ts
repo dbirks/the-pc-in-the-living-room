@@ -347,7 +347,11 @@ describe('startInstall', () => {
     });
     serve(zipUrl('big'), PAYLOAD);
     await startInstall(
-      recipeFor('big', { sources: [{ identifier: 'item-big', name: 'big.zip', size: 3_000_000_000, role: 'game' }] }),
+      recipeFor('big', {
+        sources: [
+          { identifier: 'item-big', name: 'big.zip', size: 3_000_000_000, sha1: sha1Hex(PAYLOAD), role: 'game' },
+        ],
+      }),
     );
     await until(async () => (await installRow('big'))?.state === 'error', 'quota error');
     expect((await installRow('big'))?.error).toMatch(

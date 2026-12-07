@@ -27,7 +27,7 @@
  */
 
 import type { Builder, Recipe, SourceFile } from '../catalog/types';
-import { downloadToOpfs, DownloadError, importLocalFile, VerifyError } from './acquire';
+import { downloadToOpfs, DownloadError, importLocalFile, sha1OfFile, VerifyError } from './acquire';
 import { relayUrl, thumbnailRelayUrl } from './archive';
 import { db } from './db';
 import * as opfs from './opfs';
@@ -36,6 +36,31 @@ import type { GameRuntime, InstallFileRecord, InstallRecord, InstallState, Launc
 
 export interface StartInstallOptions {
   localFiles?: Map<string, File>;
+}
+
+/**
+ * One file of an install job as this module writes it. `sha1` is the field in
+ * `types.ts`; the extra `unverified` flag lives on the stored JSON only — a
+ * forward-compatible addition (an older reader ignores it) that keeps one boolean from
+ * costing a schema migration. Read it through {@link fileIsUnverified}: do not infer it
+ * by comparing the row against the recipe, because this module fills `sha1` in for
+ * exactly those files.
+ */
+export type NotedInstallFileRecord = InstallFileRecord & { unverified?: boolean };
+
+function markUnverified(file: InstallFileRecord): void {
+  (file as NotedInstallFileRecord).unverified = true;
+}
+
+/** True when this file was installed with no checksum published by the source. */
+export function fileIsUnverified(file: InstallFileRecord): boolean {
+  return (file as NotedInstallFileRecord).unverified === true;
+}
+
+/** The files of an install job no published checksum covered (SEC-INST-HASH; /admin shows this). */
+export function unverifiedFilesOf(record: InstallRecord | undefined): InstallFileRecord[] {
+  if (!record) return [];
+  return record.files.filter(fileIsUnverified);
 }
 
 /** Messages shown verbatim in the admin UI; exported so tests and docs agree on them. */
@@ -194,9 +219,34 @@ async function fail(gameId: string, title: string, err: unknown): Promise<void> 
   });
 }
 
+/**
+ * Same-origin path prefixes a recipe source may name (SEC-INST-URL). `/api/` is the
+ * relay; `/fixtures/` is media this build ships itself (our own Counter test zip, see
+ * `fixtures/dos-counter/`), served by the same static handler that serves index.html.
+ * Anything else — an absolute URL, a foreign host, a `//protocol-relative` one — is
+ * refused before a single request leaves the app, because a recipe is data and ADR 0003
+ * invites "recipe files" from somewhere we do not control.
+ */
+const SAME_ORIGIN_SOURCE_PREFIXES = ['/api/', '/fixtures/'] as const;
+
+/** A recipe source URL that may be fetched at all; throws with a parent-readable line. */
+function assertSameOriginSource(url: string, name: string): string {
+  if (url.startsWith('local:')) return url;
+  const bad =
+    url.startsWith('//') ||
+    /^[a-z][a-z0-9+.-]*:/i.test(url) ||
+    url.includes('\\') ||
+    url.includes('..') ||
+    !SAME_ORIGIN_SOURCE_PREFIXES.some((prefix) => url.startsWith(prefix));
+  if (bad) {
+    throw new Error(`"${name}" comes from "${url}", which is not this machine's /api/ relay — the recipe was not written by us`);
+  }
+  return url;
+}
+
 function urlFor(source: SourceFile): string {
   if (source.identifier !== undefined) return relayUrl(source.identifier, source.name);
-  if (source.relayPath !== undefined) return source.relayPath;
+  if (source.relayPath !== undefined) return assertSameOriginSource(source.relayPath, source.name);
   return `local:${source.name}`;
 }
 
@@ -214,13 +264,22 @@ function filesFromRecipe(recipe: Recipe): InstallFileRecord[] {
   });
 }
 
-/** Keep the progress already made for files the recipe still lists. */
+/**
+ * Keep the progress *and* the digest already recorded for files the recipe still lists.
+ * The digest matters: a source we fetched without one in the recipe gets the hash we
+ * computed ourselves (SEC-INST-HASH), and a resume must verify against that, not forget it.
+ */
 function mergeFiles(stored: readonly InstallFileRecord[], recipe: Recipe): InstallFileRecord[] {
   const byName = new Map(stored.map((file) => [file.name, file]));
   return filesFromRecipe(recipe).map((fresh) => {
     const old = byName.get(fresh.name);
     if (!old) return fresh;
-    return { ...fresh, bytesDone: old.done ? fresh.size : old.bytesDone, done: old.done };
+    return {
+      ...fresh,
+      sha1: fresh.sha1 ?? old.sha1,
+      bytesDone: old.done ? fresh.size : old.bytesDone,
+      done: old.done,
+    };
   });
 }
 
@@ -328,17 +387,21 @@ async function downloadFiles(
     if (file.sha1 !== undefined) extra.sha1 = file.sha1;
     if (source?.md5 !== undefined) extra.md5 = source.md5;
     if (file.size > 0) extra.expectedSize = file.size;
+    // SEC-INST-HASH: no digest in the recipe means nothing to check the bytes against
+    // while they arrive, so we say so out loud (log line + the flag /admin reads).
+    const listedDigest = file.sha1 !== undefined || source?.md5 !== undefined;
+    let acquired: { bytes: number; sha1: string };
 
     try {
       if (file.url.startsWith('local:')) {
         const picked = localFiles.get(gameId)?.get(file.name);
         if (!picked) throw new LocalFileMissing(`${MSG_LOCAL_AGAIN}: ${file.name}`);
-        await importLocalFile(picked, opfsPath, {
+        acquired = await importLocalFile(picked, opfsPath, {
           ...extra,
           onProgress: (done) => writer.report(index, done),
         });
       } else {
-        await downloadToOpfs({
+        acquired = await downloadToOpfs({
           url: file.url,
           opfsPath,
           ...extra,
@@ -351,6 +414,18 @@ async function downloadFiles(
       throw err;
     }
 
+    if (file.sha1 === undefined) file.sha1 = acquired.sha1; // always record what the bytes hashed to
+    if (!listedDigest) {
+      // Our own digest. It proves what is on disk is what we downloaded — *not* that
+      // what we downloaded is what Archive.org published. That is what the flag says.
+      markUnverified(file);
+      await logEvent(
+        'warn',
+        `${file.name} was installed without a published checksum (hashed to ${acquired.sha1})`,
+        { gameId, detail: { unverified: true, source: file.url, sha1: acquired.sha1, size: acquired.bytes } },
+      );
+    }
+
     file.bytesDone = file.size;
     file.done = true;
     await writeFiles(gameId, files); // one clean write per finished file
@@ -358,8 +433,10 @@ async function downloadFiles(
 }
 
 /**
- * acquire.ts verified size and digests while streaming. Re-stat anyway: cheap insurance
- * against a file that vanished or got truncated in the meantime. A file that fails here is
+ * acquire.ts verified size and digests while streaming. Re-check anyway, and re-hash for
+ * real (SEC-INST-HASH): a byte-count is not integrity, so a same-length substitution — a
+ * mutated mirror, a `.part` that survived a crash with the wrong bytes at the right
+ * length — would otherwise be committed and marked ready. A file that fails here is
  * un-marked `done` and stripped from OPFS, so the next Try again really does re-fetch it —
  * which is what the error message promises.
  */
@@ -367,18 +444,27 @@ async function verifyFiles(gameId: string, files: InstallFileRecord[]): Promise<
   for (const file of files) {
     if (!file.done) continue;
     const opfsPath = srcPathOf(gameId, file.name);
-    let size: number;
+    let handle: File;
     try {
-      size = (await opfs.readFile(opfsPath)).size;
+      handle = await opfs.readFile(opfsPath);
     } catch {
-      size = -1; // no file at all
+      handle = null as unknown as File; // no file at all
     }
-    if (size < 0 || (file.size > 0 && size !== file.size)) {
+    const size = handle ? handle.size : -1;
+    const expected = file.sha1?.toLowerCase();
+    let digest: string | null = null;
+    if (handle && expected !== undefined) digest = await sha1OfFile(handle);
+    const digestMismatch = digest !== null && expected !== undefined && digest !== expected;
+    if (size < 0 || (file.size > 0 && size !== file.size) || digestMismatch) {
       await removeQuietly(opfsPath);
       file.done = false;
       file.bytesDone = 0;
       await writeFiles(gameId, files);
-      throw new VerifyError(`missing or wrong size after download: ${file.name} (${size} of ${file.size} bytes)`);
+      throw new VerifyError(
+        digestMismatch
+          ? `checksum mismatch after download: ${file.name} (on disk ${digest}, expected ${expected})`
+          : `missing or wrong size after download: ${file.name} (${size} of ${file.size} bytes)`,
+      );
     }
   }
 }
@@ -513,6 +599,18 @@ async function resumeRows(gameId: string, row: InstallRecord, fallback?: Recipe)
 export async function startInstall(recipe: Recipe, opts: StartInstallOptions = {}): Promise<string> {
   const gameId = recipe.id;
   if (typeof gameId !== 'string' || gameId === '') throw new Error('recipe.id is required');
+  // Everything the recipe says is validated here, before a row or a request exists:
+  // a source that comes off the network must publish a checksum to verify against
+  // (SEC-INST-HASH) — `recipeFromArchiveItem` can always supply IA's md5, and a curated
+  // or imported file that has none is either refused (remote) or flagged (local).
+  for (const source of recipe.sources) {
+    const remote = source.identifier !== undefined || (source.relayPath ?? '').startsWith('/api/');
+    if (remote && source.sha1 === undefined && source.md5 === undefined) {
+      throw new Error(
+        `"${source.name}" is downloaded, but the recipe names no sha1 or md5 for it — refusing to install bytes nothing can be checked against`,
+      );
+    }
+  }
   const game = await db.games.get(gameId);
   if (game?.status === 'ready') return gameId;
 

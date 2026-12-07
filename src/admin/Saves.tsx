@@ -42,6 +42,7 @@ export default function Saves() {
   const games = useLiveQuery(async () => (await db.games.toArray()).sort((a, b) => a.title.localeCompare(b.title)), []);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -106,6 +107,10 @@ export default function Saves() {
                   (result.warnings.length > 0 ? `, ${result.warnings.length} problem(s)` : '') +
                   '.',
               );
+              // Every warning is shown, not just counted: "no checksums", "not installed",
+              // "damaged" are things the parent has to see after importing someone else's
+              // file (docs/security-review.md §SEC-SAVE-*).
+              setImportWarnings(result.warnings.slice(0, 12));
               for (const warning of result.warnings) {
                 await logEvent('warn', 'Save import warning', { detail: { warning } });
               }
@@ -116,6 +121,18 @@ export default function Saves() {
 
       {notice !== null ? <p className="admin__notice">{notice}</p> : null}
       {error !== null ? <p className="admin__error">{error}</p> : null}
+      {importWarnings.length > 0 ? (
+        <details className="admin__details" data-testid="saves-import-warnings">
+          <summary>
+            {importWarnings.length} warning{importWarnings.length === 1 ? '' : 's'} from the last import
+          </summary>
+          <ul>
+            {importWarnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
       {games.length === 0 ? <p className="admin__lede">No games installed yet.</p> : null}
 

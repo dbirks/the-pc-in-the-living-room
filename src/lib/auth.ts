@@ -15,8 +15,15 @@
 import { getSetting, setSetting } from './db';
 import type { AuthSecret } from './types';
 
-/** PBKDF2-SHA256 round count. ~200 ms on a modern laptop, ~1 s on a slow tablet. */
-export const ITERATIONS = 310_000;
+/**
+ * PBKDF2-SHA256 round count: the OWASP Password Storage Cheat Sheet floor for
+ * PBKDF2-HMAC-SHA256 (600 000, checked 2026-12-07 — SEC-GATE-ITER). The row stores
+ * its own `iterations`, so raising this constant is not a breaking change: an older
+ * hash still verifies, and `unlock()` re-derives it at the new count right after a
+ * correct password (about a second, on the parent's own gesture).
+ * ~400 ms on a modern laptop, ~1.5 s on a slow Pi.
+ */
+export const ITERATIONS = 600_000;
 /** How long a correct password keeps admin open. */
 export const UNLOCK_MS = 15 * 60 * 1000;
 /** Shortest acceptable password. */
@@ -154,8 +161,33 @@ export async function verifyPassword(password: string): Promise<boolean> {
 /** Verify and open the admin window for UNLOCK_MS. */
 export async function unlock(password: string): Promise<boolean> {
   if (!(await verifyPassword(password))) return false;
+  await upgradeIterations(password);
   session().setItem(UNLOCK_KEY, String(now() + UNLOCK_MS));
   return true;
+}
+
+/**
+ * The password is correct, so we may re-hash it: a row written under an older (lower)
+ * round count is rewritten at `ITERATIONS` with a fresh salt (SEC-GATE-ITER). Best-effort
+ * — a failure here must not turn a correct password into a locked admin screen.
+ */
+async function upgradeIterations(password: string): Promise<void> {
+  let secret: AuthSecret | undefined;
+  try {
+    secret = await getSetting<AuthSecret>('auth');
+  } catch {
+    return;
+  }
+  if (!secret || typeof secret.hashB64 !== 'string') return;
+  const stored = typeof secret.iterations === 'number' && secret.iterations > 0 ? secret.iterations : 0;
+  if (stored >= ITERATIONS) return;
+  try {
+    const salt = randomBytes(SALT_BYTES);
+    const hash = await deriveHash(password, salt, ITERATIONS);
+    await setSetting('auth', { saltB64: toBase64(salt), hashB64: toBase64(hash), iterations: ITERATIONS });
+  } catch {
+    /* still unlocked with the old hash; the next unlock tries again */
+  }
 }
 
 /** True while the admin window is open. */
