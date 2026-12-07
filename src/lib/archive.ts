@@ -56,6 +56,7 @@ export interface ArchiveItemMetadata {
     description?: string;
     creator?: string;
     emulator?: string;
+    mediatype?: string;
     emulator_ext?: string;
     emulator_start?: string;
     [key: string]: unknown;
@@ -78,6 +79,19 @@ function firstOfString(value: unknown): string | undefined {
 }
 
 /**
+ * What the parent's search box sends. Plain words ("busytown", "putt putt moon")
+ * become a title search over software only — Archive.org otherwise ranks
+ * soundtracks, VHS ads and fan art above the game. Anything that already uses
+ * search syntax (a field, quotes, brackets, AND/OR/NOT) is passed through as typed.
+ * `broad` is the fallback when the title search finds nothing.
+ */
+export function parentSearchQuery(input: string, broad = false): string {
+  const q = input.trim();
+  if (q === '' || /[:"()]|\b(AND|OR|NOT)\b/.test(q)) return q;
+  return broad ? `(${q}) AND mediatype:(software)` : `title:(${q}) AND mediatype:(software)`;
+}
+
+/**
  * Full-text search over the whole archive. `query` is raw Archive search syntax, so
  * callers can narrow it (`title:"putt putt" AND mediatype:software`).
  */
@@ -95,7 +109,9 @@ export async function searchArchive(
   }
   url.searchParams.set('page', String(page));
   url.searchParams.set('rows', String(rows));
-  url.searchParams.append('sort[]', sortField);
+  // A bare field sorts ascending on Archive.org — "downloads" alone put the least
+  // downloaded prototypes first. Popular and newest first; titles A→Z.
+  url.searchParams.append('sort[]', sortField === 'title' ? 'titleSorter asc' : `${sortField} desc`);
   url.searchParams.set('output', 'json');
 
   const fetchImpl = params.fetchImpl ?? fetch;

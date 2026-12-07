@@ -19,6 +19,7 @@ import { recipeFromArchiveItem } from '../catalog/fromArchive';
 import type { Recipe } from '../catalog/types';
 import {
   getItemMetadata,
+  parentSearchQuery,
   searchArchive,
   thumbnailRelayUrl,
   type ArchiveItemMetadata,
@@ -295,18 +296,25 @@ export default function AddGames() {
     setDetailError(null);
     setSelected(null);
     try {
-      const found = await searchArchive(q, { rows: 30 });
+      let found = await searchArchive(parentSearchQuery(q), { rows: 30 });
+      if (found.length === 0 && parentSearchQuery(q) !== q) {
+        found = await searchArchive(parentSearchQuery(q, true), { rows: 30 });
+      }
       // A query that is exactly an identifier opens that item even when the
       // public search index omits it (some items are not in the index at all).
       if (IDENTIFIER_RE.test(q)) {
         try {
           const probed = await getItemMetadata(q);
-          if (!probed.empty && !found.some((hit) => hit.identifier === probed.identifier)) {
+          // Only software: a one-word query like "Busytown" is also the identifier
+          // of a soundtrack, which must not jump to the top of a game search.
+          const probedType = typeof probed.metadata.mediatype === 'string' ? probed.metadata.mediatype : 'unknown';
+          const isSoftware = probedType === 'software' || probedType === 'unknown';
+          if (!probed.empty && isSoftware && !found.some((hit) => hit.identifier === probed.identifier)) {
             found.unshift({
               identifier: probed.identifier,
               title: probed.metadata.title ?? probed.identifier,
               year: typeof probed.metadata.year === 'string' ? probed.metadata.year : undefined,
-              mediatype: 'unknown',
+              mediatype: probedType,
               downloads: 0,
             });
           }

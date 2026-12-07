@@ -18,6 +18,10 @@ const mockRecipes = vi.hoisted(() => [] as unknown[]);
 const archive = vi.hoisted(() => ({
   searchArchive: vi.fn(),
   getItemMetadata: vi.fn(),
+  // Pure query builder: same rule as the real one, so the call assertion stays meaningful.
+  parentSearchQuery: vi.fn((input: string, broad = false) =>
+    broad ? `(${input}) AND mediatype:(software)` : `title:(${input}) AND mediatype:(software)`,
+  ),
   // The Recommended card asks for the tile URL; mirror the real shape so the
   // assertion is about the card using it, not about archive.ts.
   thumbnailRelayUrl: vi.fn((identifier: string) => `/api/archive/download/${identifier}/__ia_thumb.jpg`),
