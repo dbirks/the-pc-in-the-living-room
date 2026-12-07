@@ -25,6 +25,10 @@ export default defineConfig({
         background_color: '#FFF7E8',
         theme_color: '#2B6CB0',
         start_url: '/',
+        scope: '/',
+        // Installability + a stable identity across hosts (Chromium derives the
+        // app id from this once set, so a rename would orphan installed apps).
+        id: '/',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -47,14 +51,31 @@ export default defineConfig({
       // 'redundant' and no worker ever activates — measured twice.
       injectRegister: 'script',
       injectManifest: {
-        // App shell + the self-hosted emulator. `vendor/**` is filled by
-        // scripts/copy-vendor.mjs (prebuild/predev) and must be offline-capable.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm,webmanifest}', 'vendor/**/*.{js,wasm,css}'],
-        // Emulator wasm files are large (wdosbox-x.wasm is 8 MB, the ScummVM
-        // build is 34 MB). Note: the whole precache has to fit in the browser's
-        // cache quota at install time — with a profile on tmpfs a 34 MB entry
-        // makes `Cache.put()` reject and the worker never installs, so browser
-        // tests run against a profile on disk (e2e/play-dos.spec.ts).
+        // App shell + the self-hosted emulators. `vendor/**` is filled by
+        // scripts/copy-vendor.mjs / fetch-scummvm.mjs (prebuild/predev) and
+        // must be offline-capable. `.dat`/`.so`/`.zip`/`.json` match too — the
+        // ScummVM engine needs them — and the *big* ones are then dropped
+        // again by globIgnores below.
+        globPatterns: [
+          '**/*.{js,css,html,ico,png,svg,wasm,webmanifest}',
+          'vendor/**/*.{js,wasm,css,so,dat,json,zip}',
+        ],
+        // The ScummVM engine is 68 MB of files (wasm 34, libscumm.so 16, glue
+        // js 9.6, four .dat ≈ 8.6). Precaching them (a) bloats install-time
+        // I/O for the 90 % of machines that will never start a ScummVM game
+        // and (b) made `Cache.put()` reject on tmpfs-sized quotas, which kills
+        // the install event and leaves the worker never activated (measured,
+        // docs/adr/0007 comment). So they are served and cached by src/sw.ts
+        // instead: `ENGINE_WARM` is fetched once during the worker's `install`
+        // event into a runtime cache, and the same cache answers offline.
+        // docs/adr/0013-pwa-offline.md records this split.
+        globIgnores: [
+          'vendor/scummvm/scummvm.wasm',
+          'vendor/scummvm/scummvm.js',
+          'vendor/scummvm/data/plugins/libscumm.so',
+          'vendor/scummvm/data/*.dat',
+        ],
+        // What remains of the biggest precached file is the DOSBox wasm (8 MB).
         maximumFileSizeToCacheInBytes: 50 * 1024 * 1024,
       },
       devOptions: {

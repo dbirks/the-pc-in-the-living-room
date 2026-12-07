@@ -1,0 +1,3 @@
+Window 2097154
+  Position: 10,10 (screen: 0)
+  Geometry: 1024x700

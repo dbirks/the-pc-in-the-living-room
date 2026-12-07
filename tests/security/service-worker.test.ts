@@ -180,7 +180,7 @@ describe('service worker /opfs route', () => {
     }
   });
 
-  it('SEC-SW-DECODE (low): decodePath() validates segments before re-splitting them, so %2e%2e%2f reaches the handle API', async () => {
+  it('SEC-SW-DECODE (low, fixed): an encoded slash inside a segment is rejected before any handle lookup', async () => {
     // '/opfs/games/msb3/..%2f..%2fsecret.txt' decodes to ONE segment containing
     // slashes, which passes the '..' check; readOpfsFile then splits it again
     // and asks getDirectoryHandle('..'). Browsers reject that name (invalid
@@ -190,7 +190,7 @@ describe('service worker /opfs route', () => {
     traversed = [];
     const { response } = await dispatch('/opfs/games/msb3/..%2f..%2fsecret.txt');
     expect([400, 404]).toContain(response.status);
-    expect(traversed.some((t) => t[1] === '..'), 'expected the .. lookup to have been attempted').toBe(true);
+    expect(traversed.some((t) => t[1] === '..'), 'decodePath now refuses the segment; no .. lookup happens').toBe(false);
     expect(await response.clone().text().catch(() => '')).not.toContain('do-not-serve');
   });
 

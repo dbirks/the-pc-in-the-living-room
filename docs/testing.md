@@ -63,6 +63,7 @@ Specs and helpers:
 | `e2e/play-dos.spec.ts` | DOS runtime with a local fixture bundle: canvas, keys, Home saves |
 | `e2e/play-scummvm.spec.ts` | ScummVM runtime with Putt Putt (needs `scripts/fetch-scummvm.mjs` media) |
 | `e2e/archive-flow.spec.ts` | **the headline**: search → install → approve → play → Home → close → Continue offline |
+| `e2e/pwa.spec.ts` | installable, cold-boots offline after a browser restart, update never interrupts play (see “PWA” below) |
 
 ### `@network` is a tag, not a directory
 
@@ -262,3 +263,39 @@ What it has to say (Mice Men, 1280×720, Easy):
 So: `>= 1.5 %` of pixels and `<= 6` of 19 bands is "a column moved"; a whole
 screen repaint lights up 17–19. The intro flip that fooled an earlier draft of
 this test scored 33 % — bigger than a real move, and meaningless.
+
+## PWA (`e2e/pwa.spec.ts` + `scripts/pwa-standalone.mjs`)
+
+```bash
+pnpm e2e e2e/pwa.spec.ts --workers=1   # @network: the demo install uses the relay
+xvfb-run -a node scripts/pwa-standalone.mjs   # needs `pnpm preview --port 4173`
+```
+
+The spec is three serial tests on one profile (`profiles/pwa`, gitignored, on disk —
+same reason as above):
+
+1. **online** — parent setup, install + approve Counter Test and the Putt-Putt demo,
+   then prove: the worker controls the page, every offline-critical URL sits in a
+   Cache (precache ≈ 11 MB, plus the 68 MB engine warm-up in `rl-engine-v1`, measured
+   by reading the cached bodies — the Cache API strips `content-length`), and CDP
+   `Page.getInstallabilityErrors` is empty (Chromium's own install verdict).
+2. **offline** — the context is closed and a new one opens on the same profile with
+   `offline: true` and non-localhost routes aborted. Assertions: the document
+   navigation is `fromServiceWorker()`, `navigator.onLine === false`, every recorded
+   transfer is 0 bytes, the shelf renders, Counter Test plays (3× Space moves > 1.5 %
+   of the game-area pixels), all 8 ScummVM engine URLs answer 200 from cache
+   (`transferSize === 0`, full bodies), the demo boots offline, and nothing tried to
+   leave the box.
+3. **update** — with a game on screen, `dist/sw.js` gains a trailing comment and
+   `registration.update()` runs: the worker must land in `registration.waiting`
+   (state `"installed"` — the state enum has no `"waiting"`; the *registration*
+   waits), the page must neither reload nor lose the canvas, and `SKIP_WAITING` then
+   activates it. The `/play` detection has two arms (`clients.matchAll` URL and the
+   `{type:'ROUTE'}` markers the app reports), because Chromium reports a stale,
+   last-document-load URL for SPA navigation — measured and recorded in ADR 0013.
+
+The standalone visual lives in `docs/screenshots/pwa/`: `install-log.txt` records
+`PWA.install`/`PWA.launch`/`PWA.getOsAppState` over the CDP PWA domain (this
+Chrome-for-Testing build launches apps into a tabbed window — logged), and
+`standalone-x11-window.png` is the `--app=` window (no tabstrip, no toolbar) with the
+shelf rendering. Re-run the command above to regenerate all five artifacts.
