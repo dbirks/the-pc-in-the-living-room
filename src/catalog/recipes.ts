@@ -77,9 +77,9 @@ export const recipes: Recipe[] = [
     build: { target: 'puttmoon', subdir: 'PUTTMOON' },
     coverFrom: 'PUTTMOON-DOS',
     compat: {
-      level: 'C3',
+      level: 'C5',
       saves: 'native-fs',
-      summary: 'Starts and plays; saves through the game\'s own save screen',
+      summary: 'Plays with sound; saves through the game\'s own save screen and keeps them after a restart',
     },
   },
   {
