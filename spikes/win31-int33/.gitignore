@@ -1,0 +1,3 @@
+# Built by build.sh (probe.S -> PROBE.COM -> out/PROBE.COM, 65,280-byte .COM)
+out/
+build/

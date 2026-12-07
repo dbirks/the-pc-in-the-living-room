@@ -1,0 +1,315 @@
+{
+  "bundle": "spikes/win31-int33/out/probe.jsdos",
+  "backend": "dosbox",
+  "points": [
+    [
+      0,
+      0
+    ],
+    [
+      0.5,
+      0.5
+    ],
+    [
+      0.25,
+      0.75
+    ]
+  ],
+  "settleMs": 900,
+  "events": [
+    {
+      "sent": [
+        0,
+        0
+      ],
+      "line": "CB   n=0001 ax=0001 bx=0000 cx=0000 dx=0000 si=FE98 di=FF38"
+    },
+    {
+      "sent": [
+        0,
+        0
+      ],
+      "button": true,
+      "line": "CB   n=0002 ax=0002 bx=0001 cx=0000 dx=0000 si=FE98 di=FF38"
+    },
+    {
+      "sent": [
+        0,
+        0
+      ],
+      "button": true,
+      "line": "CB   n=0003 ax=0004 bx=0000 cx=0000 dx=0000 si=FE98 di=FF38"
+    },
+    {
+      "sent": [
+        0.5,
+        0.5
+      ],
+      "line": "CB   n=0004 ax=0001 bx=0000 cx=0140 dx=0060 si=0000 di=0000"
+    },
+    {
+      "sent": [
+        0.5,
+        0.5
+      ],
+      "button": true,
+      "line": "CB   n=0005 ax=0002 bx=0001 cx=0140 dx=0060 si=0000 di=0000"
+    },
+    {
+      "sent": [
+        0.5,
+        0.5
+      ],
+      "button": true,
+      "line": "CB   n=0006 ax=0004 bx=0000 cx=0140 dx=0060 si=0000 di=0000"
+    },
+    {
+      "sent": [
+        0.25,
+        0.75
+      ],
+      "line": "CB   n=0007 ax=0001 bx=0000 cx=00A0 dx=0090 si=FF4C di=0064"
+    },
+    {
+      "sent": [
+        0.25,
+        0.75
+      ],
+      "button": true,
+      "line": "CB   n=0008 ax=0002 bx=0001 cx=00A0 dx=0090 si=FF4C di=0064"
+    },
+    {
+      "sent": [
+        0.25,
+        0.75
+      ],
+      "button": true,
+      "line": "CB   n=0009 ax=0004 bx=0000 cx=00A0 dx=0090 si=FF4C di=0064"
+    }
+  ],
+  "polls": [
+    {
+      "sent": [
+        0,
+        0
+      ],
+      "line": "POLL cx=0000 dx=0000 btn=0000"
+    },
+    {
+      "sent": [
+        0,
+        0
+      ],
+      "line": "POLL cx=0000 dx=0000 btn=0000"
+    },
+    {
+      "sent": [
+        0.5,
+        0.5
+      ],
+      "line": "POLL cx=0140 dx=0060 btn=0000"
+    },
+    {
+      "sent": [
+        0.5,
+        0.5
+      ],
+      "line": "POLL cx=0140 dx=0060 btn=0000"
+    },
+    {
+      "sent": [
+        0.25,
+        0.75
+      ],
+      "line": "POLL cx=00A0 dx=0090 btn=0000"
+    },
+    {
+      "sent": [
+        0.25,
+        0.75
+      ],
+      "line": "POLL cx=00A0 dx=0090 btn=0000"
+    }
+  ],
+  "banner": "PROBE drv=FFFF ver=0805 btn=0003 max=027F,00C7 caps=574D win=027F,00C7",
+  "raw": "\u001b[44;1m\u001b[0m\u001b[44;1m \u001b[32mWelcome to js-dos/DOSBox-X !   \u001b[33m                         vjsdos,  SDL2 32-bit\u001b[37m \u001b[0m\u001b[44;1m                                                                              \u001b[0m\u001b[44;1m \u001b[36mGetting started with DOSBox-X:                                              \u001b[37m \u001b[0m\u001b[44;1m                                                                              \u001b[0m\u001b[44;1m Type \u001b[32mHELP\u001b[37m to see the list of shell commands, \u001b[32mINTRO\u001b[37m for a brief introduction. \u001b[0m\u001b[44;1m You can also complete various tasks in DOSBox-X through the \u001b[33mdrop-down menus\u001b[37m. \u001b[0m\u001b[44;1m \u001b[32mExample\u001b[37m: Try select the \u001b[33mTrueType font\u001b[37m or \u001b[33mOpenGL pixel-perfect\u001b[37m output option. \u001b[0m\u001b[44;1m                                                                              \u001b[0m\u001b[44;1m \u001b[36mUseful default shortcuts:                                                   \u001b[37m \u001b[0m\u001b[44;1m                                                                              \u001b[0m\u001b[44;1m - switch between windowed and full-screen mode with key combination \u001b[31mF12 \u001b[37m+ \u001b[31mF\u001b[37m \u001b[37m \u001b[0m\u001b[44;1m - launch \u001b[33mConfiguration Tool\u001b[37m using \u001b[31mF12 \u001b[37m+ \u001b[31mC\u001b[37m\u001b[37m, and \u001b[33mMapper Editor\u001b[37m using \u001b[31mF12 \u001b[37m+ \u001b[31mM\u001b[37m  \u001b[37m \u001b[0m\u001b[44;1m - increase or decrease the emulation speed with \u001b[31mF12 \u001b[37m+ \u001b[31mPlus\u001b[37m\u001b[37m or \u001b[31mF12 \u001b[37m+ \u001b[31mMinus\u001b[37m   \u001b[37m \u001b[0m\u001b[44;1m                                                                              \u001b[0m\u001b[44;1m \u001b[36mjs-dos/DOSBox-X project on the web:                                         \u001b[37m \u001b[0m\u001b[44;1m                                                                              \u001b[0m\u001b[44;1m \u001b[32mHomepage of project\u001b[37m: \u001b[33mhttps://jsdos.com/              \u001b[36mComplete DOS emulations\u001b[37m \u001b[0m\u001b[44;1m \u001b[32mDOSBox-X guides\u001b[37m: \u001b[33mhttps://dosbox-x.com/wiki\u001b[32m           \u001b[36mDOS, Windows 3.x and 9x\u001b[37m \u001b[0m\u001b[44;1m \u001b[32mIssue or suggestion\u001b[37m: \u001b[33mhttps://github.com/caiiiycuk/js-dos/issues             \u001b[37m \u001b[0m\u001b[44;1m\u001b[0m\u001b[32mHAVE FUN WITH js-dos/DOSBox-X !                                                \u001b[0m\r\nDrive C is mounted as local directory c/\r\nDrive E is mounted as local directory e/\r\n\r\nPROBE drv=FFFF ver=0805 btn=0003 max=027F,00C7 caps=574D win=027F,00C7\r\n\r\nPROBE HANDLER set\r\n\r\nPOLL cx=0140 dx=0060 btn=0000\r\n\r\nCB   n=0001 ax=0001 bx=0000 cx=0000 dx=0000 si=FE98 di=FF38\r\n\r\nPOLL cx=0000 dx=0000 btn=0000\r\n\r\nPOLL cx=0000 dx=0000 btn=0000\r\n\r\nCB   n=0002 ax=0002 bx=0001 cx=0000 dx=0000 si=FE98 di=FF38\r\n\r\nCB   n=0003 ax=0004 bx=0000 cx=0000 dx=0000 si=FE98 di=FF38\r\n\r\nPOLL cx=0000 dx=0000 btn=0000\r\n\r\nPOLL cx=0000 dx=0000 btn=0000\r\n\r\nCB   n=0004 ax=0001 bx=0000 cx=0140 dx=0060 si=0000 di=0000\r\n\r\nPOLL cx=0140 dx=0060 btn=0000\r\n\r\nPOLL cx=0140 dx=0060 btn=0000\r\n\r\nCB   n=0005 ax=0002 bx=0001 cx=0140 dx=0060 si=0000 di=0000\r\n\r\nCB   n=0006 ax=0004 bx=0000 cx=0140 dx=0060 si=0000 di=0000\r\n\r\nPOLL cx=0140 dx=0060 btn=0000\r\n\r\nPOLL cx=0140 dx=0060 btn=0000\r\n\r\nCB   n=0007 ax=0001 bx=0000 cx=00A0 dx=0090 si=FF4C di=0064\r\n\r\nPOLL cx=00A0 dx=0090 btn=0000\r\n\r\nPOLL cx=00A0 dx=0090 btn=0000\r\n\r\nCB   n=0008 ax=0002 bx=0001 cx=00A0 dx=0090 si=FF4C di=0064\r\n\r\nPOLL cx=00A0 dx=0090 btn=0001\r\n\r\nCB   n=0009 ax=0004 bx=0000 cx=00A0 dx=0090 si=FF4C di=0064\r\n\r\nPOLL cx=00A0 dx=0090 btn=0000\r\n\r\nPOLL cx=00A0 dx=0090 btn=0000\r\n",
+  "errors": [],
+  "summary": [
+    {
+      "sent": [
+        0,
+        0
+      ],
+      "button": false,
+      "ax": 1,
+      "cx": 0,
+      "dx": 0,
+      "si": 65176,
+      "di": 65336,
+      "absoluteBit": 0,
+      "movedBit": 1
+    },
+    {
+      "sent": [
+        0,
+        0
+      ],
+      "button": true,
+      "ax": 2,
+      "cx": 0,
+      "dx": 0,
+      "si": 65176,
+      "di": 65336,
+      "absoluteBit": 0,
+      "movedBit": 0
+    },
+    {
+      "sent": [
+        0,
+        0
+      ],
+      "button": true,
+      "ax": 4,
+      "cx": 0,
+      "dx": 0,
+      "si": 65176,
+      "di": 65336,
+      "absoluteBit": 0,
+      "movedBit": 0
+    },
+    {
+      "sent": [
+        0.5,
+        0.5
+      ],
+      "button": false,
+      "ax": 1,
+      "cx": 320,
+      "dx": 96,
+      "si": 0,
+      "di": 0,
+      "absoluteBit": 0,
+      "movedBit": 1
+    },
+    {
+      "sent": [
+        0.5,
+        0.5
+      ],
+      "button": true,
+      "ax": 2,
+      "cx": 320,
+      "dx": 96,
+      "si": 0,
+      "di": 0,
+      "absoluteBit": 0,
+      "movedBit": 0
+    },
+    {
+      "sent": [
+        0.5,
+        0.5
+      ],
+      "button": true,
+      "ax": 4,
+      "cx": 320,
+      "dx": 96,
+      "si": 0,
+      "di": 0,
+      "absoluteBit": 0,
+      "movedBit": 0
+    },
+    {
+      "sent": [
+        0.25,
+        0.75
+      ],
+      "button": false,
+      "ax": 1,
+      "cx": 160,
+      "dx": 144,
+      "si": 65356,
+      "di": 100,
+      "absoluteBit": 0,
+      "movedBit": 1
+    },
+    {
+      "sent": [
+        0.25,
+        0.75
+      ],
+      "button": true,
+      "ax": 2,
+      "cx": 160,
+      "dx": 144,
+      "si": 65356,
+      "di": 100,
+      "absoluteBit": 0,
+      "movedBit": 0
+    },
+    {
+      "sent": [
+        0.25,
+        0.75
+      ],
+      "button": true,
+      "ax": 4,
+      "cx": 160,
+      "dx": 144,
+      "si": 65356,
+      "di": 100,
+      "absoluteBit": 0,
+      "movedBit": 0
+    }
+  ],
+  "pollSummary": [
+    {
+      "sent": [
+        0,
+        0
+      ],
+      "cx": 0,
+      "dx": 0
+    },
+    {
+      "sent": [
+        0,
+        0
+      ],
+      "cx": 0,
+      "dx": 0
+    },
+    {
+      "sent": [
+        0.5,
+        0.5
+      ],
+      "cx": 320,
+      "dx": 96
+    },
+    {
+      "sent": [
+        0.5,
+        0.5
+      ],
+      "cx": 320,
+      "dx": 96
+    },
+    {
+      "sent": [
+        0.25,
+        0.75
+      ],
+      "cx": 160,
+      "dx": 144
+    },
+    {
+      "sent": [
+        0.25,
+        0.75
+      ],
+      "cx": 160,
+      "dx": 144
+    }
+  ]
+}

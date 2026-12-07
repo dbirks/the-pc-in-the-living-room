@@ -1,0 +1,1298 @@
+{
+  "label": "vb",
+  "bundle": "spikes/win31-int33/out/vb.jsdos",
+  "route": "CommandInterface.sendMouseMotion (absolute, normalised 0..1) + sendMouseButton, pointer not locked",
+  "offsetGuess": [
+    1,
+    2
+  ],
+  "sweeps": {
+    "x": [
+      {
+        "name": "sweep x=0",
+        "aimed": [
+          0,
+          300
+        ],
+        "aimedThroughWarp": [
+          0,
+          300
+        ],
+        "drawnAt": [
+          0,
+          1
+        ],
+        "errorPx": [
+          0,
+          -299
+        ],
+        "changedPct": 0.04,
+        "blobs": [
+          {
+            "box": [
+              0,
+              1,
+              10,
+              20
+            ],
+            "n": 114,
+            "newBlack": 14,
+            "lostBlack": 41
+          }
+        ]
+      },
+      {
+        "name": "sweep x=64",
+        "aimed": [
+          64,
+          300
+        ],
+        "aimedThroughWarp": [
+          64,
+          300
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep x=128",
+        "aimed": [
+          128,
+          300
+        ],
+        "aimedThroughWarp": [
+          128,
+          300
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep x=192",
+        "aimed": [
+          192,
+          300
+        ],
+        "aimedThroughWarp": [
+          192,
+          300
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep x=256",
+        "aimed": [
+          256,
+          300
+        ],
+        "aimedThroughWarp": [
+          256,
+          300
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep x=320",
+        "aimed": [
+          320,
+          300
+        ],
+        "aimedThroughWarp": [
+          320,
+          300
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep x=384",
+        "aimed": [
+          384,
+          300
+        ],
+        "aimedThroughWarp": [
+          384,
+          300
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep x=448",
+        "aimed": [
+          448,
+          300
+        ],
+        "aimedThroughWarp": [
+          448,
+          300
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep x=512",
+        "aimed": [
+          512,
+          300
+        ],
+        "aimedThroughWarp": [
+          512,
+          300
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep x=576",
+        "aimed": [
+          576,
+          300
+        ],
+        "aimedThroughWarp": [
+          576,
+          300
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep x=639",
+        "aimed": [
+          639,
+          300
+        ],
+        "aimedThroughWarp": [
+          639,
+          300
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      }
+    ],
+    "y": [
+      {
+        "name": "sweep y=0",
+        "aimed": [
+          400,
+          0
+        ],
+        "aimedThroughWarp": [
+          400,
+          0
+        ],
+        "drawnAt": [
+          158,
+          0
+        ],
+        "errorPx": [
+          -242,
+          0
+        ],
+        "changedPct": 0.02,
+        "blobs": [
+          {
+            "box": [
+              158,
+              0,
+              169,
+              10
+            ],
+            "n": 66,
+            "newBlack": 26,
+            "lostBlack": 4
+          }
+        ]
+      },
+      {
+        "name": "sweep y=48",
+        "aimed": [
+          400,
+          48
+        ],
+        "aimedThroughWarp": [
+          400,
+          48
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0.02,
+        "blobs": [
+          {
+            "box": [
+              158,
+              0,
+              169,
+              10
+            ],
+            "n": 66,
+            "newBlack": 4,
+            "lostBlack": 26
+          }
+        ]
+      },
+      {
+        "name": "sweep y=96",
+        "aimed": [
+          400,
+          96
+        ],
+        "aimedThroughWarp": [
+          400,
+          96
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep y=144",
+        "aimed": [
+          400,
+          144
+        ],
+        "aimedThroughWarp": [
+          400,
+          144
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep y=192",
+        "aimed": [
+          400,
+          192
+        ],
+        "aimedThroughWarp": [
+          400,
+          192
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep y=240",
+        "aimed": [
+          400,
+          240
+        ],
+        "aimedThroughWarp": [
+          400,
+          240
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep y=288",
+        "aimed": [
+          400,
+          288
+        ],
+        "aimedThroughWarp": [
+          400,
+          288
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep y=336",
+        "aimed": [
+          400,
+          336
+        ],
+        "aimedThroughWarp": [
+          400,
+          336
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep y=384",
+        "aimed": [
+          400,
+          384
+        ],
+        "aimedThroughWarp": [
+          400,
+          384
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep y=432",
+        "aimed": [
+          400,
+          432
+        ],
+        "aimedThroughWarp": [
+          400,
+          432
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      },
+      {
+        "name": "sweep y=479",
+        "aimed": [
+          400,
+          479
+        ],
+        "aimedThroughWarp": [
+          400,
+          479
+        ],
+        "drawnAt": null,
+        "errorPx": null,
+        "changedPct": 0,
+        "blobs": []
+      }
+    ]
+  },
+  "experiments": [
+    {
+      "name": "corner 0,0",
+      "aimed": [
+        0,
+        0
+      ],
+      "aimedThroughWarp": [
+        0,
+        0
+      ],
+      "drawnAt": [
+        0,
+        1
+      ],
+      "errorPx": [
+        0,
+        1
+      ],
+      "changedPct": 0.04,
+      "blobs": [
+        {
+          "box": [
+            0,
+            1,
+            10,
+            20
+          ],
+          "n": 114,
+          "newBlack": 41,
+          "lostBlack": 14
+        }
+      ]
+    },
+    {
+      "name": "sweep x=0",
+      "aimed": [
+        0,
+        300
+      ],
+      "aimedThroughWarp": [
+        0,
+        300
+      ],
+      "drawnAt": [
+        0,
+        1
+      ],
+      "errorPx": [
+        0,
+        -299
+      ],
+      "changedPct": 0.04,
+      "blobs": [
+        {
+          "box": [
+            0,
+            1,
+            10,
+            20
+          ],
+          "n": 114,
+          "newBlack": 14,
+          "lostBlack": 41
+        }
+      ]
+    },
+    {
+      "name": "sweep x=64",
+      "aimed": [
+        64,
+        300
+      ],
+      "aimedThroughWarp": [
+        64,
+        300
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep x=128",
+      "aimed": [
+        128,
+        300
+      ],
+      "aimedThroughWarp": [
+        128,
+        300
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep x=192",
+      "aimed": [
+        192,
+        300
+      ],
+      "aimedThroughWarp": [
+        192,
+        300
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep x=256",
+      "aimed": [
+        256,
+        300
+      ],
+      "aimedThroughWarp": [
+        256,
+        300
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep x=320",
+      "aimed": [
+        320,
+        300
+      ],
+      "aimedThroughWarp": [
+        320,
+        300
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep x=384",
+      "aimed": [
+        384,
+        300
+      ],
+      "aimedThroughWarp": [
+        384,
+        300
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep x=448",
+      "aimed": [
+        448,
+        300
+      ],
+      "aimedThroughWarp": [
+        448,
+        300
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep x=512",
+      "aimed": [
+        512,
+        300
+      ],
+      "aimedThroughWarp": [
+        512,
+        300
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep x=576",
+      "aimed": [
+        576,
+        300
+      ],
+      "aimedThroughWarp": [
+        576,
+        300
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep x=639",
+      "aimed": [
+        639,
+        300
+      ],
+      "aimedThroughWarp": [
+        639,
+        300
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep y=0",
+      "aimed": [
+        400,
+        0
+      ],
+      "aimedThroughWarp": [
+        400,
+        0
+      ],
+      "drawnAt": [
+        158,
+        0
+      ],
+      "errorPx": [
+        -242,
+        0
+      ],
+      "changedPct": 0.02,
+      "blobs": [
+        {
+          "box": [
+            158,
+            0,
+            169,
+            10
+          ],
+          "n": 66,
+          "newBlack": 26,
+          "lostBlack": 4
+        }
+      ]
+    },
+    {
+      "name": "sweep y=48",
+      "aimed": [
+        400,
+        48
+      ],
+      "aimedThroughWarp": [
+        400,
+        48
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0.02,
+      "blobs": [
+        {
+          "box": [
+            158,
+            0,
+            169,
+            10
+          ],
+          "n": 66,
+          "newBlack": 4,
+          "lostBlack": 26
+        }
+      ]
+    },
+    {
+      "name": "sweep y=96",
+      "aimed": [
+        400,
+        96
+      ],
+      "aimedThroughWarp": [
+        400,
+        96
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep y=144",
+      "aimed": [
+        400,
+        144
+      ],
+      "aimedThroughWarp": [
+        400,
+        144
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep y=192",
+      "aimed": [
+        400,
+        192
+      ],
+      "aimedThroughWarp": [
+        400,
+        192
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep y=240",
+      "aimed": [
+        400,
+        240
+      ],
+      "aimedThroughWarp": [
+        400,
+        240
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep y=288",
+      "aimed": [
+        400,
+        288
+      ],
+      "aimedThroughWarp": [
+        400,
+        288
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep y=336",
+      "aimed": [
+        400,
+        336
+      ],
+      "aimedThroughWarp": [
+        400,
+        336
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep y=384",
+      "aimed": [
+        400,
+        384
+      ],
+      "aimedThroughWarp": [
+        400,
+        384
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep y=432",
+      "aimed": [
+        400,
+        432
+      ],
+      "aimedThroughWarp": [
+        400,
+        432
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "sweep y=479",
+      "aimed": [
+        400,
+        479
+      ],
+      "aimedThroughWarp": [
+        400,
+        479
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "corner top-right",
+      "aimed": [
+        639,
+        0
+      ],
+      "aimedThroughWarp": [
+        639,
+        0
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "corner bottom-left",
+      "aimed": [
+        0,
+        479
+      ],
+      "aimedThroughWarp": [
+        0,
+        479
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "corner bottom-right",
+      "aimed": [
+        639,
+        479
+      ],
+      "aimedThroughWarp": [
+        639,
+        479
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0,
+      "blobs": []
+    },
+    {
+      "name": "walk for file-menu",
+      "aimed": [
+        22,
+        30
+      ],
+      "aimedThroughWarp": [
+        22,
+        30
+      ],
+      "drawnAt": [
+        0,
+        1
+      ],
+      "errorPx": [
+        -22,
+        -29
+      ],
+      "changedPct": 0.04,
+      "blobs": [
+        {
+          "box": [
+            0,
+            1,
+            10,
+            20
+          ],
+          "n": 114,
+          "newBlack": 41,
+          "lostBlack": 14
+        }
+      ]
+    },
+    {
+      "name": "click file-menu",
+      "aimPx": [
+        22,
+        30
+      ],
+      "taps": 1,
+      "changedPct": 0,
+      "blobs": [],
+      "overIdle": 0
+    },
+    {
+      "name": "walk for options-menu",
+      "aimed": [
+        78,
+        30
+      ],
+      "aimedThroughWarp": [
+        78,
+        30
+      ],
+      "drawnAt": [
+        105,
+        0
+      ],
+      "errorPx": [
+        27,
+        -30
+      ],
+      "changedPct": 0.06,
+      "blobs": [
+        {
+          "box": [
+            0,
+            1,
+            10,
+            20
+          ],
+          "n": 114,
+          "newBlack": 14,
+          "lostBlack": 41
+        },
+        {
+          "box": [
+            105,
+            0,
+            116,
+            10
+          ],
+          "n": 66,
+          "newBlack": 26,
+          "lostBlack": 4
+        }
+      ]
+    },
+    {
+      "name": "click options-menu",
+      "aimPx": [
+        78,
+        30
+      ],
+      "taps": 1,
+      "changedPct": 0,
+      "blobs": [],
+      "overIdle": 0
+    },
+    {
+      "name": "walk for window-menu",
+      "aimed": [
+        150,
+        30
+      ],
+      "aimedThroughWarp": [
+        150,
+        30
+      ],
+      "drawnAt": [
+        249,
+        0
+      ],
+      "errorPx": [
+        99,
+        -30
+      ],
+      "changedPct": 0.04,
+      "blobs": [
+        {
+          "box": [
+            105,
+            0,
+            116,
+            10
+          ],
+          "n": 66,
+          "newBlack": 4,
+          "lostBlack": 26
+        },
+        {
+          "box": [
+            249,
+            0,
+            260,
+            8
+          ],
+          "n": 56,
+          "newBlack": 22,
+          "lostBlack": 4
+        }
+      ]
+    },
+    {
+      "name": "click window-menu",
+      "aimPx": [
+        150,
+        30
+      ],
+      "taps": 1,
+      "changedPct": 0,
+      "blobs": [],
+      "overIdle": 0
+    },
+    {
+      "name": "walk for help-menu",
+      "aimed": [
+        204,
+        30
+      ],
+      "aimedThroughWarp": [
+        204,
+        30
+      ],
+      "drawnAt": [
+        357,
+        0
+      ],
+      "errorPx": [
+        153,
+        -30
+      ],
+      "changedPct": 0.04,
+      "blobs": [
+        {
+          "box": [
+            357,
+            0,
+            368,
+            10
+          ],
+          "n": 66,
+          "newBlack": 26,
+          "lostBlack": 4
+        },
+        {
+          "box": [
+            249,
+            0,
+            260,
+            8
+          ],
+          "n": 56,
+          "newBlack": 4,
+          "lostBlack": 22
+        }
+      ]
+    },
+    {
+      "name": "click help-menu",
+      "aimPx": [
+        204,
+        30
+      ],
+      "taps": 1,
+      "changedPct": 0,
+      "blobs": [],
+      "overIdle": 0
+    },
+    {
+      "name": "walk for main-group",
+      "aimed": [
+        30,
+        80
+      ],
+      "aimedThroughWarp": [
+        30,
+        80
+      ],
+      "drawnAt": null,
+      "errorPx": null,
+      "changedPct": 0.02,
+      "blobs": [
+        {
+          "box": [
+            357,
+            0,
+            368,
+            10
+          ],
+          "n": 66,
+          "newBlack": 4,
+          "lostBlack": 26
+        }
+      ]
+    },
+    {
+      "name": "click main-group",
+      "aimPx": [
+        30,
+        80
+      ],
+      "taps": 2,
+      "changedPct": 0,
+      "blobs": [],
+      "overIdle": 0
+    }
+  ],
+  "errors": [],
+  "bootMean": 233.2,
+  "size": [
+    640,
+    480
+  ],
+  "canvasBox": {
+    "x": 106.65625,
+    "y": 0,
+    "w": 1066.65625,
+    "h": 800
+  },
+  "cursorBeforeInput": {
+    "at": [
+      4,
+      -1
+    ],
+    "white": 80,
+    "edge": 90
+  },
+  "fit": {
+    "x": null,
+    "y": null
+  },
+  "fitRows": {
+    "x": [
+      [
+        [
+          0,
+          300
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      [
+        [
+          64,
+          300
+        ],
+        null
+      ],
+      [
+        [
+          128,
+          300
+        ],
+        null
+      ],
+      [
+        [
+          192,
+          300
+        ],
+        null
+      ],
+      [
+        [
+          256,
+          300
+        ],
+        null
+      ],
+      [
+        [
+          320,
+          300
+        ],
+        null
+      ],
+      [
+        [
+          384,
+          300
+        ],
+        null
+      ],
+      [
+        [
+          448,
+          300
+        ],
+        null
+      ],
+      [
+        [
+          512,
+          300
+        ],
+        null
+      ],
+      [
+        [
+          576,
+          300
+        ],
+        null
+      ],
+      [
+        [
+          639,
+          300
+        ],
+        null
+      ]
+    ],
+    "y": [
+      [
+        [
+          400,
+          0
+        ],
+        [
+          158,
+          0
+        ]
+      ],
+      [
+        [
+          400,
+          48
+        ],
+        null
+      ],
+      [
+        [
+          400,
+          96
+        ],
+        null
+      ],
+      [
+        [
+          400,
+          144
+        ],
+        null
+      ],
+      [
+        [
+          400,
+          192
+        ],
+        null
+      ],
+      [
+        [
+          400,
+          240
+        ],
+        null
+      ],
+      [
+        [
+          400,
+          288
+        ],
+        null
+      ],
+      [
+        [
+          400,
+          336
+        ],
+        null
+      ],
+      [
+        [
+          400,
+          384
+        ],
+        null
+      ],
+      [
+        [
+          400,
+          432
+        ],
+        null
+      ],
+      [
+        [
+          400,
+          479
+        ],
+        null
+      ]
+    ]
+  },
+  "idleControl": {
+    "pct": 0,
+    "blobs": []
+  },
+  "usedWarp": false,
+  "keyboardMenuControl": {
+    "key": "Alt+F",
+    "pct": 0,
+    "blobs": []
+  }
+}
