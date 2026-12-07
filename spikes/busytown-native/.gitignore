@@ -1,0 +1,12 @@
+# Binaries this spike builds, downloads, and everything that is not source.
+# The commercial game tree is never copied here: native DOSBox mounts
+# ~/retro-media/busytown-1993/busytown-dos directly, and the js-dos bundle this
+# spike builds (82 MB of the same) lives under ~/.cache/rl-work/busytown-native.
+*.com
+*.o
+dosbox-staging*/
+*.tar.xz
+work/
+out/
+shots/
+*.log
