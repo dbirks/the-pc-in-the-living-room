@@ -153,6 +153,74 @@
   flex-direction: column;
 }
 
+/*
+  Home on the loading screen and on Get Ready (docs/design.md principle 3).
+  In-game the button is semi-transparent until the mouse comes near, because
+  there the game picture is the thing to look at. Here it is the only way out of
+  a dark overlay, so it stays fully opaque — and it is the same 88 px round
+  button in the same top-left corner, not a new invention.
+*/
+.child-loading .ui-homebutton,
+.child-ready .ui-homebutton {
+  opacity: 1;
+}
+
+/*
+  js-dos ships a Tailwind/daisyUI reset with its stylesheet, and
+  `src/runtime/jsdos.ts` injects that stylesheet into *this* document as soon as a
+  DOS game starts:
+
+    button,[type=button],[type=reset],[type=submit]{-webkit-appearance:button;
+      background-color:transparent;background-image:none}
+
+  `[type=button]` matches every child button here, has the same specificity as our
+  class rules, and comes later in the cascade — so it wins, and it wins exactly on
+  the screens where a DOS game was just involved. Found while checking this walk's
+  own after-shots: the round Home button on the loading screen came out as a house
+  floating on the dark overlay with no white disc, and the Trouble screen's primary
+  button went white-on-white — a child cannot read that, and "Home is always one tap
+  away" has to be a thing they can see. Two class selectors make our side stronger;
+  the real fix belongs to the js-dos adapter (scope that stylesheet), noted in the
+  hand-off.
+*/
+.child-loading .ui-homebutton,
+.child-ready .ui-homebutton,
+.child-trouble .ui-homebutton,
+.child-play .ui-homebutton {
+  background-color: #fff;
+  background-image: none;
+}
+
+.child-trouble .ui-bigbutton--primary {
+  background-color: var(--primary);
+  background-image: none;
+  color: var(--primary-ink);
+}
+
+.child-done .ui-bigbutton--primary {
+  background-color: var(--primary);
+  background-image: none;
+  color: var(--primary-ink);
+}
+
+.child-done .ui-bigbutton--go {
+  background-color: var(--grass);
+  background-image: none;
+  color: #fff;
+}
+
+.child-ready .child-ready__card--go {
+  background-color: var(--grass);
+  background-image: none;
+  color: #fff;
+}
+
+.child-ready .child-ready__card--plain {
+  background-color: #fff;
+  background-image: none;
+  color: var(--ink);
+}
+
 .child-loading__cover {
   position: absolute;
   inset: 0;

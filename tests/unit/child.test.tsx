@@ -6,7 +6,7 @@
  * registry, the adapters (jsdos/scummvm) are another worker's files.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { ReactElement } from 'react';
 import { clearAllTables, db, getSetting, setSetting } from '../../src/lib/db';
@@ -124,6 +124,84 @@ function useFakeRuntime(running: FakeRunning, onTrouble?: (o: StartOptions) => v
   return { start };
 }
 
+/** Wait until PlayScreen has actually handed the runtime a start() to do (the
+ * loading overlay appears before the game record is even read). */
+async function started(manual: ManualRuntime): Promise<StartOptions> {
+  await waitFor(() => expect(manual.start).toHaveBeenCalledTimes(1));
+  return manual.options();
+}
+
+/**
+ * A runtime the test drives by hand: `start` records the options and stays
+ * pending until the test resolves or rejects it. This is how a real adapter
+ * behaves — an iframe that is still fetching a wasm, a bundle still streaming —
+ * and it is the only way to exercise "the child pressed Home mid-start" and "the
+ * start never came back" (the fault injection the resilience task asks for).
+ */
+interface ManualRuntime {
+  start: ReturnType<typeof vi.fn>;
+  running: FakeRunning;
+  /** The StartOptions the runtime was handed (asserts on them / drives callbacks). */
+  options(): StartOptions;
+  resolve(): Promise<void>;
+  reject(err: Error): Promise<void>;
+  progress(fraction: number): Promise<void>;
+  trouble(err: Error): Promise<void>;
+}
+
+function useManualRuntime(onStart?: (options: StartOptions) => void, kind = 'jsdos'): ManualRuntime {
+  const running = makeRunning();
+  let captured: StartOptions | null = null;
+  let settle: ((running: RunningGame) => void) | null = null;
+  let breakOut: ((err: Error) => void) | null = null;
+
+  const start = vi.fn(
+    (options: StartOptions): Promise<RunningGame> =>
+      new Promise<RunningGame>((resolve, reject) => {
+        captured = options;
+        settle = resolve;
+        breakOut = reject;
+        onStart?.(options);
+      }),
+  );
+  registerRuntime({ kind, start });
+
+  const need = (): StartOptions => {
+    expect(captured, 'the runtime was asked to start').not.toBeNull();
+    return captured as StartOptions;
+  };
+
+  return {
+    start,
+    running,
+    options: need,
+    resolve: async () => {
+      await act(async () => {
+        settle?.(running);
+        await Promise.resolve();
+      });
+    },
+    reject: async (err: Error) => {
+      await act(async () => {
+        breakOut?.(err);
+        await Promise.resolve();
+      });
+    },
+    progress: async (fraction: number) => {
+      await act(async () => {
+        captured?.onProgress?.(fraction);
+        await Promise.resolve();
+      });
+    },
+    trouble: async (err: Error) => {
+      await act(async () => {
+        captured?.onTrouble?.(err);
+        await Promise.resolve();
+      });
+    },
+  };
+}
+
 function renderIn(ui: ReactElement, at: string) {
   return render(
     <MemoryRouter initialEntries={[at]}>
@@ -196,6 +274,7 @@ afterEach(() => {
   clearRuntimes();
   removeSpeechStub();
   __resetSpeechForTests();
+  delete window.__RL_WATCHDOG_MS;
   vi.useRealTimers();
 });
 
@@ -618,5 +697,174 @@ describe('PlayScreen', () => {
 
     view.unmount();
     await waitFor(() => expect(running.stop).toHaveBeenCalledTimes(1));
+  });
+});
+
+/**
+ * The child is never stuck (docs/design.md "Get Ready" / "Trouble"). Found
+ * walking the production build: the ScummVM wasm failed to fetch, `start()` never
+ * came back, and the loading screen had no button at all
+ * (`docs/screenshots/walk/before/02-loading-stuck-no-home.png`).
+ */
+describe('PlayScreen — never stuck', () => {
+  beforeEach(async () => {
+    await db.games.add(makeGame({ id: 'msb', title: 'Magic School Bus' }));
+  });
+
+  it('has a Home button on the loading screen that stops a start still in flight', async () => {
+    // A runtime mid-start has already put its own surface in the DOM (an iframe
+    // for ScummVM, a host div for js-dos) — that is the orphan to prove against.
+    const manual = useManualRuntime((options) => {
+      const frame = document.createElement('iframe');
+      frame.title = 'half-booted engine';
+      options.container.appendChild(frame);
+    });
+    window.__RL_WATCHDOG_MS = 60_000; // this start is slow, not dead: no watchdog here
+
+    renderPlayWithHomeStub('msb');
+    const home = await screen.findByTestId('loading-home');
+    expect(screen.getByTestId('play-loading')).toBeTruthy();
+    const options = await started(manual); // the start is in flight now
+
+    fireEvent.click(home);
+
+    expect(await screen.findByTestId('shelf-marker')).toBeTruthy();
+    expect(document.querySelectorAll('iframe'), 'no orphaned iframe left behind').toHaveLength(0);
+    expect(options.container.children, 'the half-booted surface is taken out, not just unmounted').toHaveLength(0);
+    expect(screen.queryByTestId('play-saving'), 'nothing was played, so nothing is saved').toBeNull();
+
+    // The start that was in flight resolves *after* the child left: it gets stopped.
+    await manual.resolve();
+    expect(manual.start).toHaveBeenCalledTimes(1);
+    expect(manual.running.stop).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('play-home'), 'a game the child left does not come back').toBeNull();
+    expect(screen.queryByTestId('trouble-screen'), 'leaving on purpose is not a problem').toBeNull();
+  });
+
+  it('navigates once when a child hammers the loading Home ten times', async () => {
+    const manual = useManualRuntime((options) => {
+      options.container.appendChild(document.createElement('iframe'));
+    });
+    window.__RL_WATCHDOG_MS = 60_000;
+
+    renderPlayWithHomeStub('msb');
+    const home = await screen.findByTestId('loading-home');
+    await started(manual);
+    for (let tap = 0; tap < 10; tap += 1) fireEvent.click(home);
+
+    expect(await screen.findByTestId('shelf-marker')).toBeTruthy();
+    await wait(60); // a second navigation or a second launch would still show up
+    expect(manual.start).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('play-loading')).toBeNull();
+    expect(document.querySelectorAll('iframe')).toHaveLength(0);
+  });
+
+  it('has the same Home on Get Ready, and leaving there never starts the game', async () => {
+    await db.saves.add({ gameId: 'msb', createdAt: 1_700_000_000_000, kind: 'snapshot', opfsPath: 'saves/msb/x.bin' });
+    const manual = useManualRuntime();
+
+    renderPlayWithHomeStub('msb');
+    const ready = await screen.findByTestId('get-ready');
+    expect(within(ready).getByTestId('loading-home')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('loading-home'));
+
+    expect(await screen.findByTestId('shelf-marker')).toBeTruthy();
+    expect(manual.start).toHaveBeenCalledTimes(0);
+  });
+
+  it('turns a start that never comes back into Trouble, with the reason in the log', async () => {
+    window.__RL_WATCHDOG_MS = { startMs: 300, silenceMs: 200 }; // 90 s / 45 s, timed down
+    const manual = useManualRuntime(); // start() stays pending, and says nothing
+
+    renderPlayWithHomeStub('msb');
+    await started(manual);
+    expect(screen.getByTestId('play-loading')).toBeTruthy();
+    await wait(200);
+    expect(screen.queryByTestId('trouble-screen'), '300 ms of silence is not a dead game yet').toBeNull();
+
+    await wait(700);
+    expect(screen.getByTestId('trouble-screen')).toBeTruthy();
+    const logs = await readLogs({ gameId: 'msb' });
+    expect(logs[0].message, 'the log names the runtime kind and the last progress').toMatch(
+      /not starting.*jsdos.*last progress none/,
+    );
+    expect(String(logs[0].detail)).toContain('watchdog');
+    expect(manual.start).toHaveBeenCalledTimes(1);
+
+    // and the Trouble screen is the way out it already had
+    fireEvent.click(screen.getByTestId('trouble-home'));
+    expect(await screen.findByTestId('shelf-marker')).toBeTruthy();
+  });
+
+  it('does not trip the watchdog while the game keeps reporting progress', async () => {
+    window.__RL_WATCHDOG_MS = { startMs: 300, silenceMs: 250 };
+    const manual = useManualRuntime();
+
+    renderPlayWithHomeStub('msb');
+    await started(manual);
+    for (const fraction of [0.2, 0.4, 0.6, 0.8]) {
+      await wait(150); // a 371 MB bundle: alive, just slow
+      await manual.progress(fraction);
+    }
+
+    expect(screen.getByTestId('play-loading'), 'progress is proof of life, past the 90 s mark too').toBeTruthy();
+    expect(screen.queryByTestId('trouble-screen')).toBeNull();
+    expect((await readLogs({ gameId: 'msb' })).length).toBe(0);
+    expect(screen.getByTestId('ui-progress').getAttribute('aria-valuenow')).toBe('0.8');
+
+    await manual.resolve();
+    expect(await screen.findByTestId('play-home')).toBeTruthy();
+  });
+
+  it('watches over the ScummVM runtime the same way (both kinds land on Trouble)', async () => {
+    // The state machine does not know runtimes, but the *log line* has to say
+    // which one went quiet, so a parent can read it: exercised with a second kind.
+    await db.games.add(makeGame({ id: 'putt', runtime: 'scummvm' }));
+    window.__RL_WATCHDOG_MS = { startMs: 300, silenceMs: 200 };
+    const manual = useManualRuntime(undefined, 'scummvm'); // never resolves, never speaks
+
+    renderPlayWithHomeStub('putt');
+    await started(manual);
+    await wait(900);
+
+    expect(screen.getByTestId('trouble-screen')).toBeTruthy();
+    const logs = await readLogs({ gameId: 'putt' });
+    expect(logs[0].message, 'the log names the runtime kind and the last progress').toMatch(
+      /not starting.*scummvm.*last progress none/,
+    );
+    fireEvent.click(screen.getByTestId('trouble-home'));
+    expect(await screen.findByTestId('shelf-marker')).toBeTruthy();
+  });
+
+  it('shows Trouble when the runtime rejects the start, and logs the reason', async () => {
+    const manual = useManualRuntime();
+
+    renderPlayWithHomeStub('msb');
+    await started(manual);
+    await manual.reject(new Error('both async and sync fetching of the wasm failed'));
+
+    expect(await screen.findByTestId('trouble-screen')).toBeTruthy();
+    const logs = await readLogs({ gameId: 'msb' });
+    expect(String(logs[0].detail)).toContain('fetching of the wasm failed');
+    expect(screen.getByTestId('trouble-home')).toBeTruthy();
+    expect(manual.running.stop, 'a start that failed never produced a game to stop').toHaveBeenCalledTimes(0);
+  });
+
+  it('shows Trouble when the engine dies after it started, and stops it once', async () => {
+    const manual = useManualRuntime();
+
+    renderPlayWithHomeStub('msb');
+    await started(manual);
+    await manual.resolve();
+    await screen.findByTestId('play-home');
+
+    await manual.trouble(new Error('the game engine stopped')); // host Module.onAbort → onTrouble
+
+    expect(await screen.findByTestId('trouble-screen')).toBeTruthy();
+    expect(manual.running.stop).toHaveBeenCalledTimes(1);
+    expect(manual.running.save, 'a dead engine is not asked to save').toHaveBeenCalledTimes(0);
+    fireEvent.click(screen.getByTestId('trouble-home'));
+    expect(await screen.findByTestId('shelf-marker')).toBeTruthy();
   });
 });

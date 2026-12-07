@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef } from 'react';
 import type { GameRecord, SaveRecord } from '../lib/types';
-import { Twinkle, pop, say, unlockAudio, useMashSafePress } from '../ui';
+import { HomeButton, Twinkle, pop, say, unlockAudio, useMashSafePress } from '../ui';
 import './child.css';
 
 export interface GetReadyProps {
@@ -17,11 +17,13 @@ export interface GetReadyProps {
   save: SaveRecord;
   /** Object URL of save.thumbPath when we could load it. */
   thumbUrl?: string;
+  /** Round Home button, top-left — this screen is a way out too, not a gate. */
+  onHome: () => void;
   onKeepGoing: () => void;
   onStartOver: () => void;
 }
 
-export default function GetReady({ game, save, thumbUrl, onKeepGoing, onStartOver }: GetReadyProps) {
+export default function GetReady({ game, save, thumbUrl, onHome, onKeepGoing, onStartOver }: GetReadyProps) {
   const press = useMashSafePress();
   const said = useRef(false);
 
@@ -40,6 +42,9 @@ export default function GetReady({ game, save, thumbUrl, onKeepGoing, onStartOve
 
   return (
     <div className="child-ready" data-testid="get-ready">
+      {/* Same round house, same place, same test id as the loading screen: every
+          child screen must have a way out (docs/design.md principle 3). */}
+      <HomeButton testId="loading-home" onPress={onHome} />
       <div className="child-ready__heading">
         <Twinkle size={96} />
         <p className="child-ready__title">{game.title}</p>

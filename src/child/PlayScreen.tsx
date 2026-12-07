@@ -4,8 +4,11 @@
  * Small state machine:
  *
  *   boot ─▶ choose ─▶ loading ─▶ playing ⇄ menu ─▶ saving ─▶ /
- *        └▶ loading                (Home/Esc)   (Home)
- *        └▶ trouble  (any step that fails lands on the friendly screen)
+ *             │         │        (Home/Esc)   (Home)
+ *      (Home) ┘   (Home) ┘
+ *             └─────────┴─────────────────────────────▶ /  (nothing to save yet)
+ *   any of them ─▶ trouble (a start that fails, dies or goes quiet lands on the
+ *                           friendly screen; Home on that one is the way out)
  *
  * One game at a time, across tabs: the whole session holds the Web Lock named
  * 'runtime' (docs/ARCHITECTURE.md). If another tab holds it we go to Trouble
@@ -34,6 +37,43 @@ type Phase = 'choose' | 'loading' | 'playing' | 'menu' | 'saving' | 'trouble';
 
 /** After this many ms of loading we add a calm second line (docs/design.md). */
 const SLOW_MS = 20_000;
+
+/**
+ * Loading watchdog (docs/design.md "Get Ready"): a start that has not resolved
+ * this long *and* has reported nothing for `PROGRESS_SILENCE_MS` is not a slow
+ * game any more, it is a game that is not coming. Measured before writing this:
+ * the ScummVM wasm failing to fetch left the child on "Getting your game ready…"
+ * forever, progress bar at 0, with no button on the screen at all
+ * (`docs/screenshots/walk/before/02-loading-stuck-no-home.png`).
+ *
+ * Both halves are needed: a 371 MB bundle legitimately spends minutes moving
+ * bytes, so a live progress event restarts the silence clock and only a *quiet*
+ * dead start counts.
+ */
+export const START_DEADLINE_MS = 90_000;
+export const PROGRESS_SILENCE_MS = 45_000;
+
+/** Smallest watchdog interval a test hook may ask for (a busy loop helps nobody). */
+const MIN_HOOK_MS = 50;
+const MAX_HOOK_MS = 600_000;
+
+declare global {
+  interface Window {
+    /**
+     * Test hook, read once at the start of every launch and honoured only when
+     * set: a number (both clocks) or `{ startMs, silenceMs }`. Production builds
+     * never set it, so they run on the real 90 s / 45 s limits.
+     */
+    __RL_WATCHDOG_MS?: number | { startMs?: number; silenceMs?: number };
+  }
+}
+
+interface WatchdogLimits {
+  startMs: number;
+  silenceMs: number;
+  /** Tick length: both clocks are counted in ticks, so no wall clock is read. */
+  checkMs: number;
+}
 
 /**
  * No keyboard/mouse input on the play screen for this long pauses the game and
@@ -72,6 +112,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   const [launchNonce, setLaunchNonce] = useState(0);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const watchdogRef = useRef<{ cancel(): void } | null>(null);
   const phaseRef = useRef<Phase>('loading');
   const gameRef = useRef<GameRecord | null>(null);
   const restoreRef = useRef<SaveRecord | undefined>(undefined);
@@ -111,6 +152,14 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     window.setTimeout(grab, 250);
   }, []);
 
+  /** Stop the “Almost there!” timer and the loading watchdog. Idempotent. */
+  const clearLoadingTimers = useCallback((): void => {
+    clearTimer(slowTimerRef);
+    const watchdog = watchdogRef.current;
+    watchdogRef.current = null;
+    watchdog?.cancel();
+  }, []);
+
   const stopAndRelease = useCallback(async (): Promise<void> => {
     const running = runningRef.current;
     runningRef.current = null;
@@ -131,20 +180,38 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
       if (failedRef.current) return; // one Trouble screen per session; onTrouble may fire twice
       failedRef.current = true;
       await logEvent('error', `Play: ${message}`, { gameId, detail: describe(cause) });
-      clearTimer(slowTimerRef);
+      clearLoadingTimers();
       await stopAndRelease();
       setProgress(null);
       setSlow(false);
       goPhase('trouble');
     },
-    [gameId, goPhase, stopAndRelease],
+    [clearLoadingTimers, gameId, goPhase, stopAndRelease],
   );
+
+  /**
+   * Home from the loading screen / Get Ready: nothing has been played, so there
+   * is nothing to save and no “Stop playing?” question to ask — the child is
+   * simply back on the shelf (docs/design.md principle 3). Mid-start is the
+   * tricky half: `start()` has not given us a `RunningGame` to stop yet, so the
+   * half-booted engine's own surface is taken out of the DOM, which destroys an
+   * in-flight iframe/worker, and a `start()` that resolves later is stopped by
+   * the continuation in `launch` (it sees `goingHomeRef`).
+   */
+  const leaveLoading = useCallback(async (): Promise<void> => {
+    if (goingHomeRef.current) return; // ten taps, one navigation
+    goingHomeRef.current = true;
+    clearLoadingTimers();
+    await stopAndRelease();
+    containerRef.current?.replaceChildren();
+    navigate('/');
+  }, [clearLoadingTimers, navigate, stopAndRelease]);
 
   /** Home from the menu: save, stop, release, leave. Never twice. */
   const goHome = useCallback(async (): Promise<void> => {
     if (goingHomeRef.current) return; // mashing Home must not save or stop twice
     goingHomeRef.current = true;
-    clearTimer(slowTimerRef);
+    clearLoadingTimers();
     goPhase('saving');
     const running = runningRef.current;
     if (running !== null) {
@@ -157,7 +224,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     }
     await stopAndRelease();
     navigate('/');
-  }, [gameId, goPhase, navigate, stopAndRelease]);
+  }, [clearLoadingTimers, gameId, goPhase, navigate, stopAndRelease]);
 
   const launch = useCallback(
     async (container: HTMLElement, row: GameRecord, restore: SaveRecord | undefined): Promise<void> => {
@@ -185,20 +252,61 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
         if (mountedRef.current) setSlow(true);
       }, SLOW_MS);
 
+      const limits = watchdogLimits();
+      const startTicks = Math.max(1, Math.ceil(limits.startMs / limits.checkMs));
+      const silenceTicks = Math.max(1, Math.ceil(limits.silenceMs / limits.checkMs));
+      let ticks = 0;
+      let quietTicks = 0;
+      let lastProgress: number | null = null;
+      let timer: number | null = null;
+      const cancelWatchdog = (): void => {
+        if (timer !== null) window.clearTimeout(timer);
+        timer = null;
+      };
+      // Self-scheduling tick: both clocks are counted in ticks, so the watchdog
+      // never reads a wall clock and behaves identically under fake timers.
+      const tick = (): void => {
+        timer = null;
+        ticks += 1;
+        quietTicks += 1;
+        if (ticks < startTicks || quietTicks < silenceTicks) {
+          timer = window.setTimeout(tick, limits.checkMs);
+          return;
+        }
+        // Both clocks ran out: the game is not coming. The child gets the
+        // friendly screen; the numbers go to the parent's Diagnostics log.
+        void failToStart(
+          `The game is not starting (runtime ${runtime.kind}, last progress ${progressText(lastProgress)})`,
+          new Error(
+            `loading watchdog: start() unresolved after ${Math.round((ticks * limits.checkMs) / 1000)}` +
+              ` s with no progress event for ${Math.round((quietTicks * limits.checkMs) / 1000)} s`,
+          ),
+        );
+      };
+      watchdogRef.current = { cancel: cancelWatchdog };
+      timer = window.setTimeout(tick, limits.checkMs);
+
       try {
         const running = await runtime.start({
           container,
           game: row,
           restore,
           onProgress: (fraction) => {
-            if (mountedRef.current) setProgress(clampFraction(fraction));
+            // A progress event is proof of life: only the silence clock resets.
+            quietTicks = 0;
+            lastProgress = clampFraction(fraction);
+            if (mountedRef.current) setProgress(lastProgress);
           },
           onTrouble: (err) => {
             void failToStart('The game stopped working', err);
           },
         });
-        clearTimer(slowTimerRef);
-        if (!mountedRef.current || goingHomeRef.current) {
+        cancelWatchdog();
+        if (!mountedRef.current || goingHomeRef.current || failedRef.current) {
+          // Home was pressed (or the screen already went to Trouble) while this
+          // start was in flight: it is somebody's job to stop it, and the child
+          // must not be pushed back into a game they already left.
+          clearLoadingTimers();
           void running.stop().catch(() => undefined);
           return;
         }
@@ -212,11 +320,11 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
           void logEvent('warn', 'Play: could not record when this game was last played', { gameId, detail: describe(err) });
         });
       } catch (err) {
-        clearTimer(slowTimerRef);
+        cancelWatchdog();
         await failToStart('The game could not start', err);
       }
     },
-    [failToStart, focusGame, gameId, goPhase],
+    [clearLoadingTimers, failToStart, focusGame, gameId, goPhase],
   );
 
   // -------------------------------------------------------------------------
@@ -391,10 +499,10 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      clearTimer(slowTimerRef);
+      clearLoadingTimers();
       void stopAndRelease();
     };
-  }, [stopAndRelease]);
+  }, [clearLoadingTimers, stopAndRelease]);
 
   // -------------------------------------------------------------------------
   // speech and idling
@@ -449,6 +557,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
         game={game}
         save={save}
         thumbUrl={thumbUrl}
+        onHome={() => void leaveLoading()}
         onKeepGoing={() => goReady(save)}
         onStartOver={() => goReady(undefined)} // old saves stay as backup generations
       />
@@ -461,6 +570,9 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
 
       {phase === 'loading' ? (
         <div className="child-loading" data-testid="play-loading">
+          {/* A loading screen with no way out is the bug this button exists for
+              (docs/design.md principle 3, `walk/before/02-loading-stuck-no-home.png`). */}
+          <HomeButton testId="loading-home" onPress={() => void leaveLoading()} />
           {coverUrl ? <img className="child-loading__cover" src={coverUrl} alt="" draggable={false} /> : null}
           <div className="child-loading__panel">
             <Twinkle size={160} bounce />
@@ -494,6 +606,41 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
 // ---------------------------------------------------------------------------
 // module helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * The watchdog's clocks for one launch: the real 90 s / 45 s unless the test
+ * hook says otherwise (read once here, at the start of the launch, so a hook set
+ * mid-game cannot change a running session). Values are clamped to 50 ms …
+ * 10 min; the tick length is ≤ 1/8 of the shorter clock, so the hook can be
+ * tested in milliseconds without becoming a timer storm.
+ */
+function watchdogLimits(): WatchdogLimits {
+  let startMs = START_DEADLINE_MS;
+  let silenceMs = PROGRESS_SILENCE_MS;
+  const hook = typeof window === 'undefined' ? undefined : window.__RL_WATCHDOG_MS;
+  const number = (value: unknown): number | undefined =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.min(MAX_HOOK_MS, Math.max(MIN_HOOK_MS, value)) : undefined;
+  if (typeof hook === 'number') {
+    const both = number(hook);
+    if (both !== undefined) {
+      startMs = both;
+      silenceMs = both;
+    }
+  } else if (hook !== null && typeof hook === 'object') {
+    startMs = number(hook.startMs) ?? startMs;
+    silenceMs = number(hook.silenceMs) ?? silenceMs;
+  }
+  return {
+    startMs,
+    silenceMs,
+    checkMs: Math.min(1_000, Math.max(50, Math.floor(Math.min(startMs, silenceMs) / 8))),
+  };
+}
+
+/** “last progress” for the diagnostics line: a percentage, or “none”. */
+function progressText(fraction: number | null): string {
+  return fraction === null ? 'none' : `${Math.round(fraction * 100)}%`;
+}
 
 /**
  * Take the exclusive 'runtime' lock without queueing (ifAvailable). Returns a

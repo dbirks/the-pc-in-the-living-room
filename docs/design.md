@@ -64,7 +64,26 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
 - Otherwise go straight to loading: the game picture with Twinkle bouncing and a fat progress bar
   ("Getting your game ready…"), spoken once as "Getting your game ready!". Audio unlock happens on the tap that
   started the game.
+- **Home is on this screen and on the loading screen** (`loading-home`, the same 88 px round house top-left;
+  fully opaque here — on these two screens it is the only way out, not a thing that must not distract from a game
+  picture). A choice screen or a loading screen with no way out is the same bug.
 - If loading is slow (> 20 s), add a calm line: "Almost there!" Never a spinner alone.
+- **Home while loading** asks nothing and shows no overlay: nothing has been played, so there is nothing to save.
+  It stops the start — an in-flight `start()` is stopped the moment it resolves, and the half-booted engine's own
+  surface is torn out of the DOM so no orphaned iframe/worker survives — and goes straight back to the shelf. Ten
+  taps, one navigation.
+- **Loading watchdog**: if the runtime's `start()` has not resolved after **90 s** *and* no progress event arrived
+  in the last **45 s**, the game is not coming — the child lands on Trouble, and the runtime kind, the last
+  progress fraction and both timeouts go to the parent Diagnostics log. A progress event resets the 45 s clock only,
+  and the watchdog only ever looks after the 90 s mark, so a 371 MB bundle that spends minutes moving bytes is
+  never interrupted — a start that keeps reporting progress is honest about being slow, and this watchdog is for
+  the dead kind (both adapters keep their own longer boot timeouts behind it).
+- Tests shorten both clocks through `window.__RL_WATCHDOG_MS`, read once per launch and honoured only when set —
+  production always runs on 90/45.
+- **Any start that rejects, any runtime `onTrouble`, and the watchdog all land on the Trouble screen.** This was
+  the bug found walking the production build (`docs/screenshots/walk/before/02-loading-stuck-no-home.png`): the
+  wasm failed to fetch, `start()` never resolved, and the child sat on "Getting your game ready…" at 0 % with no
+  button on the screen.
 
 ### Playing
 - Game canvas fills the screen, letterboxed and aspect-correct (4:3), pixel-crisp scaling.
