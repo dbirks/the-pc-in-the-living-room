@@ -26,6 +26,13 @@ export interface RunningGame {
   screenshot(): Promise<Blob | null>;
   /** release audio, pointer lock, workers; idempotent */
   stop(): Promise<void>;
+  /**
+   * Give the game the keyboard. Optional: not every runtime can take focus
+   * (ScummVM keeps it in its own frame). PlayScreen calls it when the game
+   * starts, when the pause overlay closes, and when the window regains focus,
+   * so a child's first arrow key works without clicking the picture first.
+   */
+  focus?(): void;
 }
 
 export interface Runtime {

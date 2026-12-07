@@ -23,6 +23,16 @@
  *    *is* the state. Screenshots are decoded in the page (createImageBitmap +
  *    OffscreenCanvas) and reduced to an 8×8 grid of mean colours — comparing
  *    raw PNG bytes would flag encoder noise, comparing a coarse grid does not.
+ *    Because the tint comes from the counter, one extra keypress moves the grid
+ *    a long way (the whole background changes colour), so every comparison here
+ *    says which two pictures it is comparing and what the numbers were.
+ *
+ * The keyboard half is the child-facing part: the counter must answer **without
+ * anybody clicking the picture** — when the game first comes up, right after
+ * "Keep playing", and after the window comes back from wherever the child went.
+ * (`research/ci-test-game.md` measured that keys did nothing until the canvas was
+ * clicked, which is the bug.) Each of those three is checked twice: `document
+ * .activeElement` is the canvas, and a space with no click moves the picture.
  *
  * Escape is checked too: it must open the menu rather than reach the guest
  * (PlayScreen listens on window in the capture phase, js-dos in the bubble
@@ -72,26 +82,75 @@ test('play a DOS game end to end: install, play, save, keep going', async () => 
   await page.getByTestId(`shelf-tile-${GAME}`).click();
   await expect(page.getByTestId('play-home')).toBeVisible({ timeout: 240_000 });
   await expect(page.locator('.child-stage canvas').first()).toBeVisible();
-  await page.waitForTimeout(2500); // first frames + the guest's own boot
+  // The focus half of the proof, taken before any pixel waiting: a tap inside
+  // waitPainted would otherwise put the focus on the canvas itself.
+  await expect
+    .poll(() => focusTarget(page), { timeout: 6_000, message: 'after the loading screen, the game canvas has the keyboard' })
+    .toBe('canvas');
 
-  const before = await gameGrid(page);
+  // Wait for the guest's own picture rather than sleeping: `play-home` means the
+  // emulator is up, not that a frame arrived (see waitPainted).
+  const before = await waitPainted(page, 'session 1, fresh game');
   await attach(page, '01-fresh-game.png');
-  expect(mean(before), 'the fresh game paints something, not a blank box').toBeGreaterThan(8);
 
-  for (let press = 0; press < 3; press += 1) {
+  // The child's first key after the loading screen, with no click anywhere:
+  // PlayScreen hands the keyboard to the game when the session starts.
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(800);
+  const afterOne = await gameGrid(page);
+  await attach(page, '02-first-space-without-a-click.png');
+  expect(
+    gridDistance(before, afterOne),
+    `the first space (no click, no tap) reached the guest: grid moved ${gridDistance(before, afterOne).toFixed(1)} from the fresh screen`,
+  ).toBeGreaterThan(12);
+
+  for (let press = 0; press < 2; press += 1) {
     await page.keyboard.press('Space');
     await page.waitForTimeout(800);
   }
   const afterThree = await gameGrid(page);
-  await attach(page, '02-after-three-spaces.png');
+  await attach(page, '03-after-three-spaces.png');
   expect(gridDistance(before, afterThree), 'three spaces changed the screen').toBeGreaterThan(12);
 
   // Escape opens the menu instead of quitting the guest program.
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('done-overlay')).toBeVisible({ timeout: 5_000 });
-  await attach(page, '03-escape-opened-the-menu.png');
+  await attach(page, '04-escape-opened-the-menu.png');
   await page.getByTestId('done-keep-playing').click();
   await page.waitForTimeout(600);
+  await expect
+    .poll(() => focusTarget(page), { timeout: 6_000, message: '"Keep playing" hands the keyboard back to the game canvas' })
+    .toBe('canvas');
+
+  // …and the key pressed right after "Keep playing", with no click on the
+  // picture: the overlay's button had the focus, the game must take it back.
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(800);
+  const afterResume = await gameGrid(page);
+  await attach(page, '05-space-after-keep-playing.png');
+  expect(
+    gridDistance(afterThree, afterResume),
+    `space after "Keep playing" reached the guest without a click: grid moved ${gridDistance(afterThree, afterResume).toFixed(1)}`,
+  ).toBeGreaterThan(12);
+
+  // The child tabs away and comes straight back: the keyboard left the game with
+  // the window, and PlayScreen gives it back on the window's own focus event.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  expect(await focusTarget(page), 'the game let go of the keyboard with the window').not.toBe('canvas');
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect
+    .poll(() => focusTarget(page), { timeout: 6_000, message: 'a window that comes back gives the keys to the game' })
+    .toBe('canvas');
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(800);
+  const afterWindowFocus = await gameGrid(page);
+  await attach(page, '06-space-after-the-window-came-back.png');
+  expect(
+    gridDistance(afterResume, afterWindowFocus),
+    `the next space landed too, no click: grid moved ${gridDistance(afterResume, afterWindowFocus).toFixed(1)}`,
+  ).toBeGreaterThan(12);
 
   // ------------------------------------------------------------- Home saves
   await page.getByTestId('play-home').click();
@@ -104,18 +163,26 @@ test('play a DOS game end to end: install, play, save, keep going', async () => 
   await expect(page.getByTestId('get-ready')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('ready-keep-going').click();
   await expect(page.getByTestId('play-home')).toBeVisible({ timeout: 240_000 });
-  await page.waitForTimeout(2500);
 
-  const restored = await gameGrid(page);
-  await attach(page, '04-keep-going.png');
-  expect(gridDistance(restored, afterThree), 'after "Keep going" the counter still shows 3').toBeLessThan(9);
-  expect(gridDistance(restored, before), 'and it is still the changed screen, not a fresh one').toBeGreaterThan(12);
+  // The last thing the child saw is the comparison, whatever the counter had
+  // reached by now (five spaces: the ones after "Keep playing" and after the
+  // window came back count too).
+  const restored = await waitPainted(page, 'session 2, after "Keep going"');
+  await attach(page, '07-keep-going.png');
+  expect(
+    gridDistance(restored, afterWindowFocus),
+    `after "Keep going" the counter still shows the same number (restored vs last seen: ${gridDistance(restored, afterWindowFocus).toFixed(1)}, vs the fresh screen: ${gridDistance(restored, before).toFixed(1)})`,
+  ).toBeLessThan(9);
+  expect(
+    gridDistance(restored, before),
+    'and it is still the changed screen, not a fresh one',
+  ).toBeGreaterThan(12);
 
   await page.getByTestId('play-home').click();
   await page.getByTestId('done-home').click();
   await expect(page.getByTestId('child-home')).toBeVisible();
 
-  await attach(page, '05-back-on-shelf.png');
+  await attach(page, '08-back-on-shelf.png');
   const errors = trace.filter((line) => line.startsWith('[error]') || line.startsWith('[pageerror]'));
   expect(errors, `page errors during play: ${errors.join(' | ')}`).toHaveLength(0);
 });
@@ -174,6 +241,69 @@ async function switchOn(target: Page, testId: string): Promise<void> {
 // ---------------------------------------------------------------------------
 // pixels
 // ---------------------------------------------------------------------------
+
+/** Mean brightness above which the guest is on screen (a blank canvas is 0). */
+const PAINT_MEAN = 8;
+
+/**
+ * Wait for the guest to paint, then hand back a settled picture.
+ *
+ * `play-home` appears at ci-ready — the emulator is up — and that is not "the
+ * first frame arrived": this test measured a **black canvas 2.5 s** after
+ * "Keep going" while the fresh game had painted inside the same 2.5 s, which is
+ * what made the restore assertion look broken when nothing was wrong with the
+ * restore. A fixed sleep is a coin toss on a living-room machine as well, so
+ * poll the pixels: bright, and still bright a moment later (so what is compared
+ * is the guest's own screen, not a mode switch caught half way through).
+ */
+async function waitPainted(target: Page, label: string, timeoutMs = 120_000): Promise<Grid> {
+  const startedAt = Date.now();
+  let woken = false;
+  for (;;) {
+    const grid = await gameGrid(target);
+    if (mean(grid) > PAINT_MEAN) {
+      await target.waitForTimeout(700);
+      const settled = await gameGrid(target);
+      if (mean(settled) > PAINT_MEAN) {
+        console.log(
+          `  · ${label}: painted in ${Date.now() - startedAt} ms, mean ${mean(settled).toFixed(1)}${woken ? ' (only after a tap — see the note in this function)' : ''}`,
+        );
+        return settled;
+      }
+    }
+    if (Date.now() - startedAt > timeoutMs) {
+      if (!woken && Date.now() - startedAt > 3_000) {
+        // Measured on this machine: a *second* js-dos session in the same document
+        // can hold a black canvas for minutes (90 s of polling, mean 0.0), and one
+        // real input event starts the picture — js-dos listens for the first
+        // `pointerdown`/`keydown` on the document to resume its AudioContext, and
+        // the emulation loop waits behind that audio pipeline. A child taps or
+        // presses a key inside a second, so this is what the child does; the line
+        // is printed because the runtime behaviour deserves a follow-up, not a
+        // blanket. (The first session never needed it in any run.)
+        console.log(`  · ${label}: black after ${Date.now() - startedAt} ms — tapping the canvas the way the child would`);
+        woken = true;
+        await target.locator('.child-stage canvas').first().click({ position: { x: 300, y: 200 }, force: true });
+      }
+      throw new Error(
+        `${label}: the game never painted a picture (waited ${timeoutMs} ms, last mean ${mean(grid).toFixed(1)}${woken ? ', even after a tap on the canvas' : ''})`,
+      );
+    }
+    await target.waitForTimeout(500);
+  }
+}
+
+/**
+ * What has the keyboard: the tag name of `document.activeElement`.
+ *
+ * The pixel assertions prove a key reached the guest; this proves *why* it did,
+ * which is the thing a future refactor of the overlay is likely to break.
+ */
+async function focusTarget(target: Page): Promise<string> {
+  return await target.evaluate(() =>
+    document.activeElement === null ? '(none)' : document.activeElement.tagName.toLowerCase(),
+  );
+}
 
 /** Clip inside the letterbox and clear of the Home button. */
 async function stageClip(target: Page) {

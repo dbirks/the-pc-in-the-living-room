@@ -368,14 +368,29 @@ class JsdosGame implements RunningGame {
     }
   }
 
+  /**
+   * Give the keyboard to the game by focusing the canvas.
+   *
+   * js-dos 8.5.4 never focuses anything itself — there is no `focus(` call in
+   * public/vendor/js-dos/js-dos.js — it hangs `keydown`/`keyup`/`blur` listeners
+   * off `window` and forwards `sendKeyEvent` to the worker. What the *guest*
+   * does with those keys depends on the game having the DOM focus: with focus on
+   * `<body>` (a loading screen or a pause overlay just went away, and the button
+   * that had the focus was unmounted with it) `research/ci-test-game.md`
+   * measured nine keys and a 0.00 % picture change; one click on the canvas and
+   * the same key moved the screen. A click leaves the focus on this canvas, so
+   * this is the element to focus — js-dos gives it no tabindex, so it is not in
+   * the tab order (`-1`: click- and script-focusable only), which keeps a child's
+   * Tab key out of the emulator.
+   */
   focus(): void {
     const canvas = this.host.querySelector('canvas');
     if (canvas === null) return;
-    if (!canvas.hasAttribute('tabindex')) canvas.tabIndex = -1;
+    canvas.tabIndex = -1;
     try {
       canvas.focus({ preventScroll: true });
     } catch {
-      /* older browsers: focus is not required, js-dos listens on window */
+      /* older browsers: focus is a nicety, js-dos listens on window regardless */
     }
   }
 }

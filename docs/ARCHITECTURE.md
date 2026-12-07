@@ -72,6 +72,7 @@ export interface RunningGame {
   save(): Promise<SaveRecord | null>;  // persist state (fs changes or snapshot); null if unsupported
   screenshot(): Promise<Blob | null>;
   stop(): Promise<void>;               // release audio, pointer lock, workers; idempotent
+  focus?(): void;                      // give the game the keyboard (optional per runtime)
 }
 export interface Runtime { kind: string; start(o: StartOptions): Promise<RunningGame>; }
 ```

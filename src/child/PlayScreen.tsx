@@ -93,6 +93,24 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     setPhase(next);
   }, []);
 
+  /**
+   * Hand the keyboard to the game — one frame *after* the render that took it
+   * away. Calling `focus()` straight from the click handler is too early: React
+   * unmounts the focused "Keep playing" button right afterwards (docs/design.md
+   * gives that button the default focus), focus drops back to `<body>`, and the
+   * child's next arrow key does nothing — measured on Mice Men in
+   * `research/ci-test-game.md`, and proved on the counter fixture in
+   * `e2e/play-dos.spec.ts`. js-dos fades its own start-up overlay a moment after
+   * `ci-ready`, so grab the focus once more after that.
+   */
+  const focusGame = useCallback((): void => {
+    const grab = (): void => {
+      if (phaseRef.current === 'playing') runningRef.current?.focus?.();
+    };
+    window.requestAnimationFrame(grab);
+    window.setTimeout(grab, 250);
+  }, []);
+
   const stopAndRelease = useCallback(async (): Promise<void> => {
     const running = runningRef.current;
     runningRef.current = null;
@@ -186,6 +204,10 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
         }
         runningRef.current = running;
         goPhase('playing');
+        // The loading screen covered the game until now; the child's next key
+        // must reach the guest, not die on a document that has no focus target
+        // (docs/design.md "Playing": the game gets the keyboard).
+        focusGame();
         void markPlayed(row.id).catch((err: unknown) => {
           void logEvent('warn', 'Play: could not record when this game was last played', { gameId, detail: describe(err) });
         });
@@ -194,7 +216,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
         await failToStart('The game could not start', err);
       }
     },
-    [failToStart, gameId, goPhase],
+    [failToStart, focusGame, gameId, goPhase],
   );
 
   // -------------------------------------------------------------------------
@@ -334,7 +356,17 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     } catch (err) {
       void failToStart('The game could not continue', err);
     }
-  }, [failToStart, goPhase]);
+    // The overlay's "Keep playing" button had the focus and is gone now; take
+    // the keyboard back to the game, or the next arrow key does nothing.
+    focusGame();
+  }, [failToStart, focusGame, goPhase]);
+
+  // The window itself can lose the focus too (another app, another tab). When it
+  // comes back mid-game, hand the keyboard to the game again.
+  useEffect(() => {
+    window.addEventListener('focus', focusGame);
+    return () => window.removeEventListener('focus', focusGame);
+  }, [focusGame]);
 
   // Attached once for the whole session; phaseRef decides what Esc means, so a
   // test (or a child) that presses it the moment the button appears is never

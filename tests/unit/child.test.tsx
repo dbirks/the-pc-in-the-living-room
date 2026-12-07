@@ -101,10 +101,16 @@ function makeRunning() {
     save: vi.fn(async (): Promise<SaveRecord | null> => null),
     screenshot: vi.fn(async (): Promise<Blob | null> => null),
     stop: vi.fn(async (): Promise<void> => {}),
+    focus: vi.fn((): void => {}),
   } satisfies RunningGame;
 }
 
 type FakeRunning = ReturnType<typeof makeRunning>;
+
+/** How many times the game was handed the keyboard. */
+function focusCalls(running: FakeRunning): number {
+  return running.focus.mock.calls.length;
+}
 
 /** Test double registered as the 'jsdos' runtime for the duration of one test. */
 function useFakeRuntime(running: FakeRunning, onTrouble?: (o: StartOptions) => void) {
@@ -360,6 +366,49 @@ describe('PlayScreen', () => {
     expect(screen.queryByTestId('done-overlay')).toBeNull();
     expect(screen.getByTestId('play-home')).toBeTruthy();
     expect(running.save).toHaveBeenCalledTimes(0);
+  });
+
+  it('gives the game the keyboard when it starts, after "Keep playing", and when the window comes back', async () => {
+    const running = makeRunning();
+    useFakeRuntime(running);
+
+    renderPlay('msb');
+    await screen.findByTestId('play-home');
+    await wait(400); // PlayScreen focuses on the next frame, and once more after js-dos' overlay fades
+    expect(focusCalls(running), 'the game gets the keyboard when the loading screen goes').toBeGreaterThan(0);
+
+    // The pause overlay must not eat it: its "Keep playing" button is focused
+    // and is unmounted by the same click, so focus has to come back to the game.
+    fireEvent.click(screen.getByTestId('play-home'));
+    await screen.findByTestId('done-overlay');
+    const beforeResume = focusCalls(running);
+    fireEvent.click(screen.getByTestId('done-keep-playing'));
+    expect(running.resume).toHaveBeenCalledTimes(1);
+    await wait(400);
+    expect(focusCalls(running), '"Keep playing" hands the keyboard back to the game').toBeGreaterThan(beforeResume);
+
+    // Coming back to the window from another app, mid-game: same.
+    const afterResume = focusCalls(running);
+    window.dispatchEvent(new Event('focus'));
+    await wait(400);
+    expect(focusCalls(running), 'a window that regains focus gives the keys back to the game').toBeGreaterThan(afterResume);
+  });
+
+  it('does not grab the keyboard back while the pause overlay is open', async () => {
+    const running = makeRunning();
+    useFakeRuntime(running);
+
+    renderPlay('msb');
+    await screen.findByTestId('play-home');
+    await wait(400);
+
+    fireEvent.click(screen.getByTestId('play-home'));
+    await screen.findByTestId('done-overlay');
+    const whilePaused = focusCalls(running);
+    window.dispatchEvent(new Event('focus'));
+    fireEvent.focus(screen.getByTestId('done-keep-playing'));
+    await wait(400);
+    expect(focusCalls(running), 'the overlay keeps its button focused so Enter/Space continues').toBe(whilePaused);
   });
 
   it('Escape opens and closes the menu', async () => {
