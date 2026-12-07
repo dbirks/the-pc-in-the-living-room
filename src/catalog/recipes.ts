@@ -83,7 +83,7 @@ export const recipes: Recipe[] = [
     },
   },
   {
-    // Windows 3.1 CD-ROM title (ADR 0002). C: is the disc's data area as the
+    // Windows 3.1 CD-ROM title (ADR 0002, executed log in research/win31-playtest.md). C: is the disc's data area as the
     // Archive.org `SOLARSYS_WIN` repack (SETUP.EXE at the root, MSBSOLAR/ media),
     // D: is a folder-mounted Windows 3.1 tree (`emularity_win31`), and the
     // `[autoexec]` hands over to that tree's own `RUNAPP.BAT`, which resets the
@@ -128,7 +128,14 @@ export const recipes: Recipe[] = [
       ],
     },
     coverFrom: 'SOLARSYS_WIN',
-    compat: { level: 'C0', saves: 'unknown', summary: 'Not tested yet' },
+    // Observed 2026-12-06 through this app: Windows 3.1 + Kids Setup + a completed install that
+    // survives a full browser restart; the game then refuses to run (media drive check) and no
+    // pointer input reaches a Windows guest in js-dos 8.5.4. research/win31-playtest.md, C3.
+    compat: {
+      level: 'C3',
+      saves: 'none',
+      summary: 'Starts up to the game\'s own error and cannot be clicked yet; not playable today',
+    },
   },
   {
     // Same Windows 3.1 shape as msb-solar-system, HUMANBODY_WIN repack.
@@ -169,7 +176,9 @@ export const recipes: Recipe[] = [
       ],
     },
     coverFrom: 'HUMANBODY_WIN',
-    compat: { level: 'C0', saves: 'unknown', summary: 'Not tested yet' },
+    // Recipe shape is proven on msb-solar-system; this title was deliberately not installed
+    // (198 MB) while the pointer-input blocker in research/win31-playtest.md §4a still stands.
+    compat: { level: 'C1', saves: 'unknown', summary: 'Not tested yet' },
   },
 ];
 

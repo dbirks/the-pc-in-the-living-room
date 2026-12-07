@@ -1,0 +1,9 @@
+{
+  "mounts": [{ "drive": "C" }, { "drive": "D" }],
+  "backend": "dosboxX",
+  "memsize": 16,
+  "autoexec": [
+    "if exist c:\\mskids\\msbsolar\\msbsolar.exe d:\\runapp c:\\mskids\\msbsolar\\msbsolar.exe",
+    "if not exist c:\\mskids\\msbsolar\\msbsolar.exe d:\\runapp c:\\setup.exe"
+  ]
+}

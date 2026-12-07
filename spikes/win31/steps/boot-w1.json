@@ -1,0 +1,21 @@
+{
+ "memsize": 16,
+ "mounts": [
+  {
+   "drive": "C",
+   "zip": "~/retro-media/_research/win31_nonshell.zip"
+  },
+  {
+   "drive": "D",
+   "zip": "~/retro-media/_research/win31_nonshell.zip"
+  }
+ ],
+ "autoexec": [
+  "echo P1",
+  "if exist d:\\windows\\win.com echo IFWORKS",
+  "echo P2",
+  "d:",
+  "runapp"
+ ],
+ "start": null
+}

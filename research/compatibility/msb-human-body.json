@@ -87,13 +87,20 @@
       "date": "2026-12-06",
       "what": "Cross-check C5 (nothing run; correction only, no level change): ZIP central directory of HUMANBODY_WIN/HUMANBODY.zip re-parsed over Range (197,822,152 B, 1,971 entries, root SETUP.EXE 167,744 B, README.TXT 1,440 B) - it is an extracted/installed tree, so it carries no track information and cannot be cited as mixed-mode; metadata for magicschoolbusexploreshumanbody (MAGICBUSHB.iso 293,963,776 B, sha1 77508d8927b8637d8cf1547120703d3e7ec60bfd) and the-magic-school-bus-explores-the-human-body (294,688,768 B, sha1 328264193585af10fa1a2020b38c47eff803263e) re-fetched - both items publish a single .iso, i.e. a MODE1/2048 data-only image, so no Redbook audio is preserved by any Human Body source we list; sizes/sha1 unchanged from 2026-07-09. Requirement sheet re-read and downgraded to 'vendor add' after the sibling Ocean disc README (same Music Pen Band runtime) gave 486/25 + 4 MB RAM.",
       "by": "compat-fixes"
+    },
+    {
+      "date": "2026-12-06",
+      "by": "win31-playtest",
+      "what": "Recipe authored (`msb-human-body` in src/catalog/recipes.ts) with the layout proven on msb-solar-system the same day: HUMANBODY_WIN/HUMANBODY.zip 197,822,152 B (sha1 82333fa6dcb50bb86582381de57da9417a54e5cd) folder-mounted as C:, emularity_win31/win31_nonshell.zip as D:, backend dosboxX, and an autoexec that runs `d:\\runapp c:\\setup.exe` until C:\\MSKIDS\\MSBHUMAN\\MSBHUMAN.EXE exists. Disc contents range-read (1,971 entries; root SETUP.EXE, SCHED.DLL, BANDDLL.DLL, MIDIDLL.DLL, BAND.INI, DRIVERS/, KIDSCAT/, MSBHUMAN/; README.TXT: run D:\\setup from Program Manager, and the item's own description warns 'After testing the MIDI sounds \u2026 DO NOT CLICK' on the video test). NOT installed and NOT run: the pointer-input blocker found for Solar System (research/win31-playtest.md \u00a74a) applies before any Band-driven activity is reachable, so the 198 MB download was deliberately not spent. The autoexec's exe name is a guess \u2014 read C:\\MSKIDS from a real install before trusting it."
     }
   ],
   "knownIssues": [
     "Single-save-slot + 15-second resume token: hostile UX for a young child, needs a snapshot fallback.",
     "Animation codec/perf sensitive - the shipped CD even bundles S3/SVGA Windows 3.1 drivers, and the Archive note says the video test can hang the emulator run.",
     "Requires CD-ROM path match in Band.ini; a relocated drive letter breaks launch.",
-    "One of the two available dumps is reported corrupt (magicschoolbusexploreshumanbody reviews)."
+    "One of the two available dumps is reported corrupt (magicschoolbusexploreshumanbody reviews).",
+    "BLOCKER (input, shared with msb-solar-system): no pointer events reach a Windows guest in js-dos 8.5.4 as configured \u2014 patches in research/win31-playtest.md \u00a74a.",
+    "Human Body's save behaviour (one resume slot on graceful exit, token expires ~15 s per the earlier research) is still unverified: needs the input blocker fixed to observe it."
   ],
   "references": [
     "https://archive.org/metadata/HUMANBODY_WIN",

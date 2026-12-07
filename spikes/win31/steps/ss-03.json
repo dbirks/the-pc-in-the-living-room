@@ -1,0 +1,6 @@
+[ {"wait":45000},
+  {"shot":"01-setup", "desc":"Microsoft Kids Setup, first page, launched by the app's autoexec"},
+  {"click":[450,378], "desc":"Next"},
+  {"wait":4000}, {"shot":"02-after-next"},
+  {"click":[450,378], "desc":"Next again"},
+  {"wait":6000}, {"shot":"03-after-next-2"} ]

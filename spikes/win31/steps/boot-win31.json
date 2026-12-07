@@ -1,0 +1,25 @@
+{
+ "memsize": 16,
+ "mounts": [
+  {
+   "drive": "C",
+   "zip": "~/retro-media/_research/win31_nonshell.zip"
+  },
+  {
+   "drive": "D",
+   "zip": "~/retro-media/_research/win31_nonshell.zip"
+  }
+ ],
+ "autoexec": [
+  "echo P1",
+  "copy d:\\iniback\\*.* d:\\windows\\ >nul",
+  "echo P2",
+  "path=d:\\windows;d:\\;c:\\;%path%",
+  "echo P3",
+  "d:",
+  "cd windows",
+  "echo P4",
+  "win"
+ ],
+ "start": "d:\\windows\\win"
+}

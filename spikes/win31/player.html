@@ -1,0 +1,79 @@
+<!doctype html>
+<!--
+  player.html — minimal js-dos host for the Win 3.1 spike (no app chrome, no Dexie).
+  Boots a bundle from ?bundle=… with ?backend=dosboxX, exposes the CommandInterface
+  as window.__ci (fsTree / fsReadFile / screenshot / sendBackendEvent) and keeps a
+  sound meter in window.__audio so the driver can tell "frames move" from "audio flows".
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>win31 spike player</title>
+    <link rel="stylesheet" href="/public/vendor/js-dos/js-dos.css" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; }
+      #host { position: absolute; inset: 0; }
+      #host canvas { width: 100%; height: 100%; object-fit: contain; }
+    </style>
+    <script src="/public/vendor/js-dos/js-dos.js"></script>
+  </head>
+  <body>
+    <div id="host"></div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const bundle = params.get('bundle');
+      const backend = params.get('backend') ?? 'dosboxX';
+      window.__log = [];
+      const log = (m) => { window.__log.push(`${Date.now()} ${m}`); console.log(`[player] ${m}`); };
+      window.__audio = { chunks: 0, rms: 0 };
+      // Did the browser even hand us the pointer events? (js-dos listens on the canvas.)
+      window.__ev = [];
+      for (const t of ['mousedown', 'mouseup', 'mousemove', 'pointerdown', 'pointermove', 'click']) {
+        document.addEventListener(t, (e) => {
+          if (window.__ev.length < 400) window.__ev.push(`${t}@${e.target.tagName}.${e.target.className} ${Math.round(e.clientX)},${Math.round(e.clientY)}`);
+        }, true);
+      }
+      window.__ready = false;
+      window.__error = null;
+      (async () => {
+        const Dos = window.Dos;
+        if (!Dos) throw new Error('js-dos did not load');
+        const props = Dos(document.getElementById('host'), {
+          url: bundle,
+          pathPrefix: '/public/vendor/js-dos/emulators/',
+          pathSuffix: '',
+          backend,
+          backendLocked: true,
+          workerThread: true,
+          autoStart: true,
+          kiosk: params.get('kiosk') !== '0',
+          volume: 0,
+          quickSave: false,
+          onEvent: (name, ci) => {
+            log(`event ${name}`);
+            if (name === 'ci-ready') {
+              window.__ci = ci;
+              window.__props = props;
+              try {
+                ci.events().onSoundPush((samples) => {
+                  window.__audio.chunks += 1;
+                  let sum = 0;
+                  for (let i = 0; i < samples.length; i += 4) sum += samples[i] * samples[i];
+                  window.__audio.rms = Math.max(window.__audio.rms, Math.sqrt(sum / (samples.length / 4)));
+                });
+              } catch (e) { log(`no onSoundPush ${e}`); }
+              if (params.get('capture') === '0') props.setMouseCapture?.(false);
+              if (params.get('capture') === '1') props.setMouseCapture?.(true);
+              if (params.get('capture') === '2') setTimeout(() => props.setMouseCapture?.(true), 500);
+              window.__ready = true;
+            }
+          },
+        });
+        window.__props = props;
+      })().catch((e) => {
+        window.__error = String(e);
+        log(`fatal ${e}`);
+      });
+    </script>
+  </body>
+</html>

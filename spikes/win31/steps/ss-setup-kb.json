@@ -1,0 +1,6 @@
+[ {"wait":45000}, {"shot":"03-setup-1", "desc":"Kids Setup page 1 through the app (DOSBox-X, Windows 3.1, disc content on C:)"},
+  {"key":"Enter"}, {"wait":4000}, {"shot":"04-setup-2"},
+  {"key":"Enter"}, {"wait":6000}, {"shot":"05-setup-3"},
+  {"key":"Enter"}, {"wait":8000}, {"shot":"06-setup-4"},
+  {"key":"Enter"}, {"wait":8000}, {"shot":"07-setup-5"},
+  {"changed":["03-setup-1","07-setup-5"], "min":1} ]

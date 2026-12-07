@@ -1,0 +1,8 @@
+[ {"wait":45000}, {"shot":"10-setup-1", "desc":"Kids Setup page 1, launched through the app's autoexec"},
+  {"key":"Enter"}, {"wait":8000}, {"shot":"11-setup-2", "desc":"Setup page 2"},
+  {"key":"Enter"}, {"wait":25000}, {"shot":"12-setup-3", "desc":"files copying from C: (the disc content)"},
+  {"key":"Enter"}, {"wait":25000}, {"shot":"13-setup-4", "desc":"display performance test"},
+  {"key":"Enter"}, {"wait":25000}, {"shot":"14-setup-5", "desc":"setup complete"},
+  {"key":"Enter"}, {"wait":10000}, {"shot":"15-desktop", "desc":"Program Manager after Done: the game is installed"},
+  {"changed":["10-setup-1","15-desktop"],"min":2},
+  {"home":true} ]

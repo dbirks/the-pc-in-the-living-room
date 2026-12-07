@@ -1,0 +1,1 @@
+[ {"wait":40000}, {"shot":"01-boot", "desc":"first boot of the app bundle: what does the guest show?"}, {"wait":25000}, {"shot":"02-setup", "desc":"a moment later"} ]

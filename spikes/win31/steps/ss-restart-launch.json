@@ -1,0 +1,4 @@
+[ {"wait":60000}, {"shot":"20-relaunch", "desc":"fresh browser process: the autoexec takes the 'if exist' branch and starts the installed game"},
+  {"wait":45000}, {"shot":"21-relaunch-later", "desc":"a minute in: MSBSOLAR.EXE screen"},
+  {"changed":["20-relaunch","21-relaunch-later"],"min":0.2},
+  {"home":true} ]

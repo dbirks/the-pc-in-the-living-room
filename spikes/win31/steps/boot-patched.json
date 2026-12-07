@@ -1,0 +1,19 @@
+{
+ "memsize": 16,
+ "mounts": [
+  {
+   "drive": "C",
+   "zip": "~/retro-media/_research/win31_nonshell.zip"
+  },
+  {
+   "drive": "D",
+   "zip": "~/retro-media/_research/win31_nonshell.zip"
+  }
+ ],
+ "autoexec": [
+  "d:",
+  "runapp"
+ ],
+ "start": null,
+ "backend": "dosboxX"
+}

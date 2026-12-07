@@ -1,0 +1,1 @@
+[ {"until":"canvas"}, {"wait":20000}, {"shot":"01-boot"}, {"wait":45000}, {"shot":"02-desktop"} ]

@@ -1,0 +1,1 @@
+[ {"wait":30000}, {"click":[450,378], "desc":"Setup: Next"}, {"wait":4000}, {"shot":"03-setup-next"}, {"click":[450,378], "desc":"Setup: Next again"}, {"wait":5000}, {"shot":"04-setup-2"} ]

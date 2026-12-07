@@ -104,6 +104,11 @@
       "date": "2026-12-06",
       "what": "Cross-check C1/C5/C9 (nothing run): re-read `MSEO101__01.CUE` (8 tracks, mixed-mode confirmed); re-read the ISO-9660 root of `TheMagicSchoolBusExploresTheOcean.iso` (volume MSEO101__01) and its `README.TXT` extent (8,590 B) - verbatim minimums 'a 486/25 or higher microprocessor', '4 MB of RAM (8 MB recommended for better performance)', '6 MB of free hard disk space', MSCDEX 2.2+, SVGA 256 colours at 640x480, MS-DOS 5.0+, 'Microsoft Windows version 3.1 or later', 'Ability to play CD audio through sound card'; read `mseo-101-01_reviews.xml` (3 reviews) and `TheMagicSchoolBusExploresTheOcean_reviews.xml` (4 reviews incl. the XP licence-slot/save report and a PCEM Win98 SE 'audio parameter out of range' report). Metadata for all 4 items re-fetched (sizes/sha1 unchanged).",
       "by": "compat-fixes"
+    },
+    {
+      "date": "2026-12-06",
+      "by": "win31-playtest",
+      "what": "Packability + mixed-mode check. `magic-school-bus-ocean/MSEO101__01.zip` (321,422,934 B) IS zip-packable by the jsdos builder \u2014 its central directory (range-read of the last 100 KB) holds exactly 9 entries: `MSEO101__01.cue` plus `MSEO101__01 (Track N).bin` for N=1..8, i.e. eight *separate* track files. That layout breaks three things at once: (1) the cue's FILE lines reference names with spaces and parentheses, and autoexecLines emits imgmount paths unquoted; (2) mounting a .cue from [autoexec] is the open upstream bug js-dos#433; (3) the eight-track sheet is genuinely mixed-mode (track 1 data + 7 audio), and CD-DA playback in the shipped wdosbox-x.wasm is still unproven (ADR 0002 'Could not verify'). The alternative single-file dump mseo-101-01/MSEO101__01.BIN (425,269,824 B, one bin + 628 B cue, 8 tracks) has a space-free stem and would imgmount cleanly, but at 425 MB in MEMFS on top of a Windows 3.1 guest it is the worst memory case in the catalogue. Nothing was installed or run for this title."
     }
   ],
   "knownIssues": [
@@ -112,7 +117,10 @@
     "v1.0 vs v1.01 dumps differ; catalog note claims a v1.0 disk-cache issue - re-test on v1.01.",
     "Program must reside on a physical hard drive (KB Q163427): a RAM disk/overlay setup may refuse to start.",
     "Requires 256 colours at 640x480; >256 colours harms performance.",
-    "Ensoniq Soundscape specific hang (KB Q146602) - irrelevant for emulated SB, but proves sound-driver fragility."
+    "Ensoniq Soundscape specific hang (KB Q146602) - irrelevant for emulated SB, but proves sound-driver fragility.",
+    "BLOCKER (mixed mode): needs cue/bin mounting from the bundle config (upstream js-dos#433) and a measured CD-DA path; until both hold, Ocean can only ship with its audio missing \u2014 which for a title whose songs are the content is a product decision, not an implementation detail.",
+    "BLOCKER (acquisition, multi-track): the zip repack's track names contain spaces/parentheses \u2192 unquoted imgmount cannot resolve them; use the single-BIN item or patch the builder to quote paths.",
+    "BLOCKER (input, shared): pointer events do not reach a Windows guest \u2014 research/win31-playtest.md \u00a74a."
   ],
   "references": [
     "https://archive.org/metadata/mseo-101-01",

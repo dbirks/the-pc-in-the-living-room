@@ -1,0 +1,3 @@
+[ {"wait":45000}, {"shot":"08-setup-pages", "desc":"wherever the installer got to on its own"},
+  {"key":"Enter"}, {"wait":5000}, {"shot":"09-setup-done", "desc":"Done pressed: back to Program Manager, the game is installed"},
+  {"home":true} ]
