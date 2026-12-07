@@ -712,7 +712,13 @@ async function start(options: StartOptions): Promise<RunningGame> {
   }
   window.clearTimeout(bootTimer);
   onProgress?.(1);
-  return running;
+  // The wiring for the child's "My saved game" button, at the contract boundary:
+  // `ScummvmGame.openLoadScreen` (above) is the `RunningGame` capability that
+  // src/child/ResumeHint.tsx calls, and binding the return through the interface
+  // type is what makes it part of the contract rather than an adapter internal
+  // (docs/adr/0010: a Humongous game only loads through its own panel).
+  const childGame: RunningGame = running;
+  return childGame;
 }
 
 export const scummvmRuntime: Runtime = { kind: 'scummvm', start };

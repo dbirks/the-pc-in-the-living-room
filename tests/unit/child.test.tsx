@@ -11,7 +11,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import type { ReactElement } from 'react';
 import { clearAllTables, db, getSetting, setSetting } from '../../src/lib/db';
 import { readLogs } from '../../src/lib/log';
-import type { GameRecord, SaveRecord } from '../../src/lib/types';
+import type { GameRecord, SaveKind, SaveRecord } from '../../src/lib/types';
 import { clearRuntimes, registerRuntime, type Runtime, type RunningGame, type StartOptions } from '../../src/runtime';
 import Shelf from '../../src/child/Shelf';
 import PlayScreen from '../../src/child/PlayScreen';
@@ -697,6 +697,224 @@ describe('PlayScreen', () => {
 
     view.unmount();
     await waitFor(() => expect(running.stop).toHaveBeenCalledTimes(1));
+  });
+});
+
+/**
+ * The "My saved game" hint (docs/design.md "Playing", docs/adr/0010). A child
+ * who picked "Keep going" on a Humongous game is back at the opening cutscene
+ * with their save files on the machine, and the only door into them is the
+ * game's own Load panel — `L`, a key a 7-year-old neither knows nor reads about.
+ * The hint is one picture button that presses that key for them: it appears 4 s
+ * after the first frame, only when the runtime really has something to open and
+ * the generation the child continued holds save files, says one line, pulses
+ * once, and removes itself.
+ */
+describe('PlayScreen — the "My saved game" hint', () => {
+  const HINT_LINE = 'Tap the star to go back to your saved game!';
+
+  beforeEach(async () => {
+    await db.games.add(makeGame({ id: 'putt', title: 'Putt-Putt', runtime: 'scummvm' }));
+    await db.games.add(makeGame({ id: 'counter', title: 'Counter' }));
+  });
+
+  /** A running game whose runtime can open the game's own load screen. */
+  function makeResumable() {
+    return { ...makeRunning(), openLoadScreen: vi.fn((): void => {}) } satisfies RunningGame;
+  }
+
+  function useResumableRuntime(running: RunningGame, kind = 'scummvm'): void {
+    const runtime: Runtime = {
+      kind,
+      start: async (options: StartOptions): Promise<RunningGame> => {
+        options.onProgress?.(0.5);
+        return running;
+      },
+    };
+    registerRuntime(runtime);
+  }
+
+  function addGeneration(gameId: string, kind: SaveKind): Promise<number> {
+    return db.saves.add({ gameId, createdAt: 1_700_000_000_000, kind, opfsPath: `saves/${gameId}/1.bin` });
+  }
+
+  /** The clocks the hint is judged by (fake timers, so 60 s is not slow). */
+  function tick(ms: number): void {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  }
+
+  /**
+   * The whole launch, under a fake clock. The timers have to be installed
+   * before the click: the hint's 4 s clock is armed when the first frame goes
+   * up, so a clock that only starts being fake afterwards would miss it. The
+   * launch is microtasks all the way down (Web Lock → start() → a resolved
+   * promise), so flushing those is enough to get to `playing`.
+   */
+  async function keepGoingUnderFakeClock(): Promise<void> {
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByTestId('ready-keep-going'));
+    for (let i = 0; i < 8; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    }
+    expect(screen.getByTestId('play-home'), 'the first frame is up').toBeTruthy();
+    expect(screen.queryByTestId('resume-hint'), 'not one second before the engine settled').toBeNull();
+  }
+
+  /** Get Ready for a game that has a save; the real clock is still running. */
+  async function openGetReady(gameId: string): Promise<void> {
+    renderPlay(gameId);
+    expect(await screen.findByTestId('ready-keep-going')).toBeTruthy();
+  }
+
+  it('appears 4 s after the first frame and says its line once', async () => {
+    const speech = installSpeechStub();
+    const running = makeResumable();
+    useResumableRuntime(running);
+    await addGeneration('putt', 'fs');
+
+    await openGetReady('putt');
+    await keepGoingUnderFakeClock();
+
+    tick(3_900);
+    expect(screen.queryByTestId('resume-hint'), '3.9 s is not 4 s').toBeNull();
+
+    tick(200);
+    const hint = screen.getByTestId('resume-hint');
+    expect(hint.textContent).toContain('My saved game');
+    expect(hint.querySelector('svg'), 'the pictogram carries the meaning').toBeTruthy();
+    expect(speech.spoken.filter((line) => line === HINT_LINE)).toHaveLength(1);
+    expect(document.activeElement, 'it does not steal the game keyboard').not.toBe(hint);
+    vi.useRealTimers();
+  });
+
+  it('opens the game panel exactly once however hard it is mashed, then never again', async () => {
+    const running = makeResumable();
+    useResumableRuntime(running);
+    await addGeneration('putt', 'fs');
+
+    await openGetReady('putt');
+    await keepGoingUnderFakeClock();
+    tick(4_000);
+
+    const hint = screen.getByTestId('resume-hint');
+    for (let tap = 0; tap < 10; tap += 1) fireEvent.click(hint);
+
+    expect(running.openLoadScreen, 'ten taps, one key press').toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('resume-hint'), 'a used hint is gone').toBeNull();
+    tick(120_000);
+    expect(screen.queryByTestId('resume-hint'), 'it does not come back later this session').toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('goes away by itself after a minute without ever being tapped', async () => {
+    const running = makeResumable();
+    useResumableRuntime(running);
+    await addGeneration('putt', 'fs');
+
+    await openGetReady('putt');
+    await keepGoingUnderFakeClock();
+    tick(4_000);
+    expect(screen.getByTestId('resume-hint')).toBeTruthy();
+
+    tick(59_000);
+    expect(screen.queryByTestId('resume-hint'), '59 s: still there, it is the child call').toBeTruthy();
+    tick(2_000);
+    expect(screen.queryByTestId('resume-hint'), 'a minute is the limit').toBeNull();
+    expect(running.openLoadScreen, 'dismissing is not pressing the key').toHaveBeenCalledTimes(0);
+    vi.useRealTimers();
+  });
+
+  it('never appears after Start over', async () => {
+    const running = makeResumable();
+    useResumableRuntime(running);
+    await addGeneration('putt', 'fs');
+
+    renderPlay('putt');
+    fireEvent.click(await screen.findByTestId('ready-start-over'));
+    vi.useFakeTimers();
+    for (let i = 0; i < 8; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    }
+    expect(screen.getByTestId('play-home')).toBeTruthy();
+
+    tick(65_000);
+    expect(screen.queryByTestId('resume-hint'), 'a fresh game has no saved spot to go back to').toBeNull();
+    expect(running.openLoadScreen).toHaveBeenCalledTimes(0);
+    vi.useRealTimers();
+  });
+
+  it('never appears for a runtime with nothing to open (js-dos)', async () => {
+    const running = makeRunning(); // no openLoadScreen at all
+    useResumableRuntime(running, 'jsdos');
+    await addGeneration('counter', 'fs');
+
+    await openGetReady('counter');
+    await keepGoingUnderFakeClock();
+
+    tick(65_000);
+    expect(screen.queryByTestId('resume-hint'), 'a DOS snapshot game resumes by itself; no button, no L').toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('never appears when the generation holds no save files (a state snapshot)', async () => {
+    const running = makeResumable();
+    useResumableRuntime(running);
+    await addGeneration('putt', 'snapshot');
+
+    await openGetReady('putt');
+    await keepGoingUnderFakeClock();
+
+    tick(65_000);
+    expect(screen.queryByTestId('resume-hint'), 'a Load panel with nothing in it is not a promise').toBeNull();
+    expect(running.openLoadScreen).toHaveBeenCalledTimes(0);
+    vi.useRealTimers();
+  });
+
+  it('is gone when Home opens the menu and does not return after Keep playing', async () => {
+    const running = makeResumable();
+    useResumableRuntime(running);
+    await addGeneration('putt', 'fs');
+
+    renderPlayWithHomeStub('putt');
+    await screen.findByTestId('ready-keep-going');
+    await keepGoingUnderFakeClock();
+    tick(4_000);
+    expect(screen.getByTestId('resume-hint')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('play-home')); // Home/overlay open = the hint is done
+    expect(screen.queryByTestId('done-overlay')).toBeTruthy();
+    expect(screen.queryByTestId('resume-hint')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('done-keep-playing'));
+    tick(65_000);
+    expect(screen.queryByTestId('resume-hint'), 'one hint per session').toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('is gone the first time the child plays on', async () => {
+    const running = makeResumable();
+    useResumableRuntime(running);
+    await addGeneration('putt', 'fs');
+
+    await openGetReady('putt');
+    await keepGoingUnderFakeClock();
+    tick(4_000);
+    expect(screen.getByTestId('resume-hint')).toBeTruthy();
+
+    const stage = document.querySelector('.child-stage');
+    expect(stage).toBeTruthy();
+    fireEvent.pointerDown(stage as HTMLElement); // they chose to play, not to load
+
+    expect(screen.queryByTestId('resume-hint')).toBeNull();
+    tick(30_000);
+    expect(screen.queryByTestId('resume-hint'), 'they said play on once, and meant it').toBeNull();
+    vi.useRealTimers();
   });
 });
 

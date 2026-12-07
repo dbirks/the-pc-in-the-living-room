@@ -33,6 +33,13 @@ export interface RunningGame {
    * so a child's first arrow key works without clicking the picture first.
    */
   focus?(): void;
+  /**
+   * Open the *game's own* load screen, for runtimes whose title owns its save
+   * slots (ScummVM/Humongous: press `L` — docs/adr/0010). Optional: js-dos and
+   * v86 have nothing to open, and the child's "My saved game" button only
+   * appears when this is really there.
+   */
+  openLoadScreen?(): void;
 }
 
 export interface Runtime {

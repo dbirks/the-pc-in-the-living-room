@@ -94,6 +94,18 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
   (the game is paused, nothing is lost — Home has always saved on the way out). "Keep playing" resumes
   instantly. This is the emulator-side counterpart of the shelf nudges; it never fires while the menu,
   Get Ready or a loading screen is showing.
+- **"My saved game"** (the resume hint, `src/child/ResumeHint.tsx`): when the child chose *Keep going* and the
+  running game only loads through its **own** save panel — Humongous titles, measured in `docs/adr/0010`, where
+  the engine refuses a start-up load and the panel is reached with `L` — one big sun-yellow button (38 % of the
+  stage, ≥ 96 px tall, solid shadow) floats bottom-centre over the game picture 4 s after the first frame: an
+  ORIGINAL pictogram (rounded folder + star + curved back arrow, no game IP) and the label "My saved game",
+  spoken once as "Tap the star to go back to your saved game!". It pulses once (600 ms) and then holds still.
+  Tapping it presses the game's Load key and the button is gone for good; the child taps a slot *picture*, so
+  nothing had to be read. It also disappears by itself after 60 s, when the pause overlay opens, or the first
+  time the child plays on — one hint per session, and never on *Start over*, nor for a runtime without a load
+  screen of its own (a js-dos snapshot just continues). It never takes the keyboard from the game;
+  `data-testid="resume-hint"`, `window.__RL_FORCE_RESUME_HINT` (read once, honoured only when set) fakes the
+  two save conditions so the button can be photographed on the demo, which cannot save.
 
 ### "Stop playing?" overlay (the in-game pause)
 - Not a question with two unlabelled answers: the title is a small grey "Stop playing?" and the two buttons say

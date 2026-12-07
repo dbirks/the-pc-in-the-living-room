@@ -448,6 +448,108 @@
   }
 }
 
+/* ---------- "My saved game" resume hint ---------- */
+/*
+  One sun-yellow button floating bottom-centre over the game picture, after
+  "Keep going" on a title that loads through its own panel (docs/design.md
+  "Playing", docs/adr/0010). Three rules shaped it:
+
+  * It must not move or cover Home: Home is the top-left corner (principle 3),
+    this sits on the opposite side of the bottom edge.
+  * It must be readable by a child who cannot read: a big original pictogram plus
+    a three-word label, spoken when it appears (principle 8).
+  * It must not nag: it pulses once and then holds still, and it disappears on
+    its own (the timers live in PlayScreen).
+
+  The width is 38 % of the *letterboxed stage* (`.child-stage` is 4:3, capped by
+  the viewport), not of the window, so on a 4:3 TV and on a wide monitor the
+  button is the same size relative to the game picture. Two class selectors beat
+  js-dos' injected `[type=button]{background-color:transparent}` reset — see the
+  note on `.child-play .ui-homebutton` above.
+*/
+.child-play .child-resumehint {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(16px, 4vh, 40px);
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: calc(min(100vw, 133.3334vh) * 0.38);
+  min-width: 280px;
+  min-height: 96px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background-color: var(--sun);
+  background-image: none;
+  color: var(--ink);
+  box-shadow: 0 8px 0 rgba(31, 41, 51, 0.32);
+  font-family: inherit;
+  cursor: pointer;
+  animation: child-resumehint-pulse 600ms ease-in-out 1;
+}
+
+.child-play .child-resumehint:hover {
+  filter: brightness(1.04);
+}
+
+.child-play .child-resumehint:active {
+  transform: translateX(-50%) translateY(5px) scale(0.98);
+  box-shadow: 0 3px 0 rgba(31, 41, 51, 0.32);
+}
+
+.child-play .child-resumehint:focus-visible {
+  outline: 5px solid #fff;
+  outline-offset: 4px;
+}
+
+.child-resumehint__pic {
+  flex: 0 0 auto;
+}
+
+.child-resumehint__folder {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+
+.child-resumehint__star {
+  fill: var(--berry, #e5546b);
+}
+
+.child-resumehint__arrow {
+  fill: var(--ink);
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.child-resumehint__label {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+/* One gentle nudge (scale 1 → 1.06 → 1), then nothing: the child's eye, not a
+   marquee. The translateX rides along in the keyframes because the button is
+   centred by its own transform. */
+@keyframes child-resumehint-pulse {
+  0% {
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    transform: translateX(-50%) scale(1.06);
+  }
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+}
+
 /* ---------- Trouble ---------- */
 .child-trouble {
   flex-direction: column;
@@ -467,6 +569,10 @@
 @media (prefers-reduced-motion: reduce) {
   .child-ready__card {
     transition: none;
+  }
+
+  .child-play .child-resumehint {
+    animation: none;
   }
 
   .child-shelf__tile--ring {

@@ -30,6 +30,7 @@ import { getRuntime, type RunningGame } from '../runtime';
 import { HomeButton, ProgressBar, Twinkle, say, useCancelSpeechOnRouteChange } from '../ui';
 import DoneOverlay from './DoneOverlay';
 import GetReady from './GetReady';
+import ResumeHint from './ResumeHint';
 import Trouble from './Trouble';
 import './child.css';
 
@@ -65,6 +66,15 @@ declare global {
      * never set it, so they run on the real 90 s / 45 s limits.
      */
     __RL_WATCHDOG_MS?: number | { startMs?: number; silenceMs?: number };
+    /**
+     * Test/dev hook for the resume hint, read once at the start of every launch
+     * and honoured only when `true`: pretend the child continued a save
+     * generation that holds save files. It fakes the two save conditions only —
+     * the runtime must still offer `openLoadScreen`, so a js-dos game shows
+     * nothing — which is how the button gets photographed on the Putt-Putt
+     * demo, a game that cannot save (docs/adr/0004). Production never sets it.
+     */
+    __RL_FORCE_RESUME_HINT?: boolean;
   }
 }
 
@@ -82,6 +92,16 @@ interface WatchdogLimits {
  * is a pause, not a punishment — "Keep playing" resumes immediately.
  */
 export const IDLE_MENU_MS = 5 * 60_000;
+
+/**
+ * The "My saved game" hint (docs/design.md "Playing", docs/adr/0010): how long
+ * after the first painted frame it may appear. 4 s lets the engine draw its
+ * first real picture and its own audio settle before we speak over it.
+ */
+export const RESUME_HINT_AFTER_MS = 4_000;
+
+/** The hint never outstays its welcome: a minute, then it is gone by itself. */
+export const RESUME_HINT_MAX_MS = 60_000;
 
 const RUNTIME_LOCK = 'runtime';
 
@@ -110,6 +130,13 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   const [coverUrl, setCoverUrl] = useState<string | undefined>(undefined);
   const [thumbUrl, setThumbUrl] = useState<string | undefined>(undefined);
   const [launchNonce, setLaunchNonce] = useState(0);
+  const [resumeHint, setResumeHint] = useState(false);
+
+  /** 'idle' = not evaluated yet, 'armed' = waiting out the 4 s, 'shown', 'gone' = never again. */
+  const hintStateRef = useRef<'idle' | 'armed' | 'shown' | 'gone'>('idle');
+  const hintEligibleRef = useRef(false);
+  const hintAppearRef = useRef<number | null>(null);
+  const hintHideRef = useRef<number | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const watchdogRef = useRef<{ cancel(): void } | null>(null);
@@ -247,6 +274,14 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
 
       setProgress(null);
       setSlow(false);
+      // The resume hint's conditions are decided here, because this is the one
+      // place that knows what the child chose (docs/design.md "Playing").
+      // "the generation had at least one save file" is exactly what an `fs`
+      // generation means: the ScummVM adapter returns no generation at all when
+      // the game's save directory was empty (src/runtime/scummvm.ts `save()`),
+      // while a `snapshot` row is a state blob no in-game Load panel can list.
+      const forcedHint = typeof window === 'undefined' ? undefined : window.__RL_FORCE_RESUME_HINT;
+      hintEligibleRef.current = forcedHint === true || (restore !== undefined && restore.kind === 'fs');
       slowTimerRef.current = window.setTimeout(() => {
         slowTimerRef.current = null;
         if (mountedRef.current) setSlow(true);
@@ -500,9 +535,73 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     return () => {
       mountedRef.current = false;
       clearLoadingTimers();
+      clearTimer(hintAppearRef); // a hint that never got to appear must not speak to an empty room
+      clearTimer(hintHideRef);
       void stopAndRelease();
     };
   }, [clearLoadingTimers, stopAndRelease]);
+
+  // -------------------------------------------------------------------------
+  // the "My saved game" hint (docs/design.md "Playing", docs/adr/0010)
+  // -------------------------------------------------------------------------
+
+  /** Dismiss the hint for good. Idempotent, and a no-op before it was armed. */
+  const hideResumeHint = useCallback((): void => {
+    if (hintStateRef.current !== 'armed' && hintStateRef.current !== 'shown') return;
+    hintStateRef.current = 'gone';
+    clearTimer(hintAppearRef);
+    clearTimer(hintHideRef);
+    setResumeHint(false);
+  }, []);
+
+  /** The child tapped it: press the game's Load key, exactly once, and stand down. */
+  const takeResumeHint = useCallback((): void => {
+    if (hintStateRef.current !== 'shown') return; // ten taps, one key press (principle 5)
+    const running = runningRef.current;
+    hideResumeHint(); // first: the panel is the game's from here on, the button is ours
+    try {
+      running?.openLoadScreen?.();
+    } catch (err) {
+      void logEvent('error', 'Play: the game could not open its saved games', { gameId, detail: describe(err) });
+    }
+  }, [gameId, hideResumeHint]);
+
+  // Arm it once, when this launch's first frame went up. Every way out of
+  // 'playing' (Home, the menu, Trouble) dismisses it for good: a child who is
+  // looking at our own buttons does not need a floating one as well.
+  useEffect(() => {
+    if (phase !== 'playing') {
+      hideResumeHint();
+      return;
+    }
+    if (hintStateRef.current !== 'idle') return;
+    if (!hintEligibleRef.current || typeof runningRef.current?.openLoadScreen !== 'function') {
+      hintStateRef.current = 'gone'; // a js-dos game, or a start from the beginning
+      return;
+    }
+    hintStateRef.current = 'armed';
+    hintAppearRef.current = window.setTimeout(() => {
+      hintAppearRef.current = null;
+      if (hintStateRef.current !== 'armed') return;
+      hintStateRef.current = 'shown';
+      setResumeHint(true); // the button says its own line when it mounts
+      hintHideRef.current = window.setTimeout(hideResumeHint, RESUME_HINT_MAX_MS);
+    }, RESUME_HINT_AFTER_MS);
+  }, [phase, hideResumeHint]);
+
+  // The child played on. One press inside the game picture and the hint is gone
+  // for good — they have said what they want to do, and the button must not nag.
+  // (A press that lands *inside* the engine's own iframe never reaches this
+  // document; the letterboxed stage, js-dos' canvas and any DOS overlay do come
+  // through, and the 60 s auto-hide is the backstop for the rest.)
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    const stage = containerRef.current;
+    if (stage === null) return;
+    const onPointerDown = (): void => hideResumeHint();
+    stage.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+    return () => stage.removeEventListener('pointerdown', onPointerDown, { capture: true });
+  }, [phase, hideResumeHint]);
 
   // -------------------------------------------------------------------------
   // speech and idling
@@ -584,6 +683,8 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
       ) : null}
 
       {phase === 'playing' ? <HomeButton testId="play-home" onPress={openMenu} /> : null}
+
+      {phase === 'playing' && resumeHint ? <ResumeHint onPress={takeResumeHint} /> : null}
 
       {phase === 'menu' ? (
         <DoneOverlay
