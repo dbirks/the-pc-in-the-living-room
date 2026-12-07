@@ -28,6 +28,7 @@ import {
   parseJsdosBuild,
   quoteMountArg,
   applyIniPatches,
+  RECIPE_FILE_CAP,
   readZipIndex,
   resolveBuildSpec,
   startLines,
@@ -271,6 +272,20 @@ describe('dosboxConf', () => {
     expect(parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], mouseEmulation: 'integration' }).mouseEmulation).toBe('integration');
     expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], mouseEmulation: 'magic' })).toThrow(/mouseEmulation/);
     expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], pointerForward: 'nope' })).toThrow(/pointerForward/);
+  });
+
+  it('pairs mouse_emulation=integration with the [cpu] integration device (ADR 0020)', () => {
+    // The mode without the device is a cursor that sits still (0019 measured
+    // zero mickeys), so the builder never writes one without the other.
+    const conf = dosboxConf({ mounts: [{ drive: 'C', source: 'a.zip' }], backend: 'dosboxX', mouseEmulation: 'integration' });
+    expect(conf).toContain('mouse_emulation=integration');
+    const cpu = conf.slice(conf.indexOf('[cpu]'), conf.indexOf('[mixer]'));
+    expect(cpu).toContain('integration device=true');
+    for (const mouseEmulation of ['ps2', 'absolute', 'dynamic'] as const) {
+      const other = dosboxConf({ mounts: [{ drive: 'C', source: 'a.zip' }], mouseEmulation });
+      expect(other, mouseEmulation).not.toContain('integration device');
+    }
+    expect(dosboxConf({ mounts: [{ drive: 'C', source: 'a.zip' }] })).not.toContain('integration device');
   });
 
   it('appends curated autoexec lines before the start command', () => {
@@ -811,6 +826,153 @@ describe('applyIniPatches', () => {
     expect(applyIniPatches('[386Enh]\n  pagingfile =D:\\a\r\n', [{ key: 'PagingFile', value: 'R:\\b' }])).toBe(
       '[386Enh]\nPagingFile=R:\\b\r\n',
     );
+  });
+
+  // ADR 0019's warning: the old patching hit the FIRST `mouse.drv` line anywhere,
+  // which in a real Win 3.1 SYSTEM.INI only lands in [boot] by file-order luck —
+  // the very next section carries a `mouse.drv=` description. With `section` the
+  // patch may only touch that section.
+  const systemIni =
+    '[boot]\r\nmouse.drv=mouse.drv\r\nbeep.cpl=beep.drv\r\n\r\n'
+    + '[boot.description]\r\nmouse.drv=Under Windows, version 3 or later\r\n\r\n'
+    + '[386Enh]\r\nmouse=PS2MOUSE.386\r\n';
+
+  it('with a section, rewrites only the line inside that section', () => {
+    const out = applyIniPatches(systemIni, [{ key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' }]);
+    expect(out).toContain('[boot]\r\nmouse.drv=dboxmpi.drv\r\n');
+    expect(out).toContain('mouse.drv=Under Windows, version 3 or later'); // the description line stands
+    // the match is case-insensitive like the old one (the line is rewritten as
+    // `key=value` with the key as given — same contract as ADR 0014's patch)
+    expect(applyIniPatches(systemIni, [{ key: 'MOUSE.DRV', value: 'dboxmpi.drv', section: 'BOOT' }]))
+      .toBe(applyIniPatches(systemIni, [{ key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' }])
+        .replace('mouse.drv=dboxmpi.drv', 'MOUSE.DRV=dboxmpi.drv'));
+  });
+
+  it('with a section, adds the key to that section when only another section has it', () => {
+    const out = applyIniPatches(systemIni, [{ key: 'mouse', value: '*vmd', section: 'boot' }]);
+    expect(out).toMatch(/\[boot\]\r\n[^\r]*\r?\n(?:[^\r\n]*\r?\n)*?mouse=\*vmd/); // added under [boot]
+    expect(out).toContain('mouse=PS2MOUSE.386'); // [386Enh] untouched
+    expect(out.split('\n').filter((line) => /^mouse=/.test(line))).toHaveLength(2);
+  });
+
+  it('with a missing section, creates it and puts the key there (never first-match-anywhere)', () => {
+    const out = applyIniPatches(systemIni, [{ key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot2' }]);
+    expect(out).toContain('[boot]\r\nmouse.drv=mouse.drv'); // the [boot] line was NOT the target
+    expect(out).toContain('[boot2]');
+    expect(out).toMatch(/\[boot2\]\r?\nmouse\.drv=dboxmpi\.drv/);
+  });
+
+  it('without a section keeps ADR 0014\u2019s first-match-anywhere behaviour, warts and all', () => {
+    // The documented trap: this is exactly the call that would have rewritten
+    // [boot]\u2019s line by luck \u2014 the patch still hits the first match, anywhere.
+    const out = applyIniPatches(systemIni, [{ key: 'mouse.drv', value: 'dboxmpi.drv' }]);
+    expect(out).toContain('[boot]\r\nmouse.drv=dboxmpi.drv\r\n');
+    expect(out).toContain('mouse.drv=Under Windows, version 3 or later');
+  });
+});
+
+describe('build.files: app-served binaries into the guest tree (ADR 0020)', () => {
+  it('parses files entries and refuses nonsense', () => {
+    const spec = parseJsdosBuild({
+      mounts: [{ drive: 'C', source: 'a.zip' }],
+      files: [{ source: 'dboxmpi.drv', path: 'c/windows/dboxmpi.drv' }],
+    });
+    expect(spec.files).toEqual([{ source: 'dboxmpi.drv', path: 'c/windows/dboxmpi.drv' }]);
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], files: [{ source: '', path: 'c/x' }] })).toThrow(/files\[0\]\.source/);
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], files: [{ source: 'x', path: 'no-folder' }] })).toThrow(/below a drive folder/);
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], files: [{ source: 'x', path: 'c/../etc/passwd' }] })).toThrow(/safe bundle path/);
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a' }], files: 'nope' })).toThrow(/must be an array/);
+  });
+
+  it('packs a plain source verbatim into the named path, beside the mount tree', async () => {
+    const osZip = makeZip([{ name: 'windows/system/keyboard.drv', content: 'drv' }, { name: 'windows/win.com', content: 'MZ' }]);
+    await stageSource('unit-game', 'os.zip', osZip);
+    const drv = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x01]); // not text on purpose
+    await stageSource('unit-game', 'dboxmpi.drv', drv, 'application/octet-stream');
+    await jsdosBuilder.build(
+      'unit-game',
+      recipeFor(
+        {
+          mounts: [{ drive: 'C', source: 'os.zip' }],
+          files: [{ source: 'dboxmpi.drv', path: 'c/windows/dboxmpi.drv' }],
+        },
+        { 'os.zip': osZip.length, 'dboxmpi.drv': drv.length },
+      ),
+    );
+    const bundle = await bundleOf('unit-game');
+    const entries = unzipSync(bundle.bytes);
+    expect(new Uint8Array(entries['c/windows/dboxmpi.drv'])).toEqual(drv);
+    expect(entries['c/windows/win.com']).toBeDefined(); // the mount tree is intact beside it
+    // one c/windows/ directory entry, not a duplicate of the zip's own
+    expect(bundle.names.filter((name) => name === 'c/windows/')).toHaveLength(1);
+  });
+
+  it('replaces a packed entry of the same name, and writes beats it', async () => {
+    const osZip = makeZip([{ name: 'windows/dboxmpi.drv', content: 'imposter' }]);
+    await stageSource('unit-game', 'os.zip', osZip);
+    await stageSource('unit-game', 'dboxmpi.drv', new Uint8Array([1, 2, 3]), 'application/octet-stream');
+    await jsdosBuilder.build(
+      'unit-game',
+      recipeFor(
+        {
+          mounts: [{ drive: 'C', source: 'os.zip' }],
+          files: [{ source: 'dboxmpi.drv', path: 'c/windows/dboxmpi.drv' }],
+        },
+        { 'os.zip': osZip.length, 'dboxmpi.drv': 3 },
+      ),
+    );
+    const bundle = await bundleOf('unit-game');
+    expect(bundle.names.filter((name) => name.toLowerCase() === 'c/windows/dboxmpi.drv')).toEqual(['c/windows/dboxmpi.drv']);
+    expect(new Uint8Array(unzipSync(bundle.bytes)['c/windows/dboxmpi.drv'])).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it('fails loudly on an undeclared source, a lying size and an oversized one', async () => {
+    const osZip = makeZip([{ name: 'win.com', content: 'MZ' }]);
+    await stageSource('unit-game', 'os.zip', osZip);
+    const undeclared = recipeFor(
+      { mounts: [{ drive: 'C', source: 'os.zip' }], files: [{ source: 'ghost.drv', path: 'c/ghost.drv' }] },
+      { 'os.zip': osZip.length },
+    );
+    await expect(jsdosBuilder.build('unit-game', undeclared)).rejects.toThrow(/does not declare/);
+    await stageSource('unit-game', 'small.drv', new Uint8Array([1, 2, 3]), 'application/octet-stream');
+    const lying = recipeFor(
+      { mounts: [{ drive: 'C', source: 'os.zip' }], files: [{ source: 'small.drv', path: 'c/small.drv' }] },
+      { 'os.zip': osZip.length, 'small.drv': 9 },
+    );
+    await expect(jsdosBuilder.build('unit-game', lying)).rejects.toThrow(/3 bytes on disk.*recipe says 9/);
+    const fat = recipeFor(
+      { mounts: [{ drive: 'C', source: 'os.zip' }], files: [{ source: 'small.drv', path: 'c/small.drv' }] },
+      { 'os.zip': osZip.length, 'small.drv': RECIPE_FILE_CAP + 1 },
+    );
+    await expect(jsdosBuilder.build('unit-game', fat)).rejects.toThrow(/cap/);
+  });
+
+  it('keeps a single-mount spec with files away from CD auto-detection', async () => {
+    const zip = makeZip([{ name: 'CD/GAME.CUE', content: 'FILE "GAME.BIN" BINARY\r\n' }]);
+    await stageSource('unit-game', 'game.zip', zip);
+    const spec = await resolveBuildSpec(
+      'unit-game',
+      recipeFor(
+        { mounts: [{ drive: 'C', source: 'game.zip' }], files: [{ source: 'game.zip', path: 'c/game.zip' }] },
+        { 'game.zip': zip.length },
+      ),
+    );
+    expect(spec.mounts.length).toBe(1); // `files` is a curated spec like writes/patches
+  });
+
+  it('the msb-human-body spec really asks for all of it: driver file, sectioned boot patch, integration conf', () => {
+    const recipe = getRecipe('msb-human-body')!;
+    const spec = parseJsdosBuild(recipe.build);
+    expect(spec.files).toEqual([{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }]);
+    expect(spec.patches?.[0]?.set).toContainEqual({ key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' });
+    expect(spec.mouseEmulation).toBe('integration');
+    expect(spec.pointerForward).toBeUndefined(); // absolute is the default; the relative keys are gone
+    expect(spec.pointerScale).toBeUndefined();
+    expect(dosboxConf(spec)).toContain('integration device=true');
+    const source = recipe.sources.find((one) => one.name === 'dboxmpi.drv');
+    expect(source?.relayPath).toBe('/vendor/doslib/dboxmpi.drv');
+    expect(source?.size).toBe(1470);
+    expect(source?.sha1).toBe('1500f19f5cbfe15814c3c78c8c9701e78da834e8');
   });
 });
 

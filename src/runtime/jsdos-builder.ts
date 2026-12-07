@@ -54,6 +54,12 @@ export const BUNDLE_URL_PREFIX = '/opfs/';
 const MB = 1024 * 1024;
 /** ZIP bytes are copied in pieces of at most this many bytes. */
 const COPY_CHUNK = 2 * MB;
+/**
+ * A `build.files` source may not exceed this. The field exists to put a
+ * kilobyte-scale app-served driver into the guest tree, not to smuggle a disc
+ * in through the back door; the cap is the repo's fixture rule's own number.
+ */
+export const RECIPE_FILE_CAP = 1 * MB;
 /** Central directories bigger than this are not our kind of archive. */
 const MAX_CENTRAL_DIRECTORY = 64 * MB;
 
@@ -127,11 +133,16 @@ export interface JsdosBuildSpec {
   /**
    * `[sdl] mouse_emulation=` — a DOSBox-X only key (`dynamic`, `absolute`,
    * `integration`, `ps2`). A PS/2 guest such as Windows 3.1 cannot use absolute
-   * pointing, and js-dos' own *Win 3.11* preset ships `integration`; that mode is
-   * measured (docs/adr/0014-jsdos-mouse.md) to hand a Windows guest **zero**
-   * mickeys per event, so the cursor never moves. Left unset for DOS: the default
-   * converts our absolute events into mickey deltas, which is the only shape a
-   * PS/2 driver can consume.
+   * pointing through its stock driver, and `integration` hands it **zero**
+   * mickeys per event (docs/adr/0014-jsdos-mouse.md), so with `mouse.drv=mouse.drv`
+   * the cursor never moves. It is exactly right for one thing: a guest fitted
+   * with DOSBox-X's own integration driver (`dboxmpi.drv`, `files` +
+   * `patches`, docs/adr/0020-win31-integration-driver.md), which reads the
+   * absolute position off the emulated integration device — so `integration`
+   * also makes the builder write `[cpu] integration device=true`, because the
+   * mode without the device is a cursor that sits still. Left unset for DOS:
+   * the default converts our absolute events into mickey deltas, which is the
+   * only shape a PS/2 driver can consume.
    */
   mouseEmulation?: 'dynamic' | 'absolute' | 'integration' | 'ps2';
   /** `[sdl] sensitivity=` — 1 … 100, default 100. Scales mickeys per host pixel. */
@@ -187,10 +198,27 @@ export interface JsdosBuildSpec {
    */
   writes?: { path: string; text: string }[];
   /**
+   * Binary files to place into the packed tree verbatim, from a recipe *source*
+   * by bundle path (`c/WINDOWS/DBOXMPI.DRV`). Where `writes` is for text we
+   * author, this is for small app-served binaries — the same `/fixtures/`-
+   * shaped mechanism carrying a vendor driver (docs/adr/0020-win31-integration-driver.md).
+   * The bytes are packed into the bundle at install time (never fetched at play
+   * time), and an entry replaces a packed entry of the same case-insensitive
+   * name, like `writes` does. Kept small on purpose: a source named here must
+   * be one this app serves itself, and the cap below is the fixture rule.
+   */
+  files?: { source: string; path: string }[];
+  /**
    * Key/value patches applied to small text entries of a packed zip while it is
    * planned (bundle path, e.g. `c/INIBACK/SYSTEM.INI`): every line that assigns
    * `key` is rewritten to `key=value`, in place, so it stays inside its section.
-   * This is how `PagingFile=D:\WINDOWS\WIN386.SWP` moves off the CD drive.
+   * With `section` given the patch is *section-aware*: only a line inside that
+   * section is rewritten, and a key the section does not have is added to it
+   * (never to wherever the first stray match lives — ADR 0019 measured that a
+   * `SYSTEM.INI` has the same key in several sections). Without `section` the
+   * old first-match-anywhere behaviour stands. This is how
+   * `PagingFile=D:\WINDOWS\WIN386.SWP` moves off the CD drive and how
+   * `[boot] mouse.drv=dboxmpi.drv` is set.
    */
   patches?: { path: string; set: { key: string; value: string; section?: string }[] }[];
 }
@@ -338,6 +366,22 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
   } else if (writes !== undefined) {
     throw new JsdosBuildError('jsdos build.writes must be an array');
   }
+  const files = build['files'];
+  if (Array.isArray(files)) {
+    spec.files = files.map((raw, index) => {
+      if (typeof raw !== 'object' || raw === null) throw new JsdosBuildError(`jsdos build.files[${index}] is not an object`);
+      const one = raw as Record<string, unknown>;
+      if (typeof one['source'] !== 'string' || one['source'].trim() === '') {
+        throw new JsdosBuildError(`jsdos build.files[${index}].source must name a recipe source`);
+      }
+      if (typeof one['path'] !== 'string' || !SAFE_BUNDLE_PATH.test(one['path'].trim()) || !one['path'].trim().includes('/')) {
+        throw new JsdosBuildError(`jsdos build.files[${index}].path must be a safe bundle path below a drive folder`);
+      }
+      return { source: one['source'].trim(), path: one['path'].trim() };
+    });
+  } else if (files !== undefined) {
+    throw new JsdosBuildError('jsdos build.files must be an array');
+  }
   const patches = build['patches'];
   if (Array.isArray(patches)) {
     spec.patches = patches.map((raw, index) => {
@@ -475,7 +519,7 @@ cputype=auto
 cycles=${cycles}
 cycleup=10
 cycledown=20
-
+${spec.mouseEmulation === 'integration' ? 'integration device=true\n' : ''}
 [mixer]
 nosound=false
 rate=44100
@@ -1226,12 +1270,13 @@ export function folderEntries(root: string, path: string, seen: Set<string>): Pe
  * Rewrite INI assignments, and put missing ones into a section.
  *
  * With a plain `{key, value}` the behaviour is the one ADR 0014's paging-file
- * patch relies on: every line that assigns `key` is rewritten where it stands,
- * and a key the file never mentions is left alone. With `section` the key is
- * **added** at the end of that section when the file has none of it — which is
- * the normal case for the mouse keys: a stock Windows 3.1 `WIN.INI` does not
- * carry `MouseSpeed` at all, so writing it in `[windows]` is the only way to get
- * the driver's own accelerated defaults out of the way
+ * patch relies on: the first line that assigns `key` is rewritten wherever it
+ * stands, and a key the file never mentions is left alone. With `section` the
+ * patch is section-aware (ADR 0019's warning: a Win `SYSTEM.INI` names the same
+ * key under several headers, and first-match-anywhere wrote the description
+ * line instead of the boot line): a line *inside that section* is rewritten,
+ * and a key the section lacks is **added** at its end — which is also how the
+ * mouse keys get into a stock `WIN.INI` that never carried `MouseSpeed`
  * (docs/adr/0018-win31-relative-pointer.md).
  */
 export function applyIniPatches(
@@ -1240,14 +1285,42 @@ export function applyIniPatches(
 ): string {
   let out = text;
   for (const kv of set) {
-    const pattern = new RegExp(`^[ \t]*${kv.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \t]*=.*$`, 'mi');
-    if (pattern.test(out)) {
-      out = out.replace(pattern, (line) => `${kv.key}=${kv.value}${line.endsWith('\r') ? '\r' : ''}`);
+    const keyPattern = `^[ \t]*${kv.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \t]*=.*$`;
+    if (kv.section !== undefined) {
+      // Section-aware (ADR 0019): a Win SYSTEM.INI carries the same key name in
+      // several sections (`mouse.drv` in [boot] *and* [boot.description]), and
+      // rewriting the first match anywhere lands the value under a header that
+      // never reads it. Only touch a line inside the named section; if the
+      // section has no such line, add one to that section.
+      const body = iniSectionSlice(out, kv.section);
+      if (body !== null) {
+        const pattern = new RegExp(keyPattern, 'mi');
+        if (pattern.test(body.text)) {
+          const replaced = body.text.replace(pattern, (line) => `${kv.key}=${kv.value}${line.endsWith('\r') ? '\r' : ''}`);
+          out = `${out.slice(0, body.start)}${replaced}${out.slice(body.end)}`;
+          continue;
+        }
+      }
+      out = addIniKey(out, kv.section, kv.key, kv.value);
       continue;
     }
-    if (kv.section !== undefined) out = addIniKey(out, kv.section, kv.key, kv.value);
+    const pattern = new RegExp(keyPattern, 'mi');
+    if (pattern.test(out)) {
+      out = out.replace(pattern, (line) => `${kv.key}=${kv.value}${line.endsWith('\r') ? '\r' : ''}`);
+    }
   }
   return out;
+}
+
+/** The text of `[section]`'s body with its offsets, or null when the file has no such section. */
+function iniSectionSlice(text: string, section: string): { text: string; start: number; end: number } | null {
+  const header = new RegExp(`^[ \t]*\\[${section.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\][ \t]*\r?$`, 'mi');
+  const found = header.exec(text);
+  if (found === null) return null;
+  const start = found.index + found[0].length;
+  const next = text.slice(start).search(/^[ \t]*\[/m);
+  const end = next < 0 ? text.length : start + next;
+  return { text: text.slice(start, end), start, end };
 }
 
 /**
@@ -1589,6 +1662,7 @@ export async function resolveBuildSpec(gameId: string, recipe: Recipe): Promise<
     spec.autoexec === undefined &&
     spec.writes === undefined &&
     spec.patches === undefined &&
+    spec.files === undefined &&
     spec.mounts.every((mount) => mount.as === undefined && mount.label === undefined && mount.isoFrom === undefined)
   ) {
     const probe = spec.mounts[0]!;
@@ -1669,6 +1743,61 @@ async function build(
     doneBytes += fileSize;
   }
   if (planned.length === 0) throw new JsdosBuildError('nothing to pack: every mount is an image inside another mount');
+
+  // App-served binaries (`files`): a recipe source — same fetch, same digest
+  // check as a game disc — copied verbatim to a named guest-tree path instead
+  // of as the contents of a mount. This is how `dboxmpi.drv` reaches
+  // c:\windows\ without the recipe inventing a drive for one 1.5 KB file
+  // (docs/adr/0020-win31-integration-driver.md). Packed before `writes`, so
+  // text we author still replaces it, and a declared size that disagrees with
+  // the staged bytes is an error, not a surprise.
+  if (spec.files?.length) {
+    const fileDirs = new Set<string>();
+    for (const entry of planned) {
+      if (entry.directory) fileDirs.add(entry.name.slice(0, -1));
+    }
+    for (const one of spec.files) {
+      const declared = recipe.sources.find((source) => source.name === one.source);
+      if (declared === undefined) {
+        throw new JsdosBuildError(`build.files names ${one.source}, which the recipe does not declare as a source`);
+      }
+      if (declared.size > RECIPE_FILE_CAP) {
+        throw new JsdosBuildError(`build.files source ${one.source} is ${declared.size} bytes — the cap is ${RECIPE_FILE_CAP} (use a mount for real media)`);
+      }
+      let file: File;
+      try {
+        file = await readFile(`games/${gameId}/src/${one.source}`);
+      } catch (err) {
+        throw new JsdosBuildError(`source file ${one.source} is missing (${String(err)})`);
+      }
+      const crc = new Crc32();
+      let done = 0;
+      while (done < file.size) {
+        const chunk = await readSlice(file, done, Math.min(COPY_CHUNK, file.size - done));
+        if (chunk.length === 0) break;
+        crc.update(chunk);
+        done += chunk.length;
+      }
+      if (done !== declared.size) {
+        throw new JsdosBuildError(`build.files source ${one.source} is ${done} bytes on disk; the recipe says ${declared.size}`);
+      }
+      const lower = one.path.toLowerCase();
+      for (let index = planned.length - 1; index >= 0; index -= 1) {
+        const name = planned[index]!.name;
+        if (name.toLowerCase() === lower || name.toLowerCase() === `${lower}/`) planned.splice(index, 1);
+      }
+      const parts = one.path.split('/');
+      planned.push(...folderEntries(parts[0]!, parts.slice(1).join('/'), fileDirs));
+      planned.push({
+        name: one.path,
+        method: 0,
+        crc: crc.value,
+        compressedSize: done,
+        uncompressedSize: done,
+        copy: { file, offset: 0, size: done },
+      });
+    }
+  }
 
   // Generated files win over packed entries of the same (case-insensitive) name:
   // a recipe can replace the archive's own `runapp.bat` with a batch that fits

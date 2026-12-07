@@ -225,12 +225,32 @@ export const recipes: Recipe[] = [
         md5: '1a975bce9d353fc9456fb3312061cd90',
         role: 'os',
       },
+      {
+        // DOSBox-X's own Windows 3.1 mouse driver, vendored from doslib
+        // (LGPL-2.1; provenance and source offer: public/vendor/doslib/SOURCE.md).
+        // Same-origin like /fixtures/, fetched at install time and packed into the
+        // bundle by `files` below — never fetched again at play time.
+        relayPath: '/vendor/doslib/dboxmpi.drv',
+        name: 'dboxmpi.drv',
+        size: 1470,
+        sha1: '1500f19f5cbfe15814c3c78c8c9701e78da834e8',
+        role: 'extra',
+      },
     ],
     build: {
       mounts: [
         { drive: 'C', source: 'win31_nonshell.zip' },
         { drive: 'D', source: 'HUMANBODY.zip', type: 'cdrom', label: 'MSBHUMAN' },
       ],
+      // The driver lands in C:\WINDOWS\ — the directory the spike measured it
+      // loading from (iniback copies there every boot; ADR 0019's evidence).
+      // The case is part of the contract, NOT cosmetics: this bundle's zip is
+      // extracted by an emulator FS that is case-SENSITIVE at the directory
+      // level, and a lowercase `c/windows/` entry was measured (msb-human-body
+      // 72-*.png, 2026-12-07) to arrive as a second directory the guest's
+      // Windows never finds — the boot then dies on `Error loading dboxmpi.drv`.
+      // Uppercase matches the OS zip's own tree, and the folder entries dedupe.
+      files: [{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }],
       backend: 'dosboxX',
       memsize: 16,
       writes: [
@@ -239,27 +259,157 @@ export const recipes: Recipe[] = [
           text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
         },
       ],
-      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }] }],
+      patches: [{
+        path: 'c/INIBACK/SYSTEM.INI',
+        set: [
+          // `section: 'boot'` is not decoration: this file carries a `mouse.drv`
+          // line in [boot] *and* one in [boot.description], and the old
+          // first-match-anywhere patching would rewrite the description line
+          // (ADR 0019). The boot batch (writes below) carries the patched file
+          // into c:\windows\ at every start.
+          { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
+          { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
+        ],
+      }],
       autoexec: [
         'imgmount r -t ram -size 16384',
         'if exist c:\\mskids\\msbhuman\\msbhuman.exe c:\\w31app c:\\mskids\\msbhuman\\msbhuman.exe',
         'if not exist c:\\mskids\\msbhuman\\msbhuman.exe c:\\w31app d:\\setup',
       ],
-      // A Windows 3.1 guest consumes *relative* mickeys, not absolute pointing
-      // (docs/adr/0018-win31-relative-pointer.md). This is the route with no pointer
-      // lock, so the child keeps the cursor and the round Home button; the builder
-      // turns it into `MouseSpeed=0`/`MouseThreshold*=0` in the guest's WIN.INI as
-      // well, because acceleration would break the mickey→pixel arithmetic.
+      // Windows 3.1 pointing takes its absolute route back: DOSBox-X's
+      // integration device fed by `dboxmpi.drv` measured 0 px at 10 of 14
+      // located aims and real menu clicks (docs/adr/0019-win31-int33-pointer.md
+      // §"The route DOSBox-X documents first"), where 0018's anchor-and-walk is
+      // fragile on a loaded box. `mouseEmulation: 'integration'` makes the
+      // builder write `[sdl] mouse_emulation=integration` *and* the paired
+      // `[cpu] integration device=true`; the recipe keeps the default
+      // `pointerForward: 'absolute'` (no pointer lock — the child keeps the
+      // cursor and the round Home button), and the runtime repeats the press
+      // position because integration mode drops single motions (ADR 0019, next
+      // step 2). Integration zeroes the mickey counters, so this mode is owned
+      // fully: no `pointerScale`, no relative fallback.
+      mouseEmulation: 'integration',
+    },
+    coverFrom: 'HUMANBODY_WIN',
+    // Installed and PLAYED through the app 2026-12-08 on the DOSBox-X integration
+    // driver (docs/adr/0020-win31-integration-driver.md): the click-only Kids Setup
+    // wizard crossed end to end on trusted clicks (first time for this title), the
+    // game reached its classroom hub and answers input (QUIT hotspot 17.4 % of the
+    // picture vs ~0.4 % idle), Keep going survived a full browser restart inside
+    // the game world. Honest gap: no organ/activity scene entered yet — the hub
+    // answered no other probed hotspot — and the game's own Band.ini save was
+    // never reached, so saving here means the app's exact-resume snapshot only.
+    compat: { level: 'C5', saves: 'snapshot', summary: 'Plays: setup wizard crossed by clicking, classroom reached, clicks take effect (measured through the app 2026-12-08, ADR 0020); app snapshot survives a full browser restart; no in-game activity scene entered yet, the game\'s own save untested, sound not verified' },
+  },
+  {
+    // Magic School Bus Explores the Ocean (1995) — the msb-solar-system /
+    // msb-human-body Windows 3.1 layout (Windows on C: from `win31_nonshell.zip`,
+    // the disc on D:, paging file on the RAM drive, generated `c/W31APP.BAT`), with
+    // one change of shape: the disc is mounted as an ISO 9660 *image* —
+    // `imgmount d d/MSEO.IMG -t cdrom` — because a folder mount answers MSCDEX
+    // "Mounted subdirectory: limited support" and this title checks its media. The
+    // published `MSEO101__01.iso` is self-consistent (read over HTTP Range with the
+    // repo's own iso9660.ts: volume `MSEO101__01`, 131,505 sectors, root at LBA 20,
+    // 1873 records, root SETUP.EXE 196,432 B, `MSBOCEAN/MSBSEA.EX_` 196,864 B = the
+    // v1.01 size the catalogue asks to confirm). An image mount carries its own
+    // label, so there is no `label` here — `MSEO101__01` is read off the disc.
+    //
+    // DATA-ONLY, AND THE TITLE REFUSES IT. The retail disc is mixed-mode: TRACK 01
+    // MODE1/2352 + seven Redbook AUDIO tracks (the cue was re-read today). First
+    // boot through the app answered with the disc's own "Error" dialog — "CD Audio
+    // MCI driver not installed or there is no CD present in your CD-ROM drive" — and
+    // copied nothing (the changes ZIP is 14 KB, no c:\mskids tree): see
+    // research/compatibility/msb-ocean.json and docs/screenshots/msb-ocean/. The
+    // guest tree is right about itself — its SYSTEM.INI names `CDAudio=mcicda.drv`
+    // and its WINDOWS/SYSTEM has no such file. `win31-bloat.zip` in the same item
+    // does ship MCICDA.DRV (13,824 B) and was tried for that reason; it has no
+    // PROGMAN.EXE and would not boot this layout, so the recipe stays on nonshell
+    // and the tile stays honest. Mounting the audio is *not* blocked by js-dos #433
+    // any more than it was: a two-track cue/bin written by our own ISO writer
+    // mounted cleanly in this very wasm build. What blocks the audio route today is
+    // its 425 MB of download + bundle + MEMFS against this box's free-space floor.
+    id: 'msb-ocean',
+    title: 'Magic School Bus: Ocean',
+    edition:
+      'The Magic School Bus Explores the Ocean (Scholastic / Music Pen, 1995) — Windows 3.1 CD-ROM, data track via Archive.org TheMagicSchoolBusExploresTheOcean (v1.01)',
+    year: 1995,
+    platform: 'Win3.1',
+    runtime: 'jsdos',
+    sources: [
+      {
+        identifier: 'TheMagicSchoolBusExploresTheOcean',
+        name: 'The Magic School Bus Explores the Ocean.iso',
+        size: 270077952,
+        sha1: '4335cabd0a6cf1f87a5f67c55ef840c871cd72e8',
+        md5: 'b9be33250725c01386b22b488aac04c9',
+        role: 'cd',
+      },
+      {
+        identifier: 'emularity_win31',
+        // The tree msb-solar-system/msb-human-body boot with, and Ocean needs the
+        // same one: it is the only variant of this item that boots this layout. The
+        // fuller `win31-bloat.zip` (341 entries) was tried today *because* it ships
+        // WINDOWS/SYSTEM/MCICDA.DRV, the CD Audio MCI driver the disc's own setup
+        // stub demands (docs/screenshots/msb-ocean/20-error.png) — and it does not
+        // boot: it carries no PROGMAN.EXE, and starting it as `win <program>` or via
+        // its own SETINI shell trick both end in a black canvas and a wasm
+        // `RuntimeError: unreachable` (docs/screenshots/msb-ocean/10-boot-25s.png,
+        // 2026-12-07). So the driver gap stands, and it is the title's blocker.
+        name: 'win31_nonshell.zip',
+        size: 2799978,
+        sha1: '28a5a7afeb51f492cb47dd349a49ea8264e13272',
+        md5: '1a975bce9d353fc9456fb3312061cd90',
+        role: 'os',
+      },
+    ],
+    build: {
+      mounts: [
+        { drive: 'C', source: 'win31_nonshell.zip' },
+        // A plain (non-zip) source is stored under its mount's drive folder; `as`
+        // gives it the 8.3 name so the imgmount argument needs no quoting.
+        { drive: 'D', source: 'The Magic School Bus Explores the Ocean.iso', as: 'MSEO.IMG', iso: 'd/MSEO.IMG' },
+      ],
+      backend: 'dosboxX',
+      memsize: 16,
+      writes: [
+        {
+          path: 'c/W31APP.BAT',
+          text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
+        },
+        // Which executable a completed Kids Setup leaves behind is read off the disc
+        // (`MSBOCEAN/MSBSEA.EX_` 196,864 B = the v1.01 engine, `MSBOCEAN/MSBOCEAN.EX_`
+        // 4,832 B = a stub, and KB Q147276 puts the media roots under
+        // `C:\MSKids\MSBOcean\System\`). A batch with labels is how that gets tried
+        // in order without leaning on DOSBox's line-length or nested-`if` behaviour.
+        {
+          path: 'c/W31GO.BAT',
+          text:
+            '@echo off\r\n'
+            + 'if exist c:\\mskids\\msbocean\\system\\msbsea.exe goto system\r\n'
+            + 'if exist c:\\mskids\\msbocean\\msbsea.exe goto root\r\n'
+            + 'if exist c:\\mskids\\msbocean\\msbocean.exe goto stub\r\n'
+            + 'c:\\w31app d:\\setup\r\ngoto end\r\n'
+            + ':system\r\nc:\\w31app c:\\mskids\\msbocean\\system\\msbsea.exe\r\ngoto end\r\n'
+            + ':root\r\nc:\\w31app c:\\mskids\\msbocean\\msbsea.exe\r\ngoto end\r\n'
+            + ':stub\r\nc:\\w31app c:\\mskids\\msbocean\\msbocean.exe\r\n'
+            + ':end\r\n',
+        },
+      ],
+      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [{ key: 'PagingFile', value: 'R:\\WIN386.SWP' }] }],
+      autoexec: ['imgmount r -t ram -size 16384', 'c:\\w31go'],
+      // Windows 3.1 guest: the relative-mickey pointer route, like the other two
+      // MSB titles (docs/adr/0018-win31-relative-pointer.md).
       pointerForward: 'relative',
       pointerScale: 2,
     },
-    coverFrom: 'HUMANBODY_WIN',
-    // Installed through the app 2026-12-07 (90 s, approved; Keep going survives a full
-    // browser restart). The pointer route the click-only wizard needs (ADR 0018) is on,
-    // but measured unreliable on this loaded box: every ≥2-packet walk drifts (see
-    // research/compatibility/msb-human-body.json, win31-titles 2026-12-07) — and that run
-    // measured 1 px/mickey on the app path, so pointerScale below may need re-fitting.
-    compat: { level: 'C2', saves: 'snapshot', summary: 'Installed; Keep going survives a full browser restart (verified 2026-12-07); the click-only setup wizard is reachable but its Next button has not been made to take — wizard clicks drift on a loaded box (ADR 0018 route, under re-measurement)' },
+    coverFrom: 'TheMagicSchoolBusExploresTheOcean',
+    compat: {
+      level: 'C2',
+      saves: 'unknown',
+      summary:
+        'Installed; boots Windows 3.1 with the disc mounted, but the game stops at its own "CD Audio MCI driver not installed" error — '
+        + 'so Setup never runs and saving cannot be tested yet (the disc needs its CD audio, which this bundle does not carry)',
+    },
   },
   {
     // Math Blaster for 1st Grade (Mindscape 1996), whose 16-bit Windows 3.1

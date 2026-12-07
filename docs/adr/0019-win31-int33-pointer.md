@@ -1,9 +1,9 @@
 # 0019. Windows 3.1 guests keep taking relative mickeys: VBADOS's INT 33h driver is dead on our wasm, and the driver that replaces it is DOSBox-X's own
 
-Status: Rejected for js-dos 8.5.4, with a measured successor to go and test. Not superseding anything:
-0014 stays accepted, 0018 stays accepted and stays what ships. The reason this is not merely "Proposed"
-is that the recipe diff in "What would have gone in" cannot work on the runtime we ship, and a Proposed
-ADR would invite the next round to apply it.
+Status: Superseded by 0020 — its "test the doslib integration driver in the app next" gate is met
+(app-proven 2026-12-08: wizard crossed, gameplay clicks at 17.4 % over idle, Keep going survives a
+restart). The VBADOS rejection above stands as measured (bit 8 clear in 0 of 87 events), and 0014
+stays accepted and stays the mechanism 0020 builds on.
 Date: 2026-12-07
 
 ## Context

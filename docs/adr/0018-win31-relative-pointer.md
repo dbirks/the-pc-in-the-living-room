@@ -1,7 +1,9 @@
 # 0018. Windows 3.1 guests are pointed with relative mickeys, not with pointer lock
 
-Status: Accepted. Extends `docs/adr/0014-jsdos-mouse.md`; it does not supersede it — 0014's absolute
-path stays the default and stays what every DOS guest is driven with.
+Status: Superseded by 0020 for Windows 3.1 guests (2026-12-08: the integration-driver route crossed
+Human Body's wizard through the real app; this route stays documented as the fallback for a guest
+that cannot carry `dboxmpi.drv`, and it never superseded 0014 — 0014's absolute path stays the
+default and stays what every DOS guest is driven with).
 Date: 2026-12-07
 
 ## Context

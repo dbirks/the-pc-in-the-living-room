@@ -768,7 +768,19 @@ export function attachPointerInput(
     // A move with the active finger still down is a drag: the guest follows it.
     event.stopPropagation();
     ci.sendMouseMotion(point.x, point.y);
-    if (kind === 'down') ci.sendMouseButton?.(0, true);
+    if (kind === 'down') {
+      ci.sendMouseButton?.(0, true);
+      // Press positions are repeated (docs/adr/0019-win31-int33-pointer.md,
+      // "Next experiment" step 2): an integration-mode guest saw a *single*
+      // motion per aim move the picture at all in only 9 of 22 tries, where
+      // three motions per aim moved 19 of 21 — one event can be swallowed by
+      // the emulator's poll race, two stacked ones in the same queue are a
+      // different matter. Three per tap total — the motion above, this one
+      // right after the press, and the `pointerup` motion that rides in front
+      // of the release — reproduces the measured shape; a drag overwrites them
+      // for free, and relative mode — ADR 0018's route — is untouched.
+      ci.sendMouseMotion(point.x, point.y);
+    }
     if (kind === 'up') {
       pressed = false;
       ci.sendMouseButton?.(0, false);

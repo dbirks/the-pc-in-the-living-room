@@ -222,12 +222,14 @@ async function fail(gameId: string, title: string, err: unknown): Promise<void> 
 /**
  * Same-origin path prefixes a recipe source may name (SEC-INST-URL). `/api/` is the
  * relay; `/fixtures/` is media this build ships itself (our own Counter test zip, see
- * `fixtures/dos-counter/`), served by the same static handler that serves index.html.
+ * `fixtures/dos-counter/`), and `/vendor/` is the tracked third-party driver package
+ * under `public/vendor/doslib/` (LGPL, `SOURCE.md` there); both served by the same
+ * static handler that serves index.html.
  * Anything else — an absolute URL, a foreign host, a `//protocol-relative` one — is
  * refused before a single request leaves the app, because a recipe is data and ADR 0003
  * invites "recipe files" from somewhere we do not control.
  */
-const SAME_ORIGIN_SOURCE_PREFIXES = ['/api/', '/fixtures/'] as const;
+const SAME_ORIGIN_SOURCE_PREFIXES = ['/api/', '/fixtures/', '/vendor/'] as const;
 
 /** A recipe source URL that may be fetched at all; throws with a parent-readable line. */
 function assertSameOriginSource(url: string, name: string): string {

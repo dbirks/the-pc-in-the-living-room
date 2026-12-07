@@ -578,6 +578,38 @@ describe('attachPointerInput in relative mode', () => {
     expect(ci.sent[1]).toEqual({ kind: 'button', button: 0, pressed: true });
   });
 
+  it('repeats the press position on a tap — three motions, the shape ADR 0019 measured (ADR 0020)', async () => {
+    // `mouse_emulation=integration` saw one motion move the picture in 9 of 22
+    // tries and three in 19 of 21 (0019's abs-mpi/mpi3 pair), so a tap writes
+    // the press point before the press, after the press, and before the release
+    // — and nothing relative, which is the mode that must stay untouched.
+    vi.useFakeTimers();
+    const host = fakeHost({ left: 0, top: 0, width: 640, height: 480 });
+    const ci = fakeCi();
+    attachPointerInput(host as unknown as HTMLElement, ci as never, { mode: 'absolute' });
+    host.fire('pointerdown', tap(160, 120));
+    host.fire('pointerup', tap(160, 120));
+    await settle();
+    const press = { kind: 'absolute', x: 0.25, y: 0.25 } as const;
+    expect(ci.sent).toEqual([
+      press,
+      { kind: 'button', button: 0, pressed: true },
+      press,
+      press,
+      { kind: 'button', button: 0, pressed: false },
+    ]);
+  });
+
+  it('still sends a lone motion for a plain move — only taps get the burst', async () => {
+    vi.useFakeTimers();
+    const host = fakeHost({ left: 0, top: 0, width: 640, height: 480 });
+    const ci = fakeCi();
+    attachPointerInput(host as unknown as HTMLElement, ci as never, { mode: 'absolute' });
+    host.fire('pointermove', tap(320, 240));
+    await settle();
+    expect(ci.sent).toEqual([{ kind: 'absolute', x: 0.5, y: 0.5 }]);
+  });
+
   it('stops everything when the game is detached', async () => {
     vi.useFakeTimers();
     const host = fakeHost({ left: 0, top: 0, width: 640, height: 480 });
