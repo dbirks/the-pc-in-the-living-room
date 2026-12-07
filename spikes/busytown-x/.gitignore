@@ -1,0 +1,5 @@
+# built DOS images are not committed anywhere in this repo; this spike builds none itself
+# (it reuses spikes/busytown-int33log/build.sh), but the rule is recorded here too.
+*.com
+*.o
+out/
