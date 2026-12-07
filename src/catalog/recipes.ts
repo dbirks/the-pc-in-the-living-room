@@ -183,6 +183,10 @@ export const recipes: Recipe[] = [
         'if exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app c:\\mskids\\msbsolar\\msbsolar.exe',
         'if not exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app d:\\setup',
       ],
+      // Windows guests take taps as relative mickeys (docs/adr/0018-win31-relative-pointer.md);
+      // needed to click Program Manager's own icons, the route ADR 0017's next step asks for.
+      pointerForward: 'relative',
+      pointerScale: 2,
     },
     coverFrom: 'MSBSOLAR',
     // Observed 2026-12-06 through this app: Windows 3.1 + Kids Setup + a completed install that
@@ -250,11 +254,12 @@ export const recipes: Recipe[] = [
       pointerScale: 2,
     },
     coverFrom: 'HUMANBODY_WIN',
-    // The recipe boots; the pointer route that the setup wizard needs is in place
-    // (ADR 0018, measured on a Windows 3.1 guest in spikes/win31-pointer/). The title
-    // itself has still not been run past its own setup: the 198 MB install stays
-    // behind this machine's 4 GB free-space floor (research/compatibility).
-    compat: { level: 'C2', saves: 'unknown', summary: 'Setup wizard paints; the click-only wizard is reachable now (relative pointer, ADR 0018), but the title has never been run on this recipe' },
+    // Installed through the app 2026-12-07 (90 s, approved; Keep going survives a full
+    // browser restart). The pointer route the click-only wizard needs (ADR 0018) is on,
+    // but measured unreliable on this loaded box: every ≥2-packet walk drifts (see
+    // research/compatibility/msb-human-body.json, win31-titles 2026-12-07) — and that run
+    // measured 1 px/mickey on the app path, so pointerScale below may need re-fitting.
+    compat: { level: 'C2', saves: 'snapshot', summary: 'Installed; Keep going survives a full browser restart (verified 2026-12-07); the click-only setup wizard is reachable but its Next button has not been made to take — wizard clicks drift on a loaded box (ADR 0018 route, under re-measurement)' },
   },
   {
     // Math Blaster for 1st Grade (Mindscape 1996), whose 16-bit Windows 3.1
@@ -312,6 +317,9 @@ export const recipes: Recipe[] = [
         'if exist c:\\mbjr\\mbjr.exe c:\\w31app c:\\mbjr\\mbjr.exe',
         'if not exist c:\\mbjr\\mbjr.exe c:\\w31app d:\\setup',
       ],
+      // Windows guest: same relative-pointer route as the other Win 3.1 titles (ADR 0018).
+      pointerForward: 'relative',
+      pointerScale: 2,
     },
     // Not installed yet: see research/compatibility/math-blaster-4-6.json for what
     // has actually been run.

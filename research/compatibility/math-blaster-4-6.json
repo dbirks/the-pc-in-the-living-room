@@ -147,6 +147,11 @@
       "date": "2026-12-07",
       "by": "iso-writer",
       "what": "Recipe now hands the guest a real CD instead of a raw track: `isoFrom` re-frames the pinned MODE2/2352 dump sector by sector (user data at +24) into a 263,166,976-byte ISO 9660 image at install time, so DOSBox reads the retail volume descriptor, path tables and directory records byte for byte (volid `MB4_6`, root extent 20/20, root size 4,096, 128,511 sectors = the disc's own claim) and the dump's 15 % sync/ECC and 300 run-out sectors stop reaching the guest's MEMFS. Correcting §7f: the dump's PVD is NOT corrupt — round 2 read the root record at PVD offset 158 instead of 156, which is why it looked like garbage. Not installed this round: 303 MB source + 263 MB bundle + a second copy in js-dos' cache did not fit above the 4 GB free floor, and its `SETUP.EXE` (44,928 B, InstallShield-era) is click-only, so it waits on the pointer question too. C1 unchanged."
+    },
+    {
+      "date": "2026-12-07",
+      "by": "win31-titles",
+      "what": "Added `pointerForward: 'relative'` + `pointerScale: 2` to the recipe (same keys as msb-human-body). Not installed: the 303 MB bin + 263 MB re-framed ISO peaks well past this box's live 4 GB floor (3.7–4.3 G free with ~5 workers). Its InstallShield-era click-only SETUP.EXE will need the same pointer route the Human Body wizard showed as unreliable under load today (see msb-human-body.json win31-titles 2026-12-07) — install and wizard belong on an idle machine. Level stays C1 (recipe builds, never run)."
     }
   ],
   "knownIssues": [
@@ -155,7 +160,7 @@
     "32-bit Win95 guest means the DOSBox-X Windows 3.1 plan does not cover this title.",
     "CD contains Acrobat Reader; the print kit is irrelevant for a 7-year-old but adds install steps to skip.",
     "BLOCKER (acquisition): to play MBJR.EXE the recipe needs the data track as an ISO (the cue declares a single MODE2/2352 track, so ISO 9660 extraction is lossless for play — no CD-DA on this disc) stored under a space-free name. Two routes: (a) one-line builder patch to quote the imgmount path — `imgmount d \"e/Math Blaster - Ages 4-6 (USA).bin\" -t cdrom`; (b) a `rename`/`as` field per mount so the recipe can pack the file as MB46.BIN. Route (a) is 1 line in autoexecLines; (b) is cleaner but touches the recipe schema.",
-    "BLOCKER (input, shared): pointer events do not reach a Windows guest — research/win31-playtest.md §4a.",
+    "BLOCKER (input, shared): ADR 0018's relative route is enabled on this recipe (2026-12-07) but measured unreliable on a loaded box — see msb-human-body.json win31-titles 2026-12-07 — long multi-packet walks drift; re-measure idle before blaming this title's setup.",
     "Mount is now a re-framing of the retail MODE2/2352 dump rather than the dump itself (2026-12-07); never installed on this pipeline, so the framing change is untested in the guest."
   ],
   "references": [
