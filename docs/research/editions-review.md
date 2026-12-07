@@ -82,6 +82,17 @@ nothing installed or run. **~40 CONFIRMED (C), 6 CONTRADICTED, 4 UNVERIFIABLE (U
   `UNINST.EXE`/`SETUP.INS/PKG/SAV`; `MEGA.Z` 48,416,918; `DATA.Z`; `DEFAULT.MB1`; `TEASER.EXE` 184,832;
   `MEGAMB/MEGAMB.EXE` **416,768 = PE i386 010b (32-bit)**, `.DLL` 644,608, `.RES` 29,802,594, `.BAP`, `RK32.DLL`,
   `MB1EDIT.EXE` 363,520, MSVCRT/MSVCRT40/MSVCIRT, **exactly 7 AVIs** (incl. TRANS**B**4.AVI 759,292) **all C**.
+- **EDITION DECIDED 2026-12-08 (win31-editions):** the shipped recipe for `math-blaster-6-9` is now the 2001 Ages 6-9
+  re-master `Math_Blaster_Age6-9_-_Windows95_Eng` / `MB69.bin` (177,888,816 B, sha1 `9ef3be0f…7af1`, re-read live and
+  sha1-verified against a local mirror) on the DOSBox-X + Windows 3.1 route — chosen because it is the only dump of this
+  title with a 16-bit player (`MATH1/MATHB16.EXE` 519,920 B, NE, expectedWindowsVersion 0x030A) and the Win98/v86 route is
+  walled by ADR 0016. Measured through the app: it imports, boots Windows 3.1 and reads the disc, but **does not play** —
+  the disc's own setup answers *Setup Initialization Error / Setup requires a different version of Windows … Error 102*
+  (the root ships `_INST32I.EX_`/`_SETUP32.LIB` and no `_INST16.EX_`, so `16on16=Y` in SETUP.INI is a leftover), and
+  running the payload off the read-only disc opens the Atlas `atMenu` frame at the position its shipped `MATHB16.INI`
+  records (left=320 top=272 right=960 bottom=752 on a 640×480 desktop), clipped and blank, 0.00 % idle vs 0.06 % on click.
+  Level C2; next step is a copy-install of `D:\MATH1` into `C:\MATH1` with a corrected INI (the recipe already branches on
+  `c:\math1\mathb16.exe`). Screenshots `docs/screenshots/math-blaster-6-9/30…60`.
 - `mega-math-blaster` Disc1 220,014,291 / Disc2 92,360,674; `math-blaster-ages-6-9-v1.0c-1997-davidson-cd` and
   `mb-79` (2000, Ages 7-9) exist **C**; no Win32s payload on either Davidson disc (C8).
 
@@ -92,6 +103,16 @@ nothing installed or run. **~40 CONFIRMED (C), 6 CONTRADICTED, 4 UNVERIFIABLE (U
   My Amazing root: AUTORUN.EXE, DKSETUP/, WAIMRES/, SUPPORT/, ONLINE/, SAMPLER/, README.WRI, `MAHB.MNG`
   **437,397,634** **C**, but `SETUP.EXE` = **14,968 B (not 11,520)** → CONTRADICTED (C3). "mastering sid:
   IFPI L024" **C** as an item-metadata field (not present in the raw sectors).
+- **EDITION DECIDED 2026-12-08 (win31-editions):** `dk-human-body` ships **The Ultimate Human Body v1.0 (1994)**, Archive.org
+  `DKMMTUHB` / `DKMMTUHB.ISO` (283,084,800 B, sha1 `14670c50…21cf`, re-read live and sha1-verified against a local mirror),
+  on the DOSBox-X + Windows 3.1 route: it is the one edition with a 16-bit player (`DKCODE/BODY.EXE` 750,272 B, NE,
+  expects Windows 3.10; its own setup script text says "requires Windows 3.1 or greater") and it imports no
+  MSVIDEO/WinG/QuickTime, so the DK player needs nothing the guest does not already carry. Measured through the app: the
+  disc's own setup crossed by clicks alone (welcome → Express installation → Install → *Install System Software … Okay to
+  install new system software?* → Yes → Setup Complete → Restart Windows), Express installs to `C:\DKMM\BODY` (not the
+  `C:\BODY` the Custom branch suggests) and installs its own `MSACM.DRV`, the `DK Multimedia` group appears, and the
+  program ran in 256 colours and answered clicks (36–53 % of the picture against 0 % idle). Level C4. Screenshots
+  `docs/screenshots/dk-human-body/30…95`.
 - Eli's 1994 "Windows 3.1 / 386-33 / 4 MB" **C**; brain-mart 2.0 "Windows 3.1x or Windows 9x, 486DX2/33,
   **16 MB RAM**, MPC-2, 2× CD, NOT COMPATIBLE WITH WINDOWS XP, users ages 10 and up" **C**; brain-mart My Amazing
   "Windows 95+, 486/66, 12 MB, 26 MB, 640×480 256c" **C**; the doc's 2.0 "8 MB (12 MB recommended)" is from the
