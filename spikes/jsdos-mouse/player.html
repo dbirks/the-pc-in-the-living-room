@@ -1,0 +1,153 @@
+<!doctype html>
+<!--
+  player.html - the spike's stand-in for src/runtime/jsdos.ts.
+
+  It starts js-dos 8.5.4 with the *same options the app passes* (see
+  start() in src/runtime/jsdos.ts: kiosk, workerThread, backendLocked,
+  pathPrefix ...), so the mouse routes measured here are the routes the app
+  takes. Query parameters:
+
+    bundle   URL of the .jsdos to load (required)
+    backend  dosbox | dosboxX          (default dosbox)
+    capture  true | false              props.setMouseCapture() right after Dos()
+    kiosk    true | false              default true (what the app uses)
+    nocursor true | false              Dos option noCursor (host cursor hidden)
+
+  Globals the driver uses:
+    window.__ready / window.__error   boot result
+    window.__props, window.__ci       DosProps + CommandInterface
+    window.__mouse.log                every sendMouseMotion/sendMouseButton call
+    window.__mouse.absolute(x,y,btn)  the route the runtime implements
+    window.__audio                    AudioContext states seen in this document
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>js-dos mouse spike</title>
+    <link rel="stylesheet" href="/public/vendor/js-dos/js-dos.css" />
+    <script src="/public/vendor/js-dos/js-dos.js"></script>
+    <style>
+      html, body { margin: 0; padding: 0; height: 100%; background: #101010; }
+      /* the same letterbox rule the app uses (src/child/child.css) */
+      #stage { position: absolute; inset: 0; aspect-ratio: 4 / 3; max-width: 100vw;
+               max-height: 100vh; width: auto; height: 100vh; margin: 0 auto; background: #000; }
+      #stage canvas { display: block; image-rendering: pixelated; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script>
+      (function () {
+      const qs = new URLSearchParams(location.search);
+      const flag = (name, dflt) => (qs.get(name) ?? dflt) === 'true';
+      const log = [];
+      window.__stdout = [];
+      window.__mouse = { log };
+      window.__audio = { created: [], states: [] };
+
+      /* js-dos 8.5.4 builds its own AudioContext and only calls resume() from a
+       * document `pointerdown` / `keydown` listener registered after the context
+       * exists - that is the "black canvas until the first input" bug. Record
+       * every context so the driver can read its state. */
+      for (const name of ['AudioContext', 'webkitAudioContext']) {
+        const Base = window[name];
+        if (typeof Base !== 'function') continue;
+        const Patched = class extends Base {
+          constructor(...args) {
+            super(...args);
+            this.__id = window.__audio.created.length;
+            window.__audio.created.push({ id: this.__id, state: this.state });
+            this.addEventListener('statechange', () => {
+              window.__audio.states.push({ id: this.__id, state: this.state, at: Date.now() });
+              const row = window.__audio.created[this.__id];
+              if (row) row.state = this.state;
+            });
+          }
+        };
+        window[name] = Patched;
+      }
+
+      window.__ready = false;
+      window.__error = null;
+      const query = (name, dflt) => qs.get(name) ?? dflt;
+
+      /* The runtime's wake (src/runtime/jsdos.ts armAudioContext): resume every
+       * context created while a session starts. `wake=0` turns it off, which is
+       * how the driver measures the bug and the fix side by side. */
+      const WAKE = flag('wake', 'true');
+      for (const name of ['AudioContext', 'webkitAudioContext']) {
+        const Base = window[name];
+        if (typeof Base !== 'function') continue;
+        const Wake = class extends Base {
+          constructor(...args) {
+            super(...args);
+            if (!WAKE) return;
+            if (this.state === 'suspended') this.resume().catch(() => undefined);
+          }
+        };
+        window[name] = Wake;
+      }
+
+      window.__start = () => {
+        window.__ready = false;
+        window.__stdout = [];
+        window.__mouse.log = [];
+        const host = document.getElementById('stage');
+        host.replaceChildren();
+        startSession(host);
+      };
+      window.__stop = async () => { if (window.__props) await window.__props.stop(); window.__ci = null; };
+
+      function startSession(host) {
+      const props = window.Dos(host, {
+        url: qs.get('bundle'),
+        pathPrefix: '/public/vendor/js-dos/emulators/',
+        pathSuffix: '',
+        backend: query('backend', 'dosbox'),
+        backendLocked: true,
+        workerThread: true,
+        renderBackend: 'webgl',
+        offscreenCanvas: false,
+        autoStart: true,
+        kiosk: flag('kiosk', 'true'),
+        noCursor: flag('nocursor', 'false'),
+        volume: 1,
+        opfsRoot: 'jsdos-spike',
+        onEvent: (name, arg) => {
+          log.push(['event', name, Date.now()]);
+          if (name === 'ci-ready') {
+            const ci = arg;
+            window.__ci = ci;
+            for (const key of ['sendMouseMotion', 'sendMouseRelativeMotion', 'sendMouseButton', 'sendMouseSync']) {
+              const original = ci[key].bind(ci);
+              ci[key] = (...args) => {
+                log.push([key, ...args, Date.now()]);
+                return original(...args);
+              };
+            }
+            /* the route the runtime implements: one absolute motion + a button
+             * press/release, exactly what a tap on the picture must produce */
+            window.__stdout = [];
+            try {
+              ci.events().onStdout((line) => {
+                for (const part of String(line).split(/[\r\n]+/)) if (part !== '') window.__stdout.push(part);
+              });
+            } catch (e) { log.push(['no-stdout', String(e)]); }
+            window.__mouse.absolute = (x, y, button = 0) => {
+              ci.sendMouseMotion(x, y);
+              ci.sendMouseButton(button, true);
+              setTimeout(() => ci.sendMouseButton(button, false), 90);
+            };
+            window.__ready = true;
+          }
+        },
+      });
+      window.__props = props;
+      const capture = qs.get('capture');
+      if (capture !== null) props.setMouseCapture?.(capture === 'true');
+      }
+      startSession(document.getElementById('stage'));
+      })();
+    </script>
+  </body>
+</html>

@@ -37,13 +37,31 @@
  * Escape is checked too: it must open the menu rather than reach the guest
  * (PlayScreen listens on window in the capture phase, js-dos in the bubble
  * phase), because the fixture quits the moment the guest sees an ESC.
+ *
+ * The second test is the mouse (`docs/adr/0014-jsdos-mouse.md`). It installs the
+ * other fixture — `public/fixtures/dos-mouse.zip`, our own `fixtures/dos-mouse/`
+ * program, through the *local file* route so no curated recipe is needed — and
+ * clicks three known points. `MOUSE.COM` paints a red block where the guest's
+ * own `INT 33h/05h` says the press happened, so the test reads the guest's
+ * picture and measures where the click actually landed: "a `wc-mouse-move` went
+ * out" is not "the guest can see the pointer". It also has to answer the child
+ * half: the tap has to work on the **first try** (the black-canvas-on-"Keep
+ * going" bug), and the round Home button must still be the way out.
  */
 import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
+
+// One browser, one profile, one worker: this file owns a module-level persistent
+// context (see the header), and two tests sharing `profiles/play-dos` across two
+// workers deadlocks the profile — the second launch steals the first, installs
+// report `error`, and both tests fail while nothing is wrong with the app.
+test.describe.configure({ mode: 'serial' });
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 const PASSWORD = 'sunflower-lantern';
 const GAME = 'dos-counter';
+const MOUSE_GAME = 'local-mouse-fixture';
+const MOUSE_FIXTURE_ZIP = join(process.cwd(), 'public', 'fixtures', 'dos-mouse.zip');
 const PROFILE = join(process.cwd(), 'profiles', 'play-dos');
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:4173';
 
@@ -90,7 +108,7 @@ test('play a DOS game end to end: install, play, save, keep going', async () => 
 
   // Wait for the guest's own picture rather than sleeping: `play-home` means the
   // emulator is up, not that a frame arrived (see waitPainted).
-  const before = await waitPainted(page, 'session 1, fresh game');
+  const before = (await waitPainted(page, 'session 1, fresh game')).grid;
   await attach(page, '01-fresh-game.png');
 
   // The child's first key after the loading screen, with no click anywhere:
@@ -168,13 +186,22 @@ test('play a DOS game end to end: install, play, save, keep going', async () => 
   // reached by now (five spaces: the ones after "Keep playing" and after the
   // window came back count too).
   const restored = await waitPainted(page, 'session 2, after "Keep going"');
+  // The second session must paint on its own: js-dos 8.5.4 only resumes its
+  // AudioContext (and with it the emulation loop) on the next document input, so
+  // without the wake in src/runtime/jsdos.ts a child who taps "Keep going" stares
+  // at a black canvas. `waitPainted` no longer taps anything, so this number is
+  // the honest one.
+  expect(
+    restored.ms,
+    `"Keep going" painted a picture with no input at all (took ${restored.ms} ms)`,
+  ).toBeLessThan(5_000);
   await attach(page, '07-keep-going.png');
   expect(
-    gridDistance(restored, afterWindowFocus),
-    `after "Keep going" the counter still shows the same number (restored vs last seen: ${gridDistance(restored, afterWindowFocus).toFixed(1)}, vs the fresh screen: ${gridDistance(restored, before).toFixed(1)})`,
+    gridDistance(restored.grid, afterWindowFocus),
+    `after "Keep going" the counter still shows the same number (restored vs last seen: ${gridDistance(restored.grid, afterWindowFocus).toFixed(1)}, vs the fresh screen: ${gridDistance(restored.grid, before).toFixed(1)})`,
   ).toBeLessThan(9);
   expect(
-    gridDistance(restored, before),
+    gridDistance(restored.grid, before),
     'and it is still the changed screen, not a fresh one',
   ).toBeGreaterThan(12);
 
@@ -187,9 +214,162 @@ test('play a DOS game end to end: install, play, save, keep going', async () => 
   expect(errors, `page errors during play: ${errors.join(' | ')}`).toHaveLength(0);
 });
 
+test('the mouse reaches the guest: three taps, three painted blocks', async () => {
+  test.setTimeout(420_000);
+  // Its own browser profile: the counter test above leaves a game, a save and a
+  // service-worker cache behind, and a mouse test that inherits them proves less
+  // than one that installs its fixture from scratch.
+  const mouseProfile = join(process.cwd(), 'profiles', 'play-dos-mouse');
+  rmSync(mouseProfile, { recursive: true, force: true });
+  mkdirSync(mouseProfile, { recursive: true });
+  const mouseContext = await chromium.launchPersistentContext(mouseProfile, {
+    headless: true,
+    viewport: { width: 1280, height: 800 },
+    args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
+  });
+  const mp = mouseContext.pages()[0] ?? (await mouseContext.newPage());
+  const trace: string[] = [];
+  // Which element really receives the tap? When a click does not reach the guest
+  // this is the whole answer, so record it from the very first event.
+  await mp.addInitScript(() => {
+    (window as unknown as { __ev: string[] }).__ev = [];
+    for (const type of ['pointerdown', 'pointerup']) {
+      document.addEventListener(
+        type,
+        (event0) => {
+          const event = event0 as PointerEvent;
+          const store = (window as unknown as { __ev: string[] }).__ev;
+          const target = event.target as Element | null;
+          if (store.length < 40) {
+            store.push(
+              `${type} ${target?.tagName ?? '?'}.${target?.className || ''} ` +
+                `@${Math.round(event.clientX)},${Math.round(event.clientY)}`,
+            );
+          }
+        },
+        true,
+      );
+    }
+  });
+  try {
+
+  mp.on('console', (message) => trace.push(`[${message.type()}] ${message.text()}`));
+  mp.on('pageerror', (error) => trace.push(`[pageerror] ${error.message}`));
+
+  // This test runs on its own too (`-g "mouse"`), so it cannot assume the other
+  // test left an unlocked admin behind.
+  await ensureParentPassword(mp);
+
+  // Recipe-free: the same pipeline, driven through "From this computer". The zip is
+  // our own fixture (`fixtures/dos-mouse/`), so this install needs no network and
+  // no curated recipe (`MOUSE.COM` is the start command, one file on C:).
+  await mp.goto(`${BASE}/admin/add`);
+  await mp.getByTestId('add-tab-local').click();
+  await mp.getByTestId('add-local-file').setInputFiles(MOUSE_FIXTURE_ZIP);
+  await mp.getByTestId('add-local-name').fill('Mouse Fixture');
+  await mp.getByTestId('add-local-start').fill('MOUSE.COM');
+  await mp.getByTestId('add-local-install').click();
+  await mp.waitForURL(`**/admin/install/${MOUSE_GAME}`, { timeout: 30_000 });
+  await expect(mp.getByTestId('install-state')).toHaveText('done', { timeout: 120_000 });
+  await switchOn(mp, 'install-approved');
+  await approveOnShelf(mp, MOUSE_GAME);
+
+  await mp.getByTestId(`shelf-tile-${MOUSE_GAME}`).click();
+  await expect(mp.getByTestId('play-home')).toBeVisible({ timeout: 120_000 });
+  const painted = await waitPainted(mp, 'mouse fixture, first picture');
+  expect(painted.ms, 'the fixture painted within 5 s of the tap').toBeLessThan(5_000);
+
+  const start = await guestPicture(mp);
+  expect(start.driver, 'the guest mouse driver answered INT 33h/00h (green box)').toBe(true);
+  expect(start.ticks, 'nothing was clicked yet').toBe(0);
+  expect(start.blocks, 'nothing was painted yet').toHaveLength(0);
+  await attach(mp, '20-mouse-fixture-ready.png');
+
+  // The control: with no input at all the guest picture does not move.
+  await mp.waitForTimeout(1_200);
+  const idle = await guestPicture(mp);
+  expect(
+    Math.abs(idle.mean - start.mean),
+    `idle control: mean moved ${Math.abs(idle.mean - start.mean).toFixed(2)} with no input`,
+  ).toBeLessThan(1.5);
+
+  // Three taps at three known guest points. MOUSE.COM paints a 20x20 block where
+  // INT 33h/05h says the press happened, so the block *is* the coordinate the
+  // guest received — measured against the picture, not against the DOM.
+  // Inside the picture's centre band: the round Home button lives in the top-left
+  // corner over the stage (38 % of its width), and a tap on *it* must not reach
+  // the guest — that is asserted separately below.
+  const POINTS: Array<[number, number]> = [[160, 100], [224, 70], [112, 130]];
+  for (const [index, [gx, gy]] of POINTS.entries()) {
+    const at = await guestPointOnPage(mp, gx, gy);
+    await mp.mouse.move(at.x, at.y);
+    await mp.waitForTimeout(90);
+    await mp.mouse.down();
+    await mp.waitForTimeout(90);
+    await mp.mouse.up();
+    await mp.waitForTimeout(450);
+    const after = await guestPicture(mp);
+    const seen = await mp.evaluate(() => (window as unknown as { __ev?: string[] }).__ev ?? []);
+    expect(
+      after.ticks,
+      `the guest counted ${index + 1} press${index === 0 ? '' : 'es'}; the mp saw ${seen.join(' | ') || 'no pointer events at all'}`,
+    ).toBe(index + 1);
+    const expected = { x: gx / 320, y: gy / 200 };
+    const hit = after.blocks
+      .map((block) => ({ block, d: Math.hypot(block.x - expected.x, block.y - expected.y) }))
+      .sort((a, b) => a.d - b.d)[0];
+    expect(hit, `a painted block appeared near guest pixel (${gx}, ${gy})`).toBeDefined();
+    const landed = { x: Number((hit.block.x * 320).toFixed(1)), y: Number((hit.block.y * 200).toFixed(1)) };
+    expect(
+      hit.d,
+      `block for tap ${index + 1} landed at guest pixel ${landed.x},${landed.y} — ${(hit.d * 320).toFixed(1)} px from the aimed (${gx}, ${gy})`,
+    ).toBeLessThan(0.05); // 5 % of the picture width; DOSBox quantises rows to 8 px
+    await attach(mp, `21-mouse-tap-${index + 1}-at-${gx}-${gy}.png`);
+  }
+
+  // The child's way out still works, and the tap on it stays out of the guest:
+  // the Home button is not part of the emulator's host element.
+  await mp.getByTestId('play-home').click();
+  await expect(mp.getByTestId('done-home')).toBeVisible({ timeout: 5_000 });
+  await mp.getByTestId('done-keep-playing').click();
+  await mp.waitForTimeout(600);
+  const afterHome = await guestPicture(mp);
+  expect(
+    afterHome.ticks,
+    `tapping Home did not reach the guest (still ${afterHome.ticks} presses, not ${afterHome.ticks + 1})`,
+  ).toBe(3);
+  await attach(mp, '22-after-home-tap.png');
+
+  await mp.getByTestId('play-home').click();
+  await expect(mp.getByTestId('done-home')).toBeVisible();
+  await mp.getByTestId('done-home').click();
+  await expect(mp.getByTestId('child-home')).toBeVisible();
+
+  // Page *exceptions* must be gone. A resource 503 is excluded on purpose: the
+  // local-install route asks the relay for a cover for a game that has no
+  // Archive.org identifier and `server/serve.mjs` answers 503 — the installer
+  // ignores that (a missing tile picture must never fail an install), Chrome
+  // still logs it, and it is not what this test is about.
+  const errors = trace.filter(
+    (line) => (line.startsWith('[error]') || line.startsWith('[pageerror]')) && !line.includes('Failed to load resource'),
+  );
+  expect(errors, `mp errors during play: ${errors.join(' | ')}`).toHaveLength(0);
+  } finally {
+    await mouseContext.close();
+  }
+});
+
 // ---------------------------------------------------------------------------
 // steps
 // ---------------------------------------------------------------------------
+
+/** Idempotent version of `setUpParentPassword`: set it, or carry on if it is set. */
+async function ensureParentPassword(target: Page): Promise<void> {
+  await target.goto(`${BASE}/`);
+  await target.waitForTimeout(800);
+  if (!target.url().endsWith('/setup')) return;
+  await setUpParentPassword(target);
+}
 
 /** First visit lands on /setup; a password there also unlocks the admin. */
 async function setUpParentPassword(target: Page): Promise<void> {
@@ -256,41 +436,34 @@ const PAINT_MEAN = 8;
  * poll the pixels: bright, and still bright a moment later (so what is compared
  * is the guest's own screen, not a mode switch caught half way through).
  */
-async function waitPainted(target: Page, label: string, timeoutMs = 120_000): Promise<Grid> {
+async function waitPainted(target: Page, label: string, timeoutMs = 120_000): Promise<Painted> {
   const startedAt = Date.now();
-  let woken = false;
+  let grid: Grid;
   for (;;) {
-    const grid = await gameGrid(target);
+    grid = await gameGrid(target);
     if (mean(grid) > PAINT_MEAN) {
       await target.waitForTimeout(700);
       const settled = await gameGrid(target);
       if (mean(settled) > PAINT_MEAN) {
-        console.log(
-          `  · ${label}: painted in ${Date.now() - startedAt} ms, mean ${mean(settled).toFixed(1)}${woken ? ' (only after a tap — see the note in this function)' : ''}`,
-        );
-        return settled;
+        const ms = Date.now() - startedAt;
+        console.log(`  · ${label}: painted in ${ms} ms, mean ${mean(settled).toFixed(1)}`);
+        return { grid: settled, ms };
       }
     }
     if (Date.now() - startedAt > timeoutMs) {
-      if (!woken && Date.now() - startedAt > 3_000) {
-        // Measured on this machine: a *second* js-dos session in the same document
-        // can hold a black canvas for minutes (90 s of polling, mean 0.0), and one
-        // real input event starts the picture — js-dos listens for the first
-        // `pointerdown`/`keydown` on the document to resume its AudioContext, and
-        // the emulation loop waits behind that audio pipeline. A child taps or
-        // presses a key inside a second, so this is what the child does; the line
-        // is printed because the runtime behaviour deserves a follow-up, not a
-        // blanket. (The first session never needed it in any run.)
-        console.log(`  · ${label}: black after ${Date.now() - startedAt} ms — tapping the canvas the way the child would`);
-        woken = true;
-        await target.locator('.child-stage canvas').first().click({ position: { x: 300, y: 200 }, force: true });
-      }
-      throw new Error(
-        `${label}: the game never painted a picture (waited ${timeoutMs} ms, last mean ${mean(grid).toFixed(1)}${woken ? ', even after a tap on the canvas' : ''})`,
-      );
+      // No tap-based recovery here any more: it used to tap the canvas after 3 s of
+      // black, which is exactly what hid the "Keep going" black screen this file
+      // now asserts against (ADR 0014).
+      throw new Error(`${label}: the game never painted a picture (waited ${timeoutMs} ms, last mean ${mean(grid).toFixed(1)})`);
     }
     await target.waitForTimeout(500);
   }
+}
+
+/** A settled picture and how long the guest took to show it, unaided. */
+interface Painted {
+  grid: Grid;
+  ms: number;
 }
 
 /**
@@ -336,6 +509,153 @@ async function pixelsGrid(b64: string): Promise<Grid> {
   const data = context.getImageData(0, 0, size, size).data;
   bitmap.close();
   return Array.from(data).filter((_, index) => index % 4 !== 3);
+}
+
+
+// ---------------------------------------------------------------------------
+// the guest's own picture
+// ---------------------------------------------------------------------------
+
+/**
+ * What the guest thinks happened, read out of a screenshot of the *canvas*
+ * element (js-dos sizes that element to the picture, so its box is the guest
+ * screen and every fraction below is a fraction of the 320x200 frame).
+ */
+interface Picture {
+  driver: boolean;
+  ticks: number;
+  blocks: Array<{ x: number; y: number }>;
+  mean: number;
+}
+
+async function guestPicture(target: Page): Promise<Picture> {
+  // A *clip* screenshot, not `locator.screenshot()`: the child chrome animates,
+  // and an element screenshot waits for the element to stop moving — which never
+  // happens, so the test would die on its own timeout instead of on a finding.
+  const box = await target.locator('.child-stage canvas').first().boundingBox();
+  if (box === null) throw new Error('the game canvas is not on screen');
+  const shot = await target.screenshot({ clip: box });
+  return await target.evaluate(scanPicture, toBase64(shot));
+}
+
+/** Guest pixel -> page pixel, for a click at a known point of the picture. */
+async function guestPointOnPage(target: Page, gx: number, gy: number): Promise<{ x: number; y: number }> {
+  const box = await target.locator('.child-stage canvas').first().boundingBox();
+  if (box === null) throw new Error('the game canvas is not on screen');
+  return { x: box.x + (gx / 320) * box.width, y: box.y + (gy / 200) * box.height };
+}
+
+/**
+ * Runs in the page: PNG -> pixels -> {driver, ticks, blocks}.
+ *
+ * `ticks` counts the yellow marks along the bottom of the fixture's screen (one
+ * per press the guest registered); `blocks` are the centroids of the red blobs, as
+ * fractions of the picture. Colours are the mode 13h defaults: 12 = (255,0,0),
+ * 14 = (255,255,0), 10 = (0,255,0), 1 = (0,0,170).
+ */
+async function scanPicture(b64: string): Promise<Picture> {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (context === null) throw new Error('no 2d context in the page');
+  context.drawImage(bitmap, 0, 0);
+  const { width: w, height: h } = bitmap;
+  const data = context.getImageData(0, 0, w, h).data;
+  bitmap.close();
+  const at = (x: number, y: number): number[] => {
+    const i = (Math.floor(y) * w + Math.floor(x)) * 4;
+    return [data[i]!, data[i + 1]!, data[i + 2]!];
+  };
+  const red = (c: number[]): boolean => c[0]! > 180 && c[1]! < 130 && c[2]! < 130;
+  const yellow = (c: number[]): boolean => c[0]! > 180 && c[1]! > 180 && c[2]! < 130;
+  const green = (c: number[]): boolean => c[0]! < 140 && c[1]! > 180 && c[2]! < 140;
+
+  let driver = false;
+  for (let y = 0.11 * h; y < 0.16 * h; y += 1) {
+    for (let x = 0.005 * w; x < 0.03 * w; x += 1) if (green(at(x, y))) driver = true;
+  }
+
+  // yellow ticks: the columns of the top strip that carry any, then run-lengths
+  const columns: boolean[] = [];
+  for (let x = 0; x < w; x += 1) {
+    let hit = false;
+    for (let y = Math.floor(0.89 * h); y < Math.floor(0.95 * h) && !hit; y += 1) hit = yellow(at(x, y));
+    columns.push(hit);
+  }
+  let ticks = 0;
+  let inside = false;
+  for (const hit of columns) {
+    if (hit && !inside) {
+      ticks += 1;
+      inside = true;
+    } else if (!hit) inside = false;
+  }
+
+  // red blocks: connected components on a 4x4 grid, so a 20x20 blob is one cluster
+  const cell = Math.max(2, Math.round(w / 80));
+  const gw = Math.ceil(w / cell);
+  const gh = Math.ceil(h / cell);
+  const grid = new Uint8Array(gw * gh);
+  for (let cy = 0; cy < gh; cy += 1) {
+    for (let cx = 0; cx < gw; cx += 1) {
+      let hits = 0;
+      for (let y = 0; y < cell; y += 2) {
+        for (let x = 0; x < cell; x += 2) {
+          const px = cx * cell + x;
+          const py = cy * cell + y;
+          if (px >= w || py >= h) continue;
+          if (red(at(px, py))) hits += 1;
+        }
+      }
+      if (hits > (cell * cell) / 4 / 3) grid[cy * gw + cx] = 1;
+    }
+  }
+  const blocks: Array<{ x: number; y: number }> = [];
+  const seen = new Uint8Array(gw * gh);
+  for (let i = 0; i < grid.length; i += 1) {
+    if (!grid[i] || seen[i]) continue;
+    const queue = [i];
+    seen[i] = 1;
+    let n = 0;
+    let sx = 0;
+    let sy = 0;
+    while (queue.length > 0) {
+      const k = queue.pop()!;
+      n += 1;
+      sx += k % gw;
+      sy += Math.floor(k / gw);
+      for (const d of [-1, 1]) {
+        const j = k + d;
+        if (d === 1 && j % gw === 0) continue;
+        if (d === -1 && k % gw === 0) continue;
+        if (grid[j] && !seen[j]) {
+          seen[j] = 1;
+          queue.push(j);
+        }
+      }
+      for (const d of [-gw, gw]) {
+        const j = k + d;
+        if (j < 0 || j >= grid.length) continue;
+        if (grid[j] && !seen[j]) {
+          seen[j] = 1;
+          queue.push(j);
+        }
+      }
+    }
+    if (n < 4) continue; // a stray pixel is not a block
+    blocks.push({ x: sx / n / gw, y: sy / n / gh });
+  }
+
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < data.length; i += 4 * 53) {
+    sum += data[i]! + data[i + 1]! + data[i + 2]!;
+    n += 3;
+  }
+  return { driver, ticks, blocks, mean: n > 0 ? sum / n : 0 };
 }
 
 function toBase64(bytes: Uint8Array): string {

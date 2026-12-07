@@ -31,7 +31,17 @@
  *   https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT — local/central headers,
  *     data descriptors, zip64 extra field 0x0001
  */
-import { inflateSync } from 'fflate';
+import { Inflate, inflateSync } from 'fflate';
+import {
+  fileSource,
+  iso9660Chunks,
+  measureIso9660,
+  probeRawIso,
+  rawIsoToIsoChunks,
+  type IsoFileInput,
+  type IsoImageInput,
+  type RawIsoShape,
+} from './iso9660';
 import type { Builder, Recipe } from '../catalog/types';
 import { readFile, remove, writeFile } from '../lib/opfs';
 import type { LaunchConfig } from '../lib/types';
@@ -80,12 +90,26 @@ export interface JsdosMount {
    */
   as?: string;
   /**
-   * Volume label for `-label` (`-label MSBSOLAR`) on a folder-mounted CD-ROM.
-   * Only valid on a `cdrom` folder mount — an `iso`/cue image carries its own
-   * label. MSB-era titles that verify "their" disc compare it to the label the
-   * real CD-ROM reports, so the repack has to present the original one.
+   * Volume label: `-label MSBSOLAR` on a folder-mounted CD-ROM, and the Volume
+   * Identifier written into the PVD of an `isoFrom` image. A `cdrom` folder
+   * mount and an `isoFrom` mount are the only places it is valid — a downloaded
+   * `iso`/cue image carries its own label and must not be re-labelled. MSB-era
+   * titles that verify "their" disc compare it to the label the real CD-ROM
+   * reports, so the bundle has to present the original one.
    */
   label?: string;
+  /**
+   * Build a clean ISO 9660 image from this mount's source at install time and
+   * `imgmount <drive> <isoFrom>/DISC.IMG -t iso` it, instead of mounting a
+   * folder (which MSCDEX answers "Mounted subdirectory: limited support") or
+   * trusting a published image. A zip of disc files is written into a Level 1
+   * volume by `src/runtime/iso9660.ts`; a raw MODE2/2352 track dump is
+   * re-framed sector by sector, which keeps its own volume descriptor, path
+   * tables and directory records byte for byte. The files are streamed: a
+   * 250 MB disc costs chunks, not 250 MB of RAM.
+   * See docs/adr/0017-generated-iso.md.
+   */
+  isoFrom?: string;
 }
 
 export interface JsdosBuildSpec {
@@ -188,9 +212,25 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
     } else if (as !== undefined) {
       throw new JsdosBuildError(`jsdos mount ${drive} as ${String(as)} is not an 8.3-safe file name`);
     }
+    const isoFrom = entry['isoFrom'];
+    if (typeof isoFrom === 'string' && isoFrom.trim() !== '') {
+      const folder = isoFrom.trim().toLowerCase();
+      if (!SAFE_BUNDLE_PATH.test(folder) || folder.includes('/')) {
+        throw new JsdosBuildError(`jsdos mount ${drive} isoFrom must be one bundle folder, not ${String(isoFrom)}`);
+      }
+      if (mount.iso !== undefined) throw new JsdosBuildError(`jsdos mount ${drive} cannot have both iso and isoFrom`);
+      if (source.toLowerCase().endsWith('.cue')) {
+        throw new JsdosBuildError(`jsdos mount ${drive} isoFrom cannot rebuild the cue sheet ${source} (a cue/bin disc keeps its tracks: mount it with iso)`);
+      }
+      mount.isoFrom = folder;
+    } else if (isoFrom !== undefined) {
+      throw new JsdosBuildError(`jsdos mount ${drive} isoFrom must be a bundle folder`);
+    }
     const label = entry['label'];
     if (typeof label === 'string' && SAFE_LABEL.test(label.trim())) {
-      if (mount.iso !== undefined) throw new JsdosBuildError(`jsdos mount ${drive} label is only for a folder-mounted cdrom (an image carries its own)`);
+      if (mount.iso !== undefined) {
+        throw new JsdosBuildError(`jsdos mount ${drive} label is only for a folder-mounted cdrom or a generated image (a downloaded image carries its own)`);
+      }
       mount.label = label.trim().toUpperCase();
     } else if (label !== undefined) {
       throw new JsdosBuildError(`jsdos mount ${drive} label ${String(label)} is not a valid volume label`);
@@ -311,8 +351,9 @@ const SAFE_BUNDLE_PATH = /^[A-Za-z0-9][A-Za-z0-9 ._%+-]*(\/[A-Za-z0-9][A-Za-z0-9
 /** An 8.3-ish rename target for a packed file: no blanks, no quoting tricks. */
 const SAFE_RENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 
-/** ISO 9660 volume label: up to 11 chars of A–Z, 0–9, space and hyphen. */
-const SAFE_LABEL = /^[A-Z0-9][A-Z0-9 -]{0,10}$/;
+/** ISO 9660 volume label: up to 11 characters of A–Z, 0–9, space, `_` and `-`
+ *  (ECMA-119 8.4 d-characters — `MB4_6` is a real disc's label). */
+const SAFE_LABEL = /^[A-Z0-9][A-Z0-9 _-]{0,10}$/;
 
 /** Quote a mount/imgmount path only when an unquoted split would break it. */
 export function quoteMountArg(value: string): string {
@@ -333,6 +374,12 @@ export function autoexecLines(spec: JsdosBuildSpec): string[] {
       : '';
     // A CD image inside the bundle is the only way to get the ISO 9660 layout
     // the game expects; a folder mount cannot stand in for it.
+    if (mount.isoFrom !== undefined) {
+      // The image this builder wrote itself (src/runtime/iso9660.ts): its own
+      // PVD carries the label, so `-t iso` and no `-label`.
+      lines.push(`imgmount ${drive} ${quoteMountArg(`${mount.isoFrom}/${ISO_IMAGE}`)} -t iso`);
+      continue;
+    }
     if (mount.iso !== undefined) {
       lines.push(`imgmount ${drive} ${quoteMountArg(mount.iso)}${mount.type === 'floppy' ? '' : ' -t cdrom'}${label}`);
       continue;
@@ -431,6 +478,13 @@ ipx=true
 ${autoexecLines(spec).join('\n')}
 `;
 }
+
+/**
+ * The bundle file name of the image a mount with `isoFrom` generates
+ * (`d/DISC.IMG`): 8.3 so no mount line needs quoting, and inside the drive's own
+ * folder so the extracted tree has the parent DOSBox insists on.
+ */
+export const ISO_IMAGE = 'DISC.IMG';
 
 const README = 'Retro Learning bundle, generated by src/runtime/jsdos-builder.ts.\n';
 const JSDOS_JSON = JSON.stringify({ version: '8' }, null, 2);
@@ -950,6 +1004,14 @@ interface PendingEntry {
   data?: Uint8Array;
   /** Where to copy from instead. */
   copy?: { file: File; offset: number; size: number };
+  /**
+   * A clean ISO 9660 image written by `src/runtime/iso9660.ts`. `crc` and
+   * `uncompressedSize` come from a measuring pass over the same sources, so the
+   * local header can be complete before the data is streamed.
+   */
+  iso?: IsoImageInput;
+  /** A raw track dump, re-framed to 2048-byte sectors as it is streamed. */
+  raw?: { file: File; shape: RawIsoShape; sectors: number };
 }
 
 // 2024-01-01 00:00:00 — a fixed timestamp keeps rebuilt bundles byte-identical.
@@ -1022,6 +1084,17 @@ async function* zipChunks(entries: readonly PendingEntry[]): AsyncGenerator<Uint
       if (entry.data !== undefined) {
         yield entry.data;
         offset += entry.data.length;
+      }
+    } else if (entry.iso !== undefined || entry.raw !== undefined) {
+      // A generated image: streamed into the bundle as it is built, one chunk at
+      // a time, so neither this generator nor its caller ever holds the disc.
+      const chunks = entry.iso
+        ? iso9660Chunks(entry.iso)
+        : rawIsoToIsoChunks(fileSource(entry.raw!.file), entry.raw!.shape, entry.raw!.sectors);
+      for await (const chunk of chunks) {
+        yield chunk;
+        offset += chunk.length;
+        if (offset >= U32_MAX) throw new JsdosBuildError('bundle would be larger than 4 GB; not supported');
       }
     } else if (entry.copy) {
       let done = 0;
@@ -1125,6 +1198,149 @@ async function readZipEntryText(file: File, entry: ZipEntry): Promise<string | n
   }
 }
 
+/**
+ * The uncompressed bytes of one zip entry, in pieces of at most `COPY_CHUNK`: a
+ * stored entry is sliced straight out of the archive, a deflated one is inflated
+ * on the way through (fflate's streaming `Inflate`), so a 118 MB media file
+ * never exists whole in memory on the way onto the disc.
+ */
+async function* zipEntryChunks(
+  file: File,
+  entry: ZipEntry,
+  offset: number,
+  step?: (bytes: number) => void,
+): AsyncGenerator<Uint8Array, void, void> {
+  if (entry.method === 0) {
+    let done = 0;
+    while (done < entry.uncompressedSize) {
+      const chunk = await readSlice(file, offset + done, Math.min(COPY_CHUNK, entry.uncompressedSize - done));
+      if (chunk.length === 0) break;
+      done += chunk.length;
+      step?.(chunk.length);
+      yield chunk;
+    }
+    if (done !== entry.uncompressedSize) {
+      throw new JsdosBuildError(`${file.name}/${entry.name}: read ${done} of ${entry.uncompressedSize} stored bytes`);
+    }
+    return;
+  }
+  if (entry.method !== 8) {
+    throw new JsdosBuildError(`${file.name}/${entry.name}: cannot uncompress method ${entry.method}`);
+  }
+  const pending: Uint8Array[] = [];
+  let queued = 0;
+  const inflator = new Inflate((chunk) => {
+    pending.push(chunk);
+    queued += chunk.length;
+  });
+  let read = 0;
+  let written = 0;
+  while (read < entry.compressedSize) {
+    const chunk = await readSlice(file, offset + read, Math.min(COPY_CHUNK, entry.compressedSize - read));
+    if (chunk.length === 0) break;
+    read += chunk.length;
+    inflator.push(chunk, read >= entry.compressedSize);
+    while (queued >= COPY_CHUNK && pending.length > 0) {
+      const next = pending.shift()!;
+      queued -= next.length;
+      written += next.length;
+      step?.(next.length);
+      yield next;
+    }
+  }
+  for (const rest of pending) {
+    written += rest.length;
+    step?.(rest.length);
+    yield rest;
+  }
+  if (written !== entry.uncompressedSize) {
+    throw new JsdosBuildError(`${file.name}/${entry.name}: inflated ${written} of ${entry.uncompressedSize} bytes`);
+  }
+}
+
+/**
+ * One mount, one clean CD image: `d/DISC.IMG`. A zip of disc files is written as
+ * an ISO 9660 Level 1 volume; a raw track dump (Archive.org sells them as .bin)
+ * is re-framed sector by sector, which keeps the volume descriptor and the
+ * directory records the media check reads exactly as the disc has them. Two
+ * passes over the sources — one to measure (size + CRC, the ZIP local header is
+ * written before the data), one to stream — and no whole-file buffering.
+ */
+async function planIsoSource(
+  file: File,
+  folder: string,
+  label: string,
+  report: (done: number) => void,
+): Promise<PendingEntry[]> {
+  const entries = folderEntries(folder, ISO_IMAGE, new Set<string>());
+  const path = `${folder}/${ISO_IMAGE}`;
+  if (!file.name.toLowerCase().endsWith('.zip')) {
+    const source = fileSource(file);
+    const shape = await probeRawIso(source);
+    if (shape === null) {
+      throw new JsdosBuildError(
+        `${file.name} holds no ISO 9660 volume descriptor at any of the strides MODE1/2048, MODE2/2352, MODE1/2352 or MODE2/2336`,
+      );
+    }
+    const sectors = Math.min(shape.volumeSectors, shape.sectors);
+    const crc = new Crc32();
+    let done = 0;
+    for await (const chunk of rawIsoToIsoChunks(source, shape, sectors)) {
+      crc.update(chunk);
+      done += chunk.length;
+      report(done);
+    }
+    entries.push({
+      name: path,
+      method: 0,
+      crc: crc.value,
+      compressedSize: done,
+      uncompressedSize: done,
+      raw: { file, shape, sectors },
+    });
+    return entries;
+  }
+
+  const index = await readZipIndex(file);
+  let done = 0;
+  const step = (bytes: number): void => {
+    done += bytes;
+    report(done);
+  };
+  const files: IsoFileInput[] = [];
+  for (const entry of index) {
+    if (entry.isDirectory) continue;
+    if (entry.flags & 0x0001) throw new JsdosBuildError(`encrypted entries are not supported (${entry.name})`);
+    const entryPath = safeEntryPath(entry.name);
+    if (entryPath === null) continue; // traversal / absolute / drive-relative: not on the disc
+    const offset = await localDataOffset(file, entry);
+    files.push({
+      path: entryPath,
+      size: entry.uncompressedSize,
+      open: () => zipEntryChunks(file, entry, offset, step),
+    });
+  }
+  if (files.length === 0) throw new JsdosBuildError(`${file.name} has no files that could go on a disc`);
+  const input: IsoImageInput = { volumeId: label, files };
+  const measured = await measureIso9660(input); // pass 1: the CRC and the size, nothing held
+  if (measured.mangled.length > 0) {
+    // A Level 1 volume cannot carry what the archive holds; say so loudly, since
+    // the game will look for the name the *archive* had.
+    console.warn(
+      `iso9660: ${file.name} needed ${measured.mangled.length} name(s) rewritten for ISO 9660 Level 1, e.g. ${measured.mangled[0]!.from} -> ${measured.mangled[0]!.to}`,
+    );
+  }
+  entries.push({
+    name: path,
+    method: 0,
+    crc: measured.crc,
+    compressedSize: measured.bytes,
+    uncompressedSize: measured.bytes,
+    iso: input,
+  });
+  return entries;
+}
+
 /** A source file (zip or plain) planned into the drive folder of its mount. */
 async function planSource(
   file: File,
@@ -1132,7 +1348,11 @@ async function planSource(
   report: (done: number) => void,
   rename?: string,
   patches?: readonly { path: string; set: readonly { key: string; value: string }[] }[],
+  iso?: { folder: string; label: string },
 ): Promise<PendingEntry[]> {
+  if (iso !== undefined) {
+    return planIsoSource(file, iso.folder, iso.label, report);
+  }
   if (!file.name.toLowerCase().endsWith('.zip')) {
     // A plain file (an .exe, a .bin, an image) is stored as-is under the drive,
     // or under the recipe's 8.3-safe `as` name when it gives one.
@@ -1250,7 +1470,7 @@ export async function resolveBuildSpec(gameId: string, recipe: Recipe): Promise<
     spec.autoexec === undefined &&
     spec.writes === undefined &&
     spec.patches === undefined &&
-    spec.mounts.every((mount) => mount.as === undefined && mount.label === undefined)
+    spec.mounts.every((mount) => mount.as === undefined && mount.label === undefined && mount.isoFrom === undefined)
   ) {
     const probe = spec.mounts[0]!;
     if (probe.path === undefined) {
@@ -1280,12 +1500,13 @@ async function build(
   // image mount (D:) both come from the same zip, and copying 371 MB twice into
   // one bundle is how you get a 742 MB bundle that takes four minutes to boot.
   // An image mount whose source no folder mount packs (a lone .bin, renamed to
-  // 8.3-safe `as` form) is packed under its own drive.
-  const packedByFolderMount = new Set(
-    spec.mounts.filter((mount) => mount.iso === undefined).map((mount) => mount.source),
-  );
+  // 8.3-safe `as` form) is packed under its own drive. A mount that builds its
+  // own ISO (`isoFrom`) always consumes its source itself: the loose files and
+  // the image of them are different bytes, never a share.
+  const packsLoose = (mount: JsdosMount): boolean => mount.iso === undefined && mount.isoFrom === undefined;
+  const packedByFolderMount = new Set(spec.mounts.filter(packsLoose).map((mount) => mount.source));
   const packsOwnSource = (mount: JsdosMount): boolean =>
-    mount.iso === undefined || !packedByFolderMount.has(mount.source);
+    packsLoose(mount) || mount.isoFrom !== undefined || !packedByFolderMount.has(mount.source);
   const packedFrom = new Set<string>();
   const packBytes = spec.mounts
     .filter((mount) => packsOwnSource(mount) && !packedFrom.has(mount.source) && packedFrom.add(mount.source))
@@ -1298,7 +1519,8 @@ async function build(
       continue; // same download, already planned under its own drive folder
     }
     mountIndex += 1;
-    const label = `packing ${mount.source} (${mountIndex} of ${spec.mounts.length})`;
+    const isoMount = mount.isoFrom !== undefined;
+    const label = `${isoMount ? 'building the CD image from' : 'packing'} ${mount.source} (${mountIndex} of ${spec.mounts.length})`;
     const base = doneBytes;
     const fileSize = sizeOf(mount.source);
     const report = (done: number): void => {
@@ -1311,7 +1533,16 @@ async function build(
     } catch (err) {
       throw new JsdosBuildError(`source file ${mount.source} is missing (${String(err)})`);
     }
-    planned.push(...(await planSource(file, mount.drive.toLowerCase(), report, mount.as, spec.patches)));
+    planned.push(
+      ...(await planSource(
+        file,
+        mount.drive.toLowerCase(),
+        report,
+        mount.as,
+        isoMount ? undefined : spec.patches,
+        isoMount ? { folder: mount.isoFrom!, label: mount.label ?? 'RETRO DISC' } : undefined,
+      )),
+    );
     doneBytes += fileSize;
   }
   if (planned.length === 0) throw new JsdosBuildError('nothing to pack: every mount is an image inside another mount');

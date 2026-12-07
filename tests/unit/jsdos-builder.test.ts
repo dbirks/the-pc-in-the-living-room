@@ -951,12 +951,12 @@ describe('jsdosBuilder.build with the Win 3.1 builder keys', () => {
 // ---------------------------------------------------------------------------
 
 describe('Win 3.1 recipe specs', () => {
-  it('msb-solar-system puts Windows on C:, the labelled disc on D: and the swap on the RAM drive', () => {
+  it('msb-solar-system puts Windows on C:, a built CD image on D: and the swap on the RAM drive', () => {
     const spec = parseJsdosBuild(getRecipe('msb-solar-system')!.build);
     expect(autoexecLines(spec)).toEqual(
       expect.arrayContaining([
         'mount c c',
-        'mount d d -t cdrom -label MSBSOLAR',
+        'imgmount d d/DISC.IMG -t iso',
         'imgmount r -t ram -size 16384',
         'if exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app c:\\mskids\\msbsolar\\msbsolar.exe',
         'if not exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app d:\\setup',
@@ -966,8 +966,8 @@ describe('Win 3.1 recipe specs', () => {
     expect(spec.writes?.[0]?.path).toBe('c/W31APP.BAT');
   });
 
-  it('math-blaster-4-6 imgmounts the renamed disc image without needing quotes', () => {
+  it('math-blaster-46 re-frames the retail track dump into a built image, unquoted', () => {
     const spec = parseJsdosBuild(getRecipe('math-blaster-4-6')!.build);
-    expect(autoexecLines(spec)).toEqual(expect.arrayContaining(['mount c c', 'imgmount d d/MB46.BIN -t cdrom']));
+    expect(autoexecLines(spec)).toEqual(expect.arrayContaining(['mount c c', 'imgmount d d/DISC.IMG -t iso']));
   });
 });
