@@ -185,7 +185,18 @@ test('play a DOS game end to end: install, play, save, keep going', async () => 
   // The last thing the child saw is the comparison, whatever the counter had
   // reached by now (five spaces: the ones after "Keep playing" and after the
   // window came back count too).
-  const restored = await waitPainted(page, 'session 2, after "Keep going"');
+  const restored = await waitPainted(page, 'session 2, after "Keep going"').catch(async (error: Error) => {
+    // The console is the only witness of a black second session: hand it back.
+    const canvases = await page
+      .evaluate(() =>
+        [...document.querySelectorAll('.child-stage canvas')].map((c) => {
+          const r = c.getBoundingClientRect();
+          return `${(c as HTMLCanvasElement).width}x${(c as HTMLCanvasElement).height} @ ${r.width.toFixed(0)}x${r.height.toFixed(0)} vis=${getComputedStyle(c).visibility}`;
+        }).join(', '),
+      )
+      .catch(() => '?');
+    throw new Error(`${error.message}\ncanvases: ${canvases}\n--- page console (last 60) ---\n${trace.slice(-60).join('\n')}`);
+  });
   // The second session must paint on its own: js-dos 8.5.4 only resumes its
   // AudioContext (and with it the emulation loop) on the next document input, so
   // without the wake in src/runtime/jsdos.ts a child who taps "Keep going" stares

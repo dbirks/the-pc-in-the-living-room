@@ -387,6 +387,9 @@ function disarmAudioContext(): void {
  * frame-buffer check could not: js-dos holding a picture it never drew. */
 const WAKE_TIMES_MS = [250, 700, 1_500, 3_000, 6_000, 12_000, 30_000, 60_000];
 
+/** When `settle` wakes again after the first lit frame, in ms from that frame. */
+const SETTLE_WAKES_MS = [0, 400, 1_000, 2_000, 3_500];
+
 function wakeUntilPainted(wake: () => void, ci: CommandInterfaceLike, timeoutMs = 120_000): Promise<boolean> {
   return wakeAt(wake, ci, Date.now() + timeoutMs, Date.now() + 20_000);
 }
@@ -422,10 +425,16 @@ async function wakeAt(wake: () => void, ci: CommandInterfaceLike, until: number,
  * The emulator having a frame is not the child seeing it: js-dos sizes its canvas
  * (and draws the frame it holds) on the wake's `resize`. A frame that arrives just
  * after the last wake — a static restored screen sends no further frames — stayed
- * black for good (play-dos e2e, session 2), so wake twice more once it exists.
+ * black for good (play-dos e2e, session 2), so keep waking for a few seconds once
+ * it exists: two wakes 400 ms apart still left it black in about half the runs on
+ * a loaded machine (2026-12-08, swap full), so the tail now reaches 3.5 s.
  */
 async function settle(wake: () => void): Promise<true> {
-  for (const pauseMs of [0, 400]) {
+  console.debug('js-dos: first lit frame, settling the picture');
+  let previous = 0;
+  for (const atMs of SETTLE_WAKES_MS) {
+    const pauseMs = atMs - previous;
+    previous = atMs;
     if (pauseMs > 0) await new Promise((resolve) => window.setTimeout(resolve, pauseMs));
     wake();
   }
