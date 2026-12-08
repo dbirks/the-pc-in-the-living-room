@@ -73,7 +73,9 @@ The log is in `~/.cache/rl-work/final-checks.log`, a local file outside the repo
   reached the game (after *Keep playing*, Space still counts). *Keep going* shows the saved picture. The gate answers a
   wrong password and a burst of Enters with "That's not it. Try again." and a big Home. One unexplained stall (the
   counter stopped answering once, in the first session) did not come back in three tries. The white strip under the
-  test game is the fixture's own "save succeeded" bar, not an app bug.
+  test game is the fixture's own "save succeeded" bar, not an app bug. The parent area was re-walked the same day (shots 46–53): Library
+  empty and with a game, install progress ending on *On the kids' shelf*, Storage, Saves & backups, Diagnostics,
+  Settings; *Lock* returns to the shelf, and a typed `/admin/settings` while locked lands on the gate.
 
 **Known flakes, honestly stated:**
 
