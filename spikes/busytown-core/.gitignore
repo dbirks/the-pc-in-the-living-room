@@ -1,0 +1,11 @@
+build/
+emsdk/
+*.wasm
+*.jsdos
+work/
+shots/
+*.log
+*.com
+*.o
+out/
+profile/
