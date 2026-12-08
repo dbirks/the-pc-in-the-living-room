@@ -747,6 +747,12 @@ export const recipes: Recipe[] = [
     // Setup completes is measured, not assumed: see research/compatibility/
     // msb-ocean.json and docs/screenshots/msb-ocean/.
     //
+    // UPDATE 2026-12-08 (ocean-progress-save, C5): the save wall below was a FORM, not the disc.
+    // The licence only commits after NAME, Tab, AGE, Enter; then SAVE shows three boxes, a box
+    // click writes BD32101.{GVD,PAG,STR}, and after a full browser restart LOAD offers it and
+    // restores the licence (docs/screenshots/msb-ocean/888-890, 903-906). Everything below that
+    // says SAVE writes nothing is superseded by this.
+    //
     // WHERE IT STANDS AFTER ocean-c5 (2026-12-08, spikes/ocean-c5/README.md — the run,
     // the numbers, the byte-level evidence; the compat JSON carries the detail): the
     // cold launch is now walked end to end. `Keep going` -> ~100 s -> the disc's
@@ -906,9 +912,10 @@ export const recipes: Recipe[] = [
     },
     coverFrom: 'TheMagicSchoolBusExploresTheOcean',
     compat: {
-      level: 'C4',
+      level: 'C5',
       saves: 'native-fs',
-      summary: 'Plays after two Enters past a CD-audio message; its own Save still keeps no diver.',
+      summary:
+        'Plays past a CD-audio message; type a name, press Tab then Enter, Save and pick a box, and LOAD brings the diver back.',
     },
   },
   {
