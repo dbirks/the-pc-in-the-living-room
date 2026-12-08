@@ -24,6 +24,8 @@ the next round (§6).
 | `tctest.S` → `TCTEST.COM` (712 B) | the positive control: nine real INT 21h calls, each printed with its own result |
 | `mk-ctree.mjs` | builds the guest C: drive from files already on disk (no download): the OS zip + a real install's changes-zip + the recipe's VFW members + the driver + this spike's .COMs + the recipe's INI patches |
 | `spec-dos.json` / `spec-win.json` | the two bundle specs (DOS-only control run; the installed game with the disc as a generated ISO) |
+| `spec-inifix.json` | §7's control: the `[Media]` copy's *batch semantics*, C: only, markers between every line (~20 s) |
+| `spec-mfx3.json` | §7's Windows shape: a real install's overlay, the disc folder-mounted as `-t cdrom -label MSBSOLAR`, the recipe's own branch, markers, tracer before Windows and `TCDUMP` after |
 | `spec-tcd.json` / `spec-probe.json` | the two specs that produced the findings in §2 (the shell commands that bypass INT 21h; the handle-not-printing probe) |
 | `make.sh` | build → mk-ctree → both bundles |
 | `serve.mjs`, `player.html`, `run.mjs` | the harness: static server (port 8761), a js-dos host that captures `onStdout`, and the driver (screenshot → keys → wait for the batch's closing marker) |
@@ -159,7 +161,50 @@ it is one `build.patches` away (`{key: 'cmf1', value: 'd:\msbsolar\msbsolar.cmf'
 `c/MSKIDS/MSBSOLAR/MSBSOLAR.INI` — ADR 0021's mechanism, no new bytes). The trace must still say whether the
 game looks at that INI at all; do not ship the patch on the strength of this alone.
 
-## 7. How to run it again
+## 7. §6's `[Media]` swap: forced, verified inside the guest, and rejected (2026-12-07, solar-media)
+
+The disc's own `MSBSOLAR/SYSTEM/MSBSOLAR.INI` (1,255 B, sha1 `053e586ac014d313e43c51231220a6c835dfeffe`) was
+staged with the *existing* ADR 0021 mechanism — one `build.files[]` entry with `member:`, from this recipe's
+already-declared and digest-checked `SOLARSYS.zip`, no new bytes — at `c/INIFIX/MSBSOLAR.INI`, and copied over
+the installed INI at boot. Two shapes were run through the app (production build, `node server/serve.mjs
+--port 8761 --dir dist`, profile `~/.cache/rl-work/solar-media/p-solar`, install → Kids Setup by Enters → Home
+→ a new browser process → Keep going):
+
+| where the copy ran | did it land? | did the boot continue? | the game |
+| --- | --- | --- | --- |
+| `del` + `copy c:\inifix\msbsolar.ini c:\mskids\msbsolar\msbsolar.ini >nul` as two `[autoexec]` lines | **yes** — the changes ZIP's `c/MSKIDS/MSBSOLAR/MSBSOLAR.INI` became 1,255 B with the disc's ordering | **no.** `Z:\>` at 15 s after Keep going and byte-identical at 25/35/45/60/80/100/140 s (0.00 % over 125 s); a DOM Enter printed a second prompt line, so the shell was alive and the batch was over. The `if exist … c:\w31app …` written *after* the pair never ran (`70-autoexec-abort`, `71/72` idle pair, `73-autoexec-live-prompt`, `75-boot-15s`) | never launched |
+| one `if exist c:\mskids\msbsolar\msbsolar.exe copy c:\inifix\*.* c:\mskids\msbsolar\ >nul` inside `c:\W31APP.BAT`, right after the `c:\iniback` line | **yes** — same 1,255 B / disc ordering read back out of the changes ZIP (3,036,448 B) after Home | yes: Windows booted and the recipe's own game branch launched the title (`90-setup-page1`…`94-display-test`, 55.71 %) | **the same** 'Problem loading or finding files' — 6 colours, mean 59.1, white 19.7 %, 0.00 % of the picture over 110 s (`95-restart-20s`, `98-game-70s`, `101-dialog-with-disc-ini`) |
+
+**Conclusion: the swapped `[Media]` block is not the media check, and the copy is not shipped** — the recipe is
+byte-identical to how this round found it. Re-applying it is one `files[]` entry plus one `c:\W31APP.BAT` line,
+both quoted above, for the case where the trace says the game really does look at that INI.
+
+Three findings worth the next round's time, measured rather than reasoned:
+
+1. **Guest file surgery goes in `c:\W31APP.BAT`, never in `[autoexec]`.** In a DOS-only control bundle (C: only,
+   no cdrom, no RAM drive — `spec-inifix.json`) the very same `del` + `copy file file` pair ran and the batch
+   carried on printing its markers, with `dir` showing the 1,255-byte target; in the shipped guest the pair ran
+   and everything after it did not. The `copy <dir>\*.* <dir>\` form on a line of `c:\W31APP.BAT` is the shape
+   this emulator already executes silently at every boot (it is how `c:\iniback` is restored), and it is now
+   measured to leave the batch and the dialog intact. `spec-inifix.json` re-runs this control in ~20 s.
+2. **A recipe change needs a re-install.** `[autoexec]` and `c/W31APP.BAT` live *inside* the bundle, so
+   `pnpm build` + reload proves nothing about them; only the install wizard rebuilds it. Budget ~2 minutes —
+   the 140 MB source is re-fetched and re-verified, the whole install measured 108 s and 117 s here.
+3. **This box can kill this title's boot.** Twice a first `--phase play` after an install came up black with
+   `RuntimeError: null function` (7 colours, mean 0.6, no other console error) and both retries of the same
+   profile booted normally; `run.mjs` on the 145 MB spike bundles died at the disc mount with
+   `RuntimeError: unreachable` / `table index is out of bounds` while `free -g` still showed 7 GB available.
+   Retry once before believing a guest death — and note the ISO route has now aborted three workers.
+
+The INT 28h flush of §5 is still the next instrument and still unbuilt. `spec-mfx3.json` is the bundle to build
+the experiment on (C: from a real install's own changes ZIP + `INIFIX/MSBSOLAR.INI` + the tracer, D: as the
+recipe's *folder-mounted* labelled CD-ROM rather than an ISO, the recipe's `[autoexec]`, `echo` markers around
+each new line, `T21TRC` before Windows and `TCDUMP` after `c:\w31app` returns). `mk-ctree.mjs` now takes
+`CHANGES=<zip>` and `OUTDIR=<dir>` (so the tree can be rebuilt from a fresh install's overlay without touching
+this spike's cached copy), no longer bakes `PROGMAN.INI Shell=` in unless `PROGMAN_SHELL=1` — that shape is what
+killed the last Windows run — and always mirrors the recipe's `INIFIX` staging so the spike and the app agree.
+
+## 8. How to run it again
 
 ```bash
 cd spikes/solar-trace && ./make.sh                    # .COMs, c-tree.zip, out/trace-dos.jsdos, out/trace-win.jsdos

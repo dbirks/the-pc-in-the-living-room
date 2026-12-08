@@ -1,0 +1,19 @@
+{
+  "memsize": 16,
+  "mounts": [
+    {
+      "drive": "C",
+      "zip": "~/.cache/rl-work/solar-media/probe/probe-tree.zip"
+    }
+  ],
+  "autoexec": [
+    "echo P1",
+    "c:",
+    "cd \\",
+    "if exist c:\\mskids\\msbsolar\\msbsolar.exe copy c:\\inifix\\*.* c:\\mskids\\msbsolar\\ >nul",
+    "echo P2-after-copy",
+    "dir c:\\mskids\\msbsolar\\msbsolar.ini",
+    "if exist c:\\mskids\\msbsolar\\msbsolar.exe echo P3-branch-still-true",
+    "echo P4-DONE"
+  ]
+}

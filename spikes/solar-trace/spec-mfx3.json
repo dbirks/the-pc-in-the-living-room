@@ -1,0 +1,31 @@
+{
+  "memsize": 16,
+  "mounts": [
+    {
+      "drive": "C",
+      "zip": "~/.cache/rl-work/solar-media/work/c-tree.zip"
+    },
+    {
+      "drive": "D",
+      "zip": "~/retro-media/msb-solar-system/SOLARSYS.zip",
+      "type": "cdrom",
+      "label": "MSBSOLAR"
+    }
+  ],
+  "autoexec": [
+    "imgmount r -t ram -size 16384",
+    "echo M1-before-fix",
+    "if exist c:\\mskids\\msbsolar\\msbsolar.exe del c:\\mskids\\msbsolar\\msbsolar.ini",
+    "echo M2-after-del",
+    "if exist c:\\mskids\\msbsolar\\msbsolar.exe copy c:\\inifix\\msbsolar.ini c:\\mskids\\msbsolar\\msbsolar.ini >nul",
+    "echo M3-after-copy",
+    "dir c:\\mskids\\msbsolar\\msbsolar.ini",
+    "c:\\t21trc.com",
+    "echo M4-before-win",
+    "if exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app c:\\mskids\\msbsolar\\msbsolar.exe",
+    "echo M5-W31APP-RETURNED",
+    "type c:\\mskids\\msbsolar\\msbsolar.ini",
+    "c:\\tcdump",
+    "echo TRACEDONE"
+  ]
+}

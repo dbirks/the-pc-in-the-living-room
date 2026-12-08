@@ -41,7 +41,7 @@ const REPO = resolve(HERE, '../..');
 const WORK = expand(process.env.OUTDIR ?? '~/.cache/rl-work/solar-trace/work');
 const OUT = resolve(WORK, 'c-tree.zip');
 const OS_ZIP = expand('~/retro-media/_research/win31_nonshell.zip');
-const CHANGES = resolve(REPO, 'spikes/win31/out/msb-solar-system-changes.zip');
+const CHANGES = expand(process.env.CHANGES ?? resolve(REPO, 'spikes/win31/out/msb-solar-system-changes.zip'));
 const DISC = expand('~/retro-media/msb-solar-system/SOLARSYS.zip');
 const DRIVER = resolve(REPO, 'public/vendor/doslib/dboxmpi.drv');
 
@@ -136,7 +136,10 @@ if (disc) {
     put(`WINDOWS/SYSTEM/${f}`, b);
   }
   for (const f of VFW_WINDOWS) put(`WINDOWS/${f}`, disc[`MSBSOLAR/SYSTEM/${f}`]);
-  log(`vfw: ${VFW_MEMBERS.length + VFW_WINDOWS.length} members from ${DISC}`);
+  // The recipe now also stages the disc's own MSBSOLAR.INI at C:\INIFIX for the
+  // [Media] fix (see README §6/§8); mirror that here so the spike boots the same tree.
+  put('INIFIX/MSBSOLAR.INI', disc['MSBSOLAR/SYSTEM/MSBSOLAR.INI']);
+  log(`vfw: ${VFW_MEMBERS.length + VFW_WINDOWS.length} members from ${DISC} + INIFIX/MSBSOLAR.INI`);
 } else {
   log(`WARNING no disc at ${DISC}: pre-placed members not written`);
 }
@@ -167,7 +170,7 @@ put('iniback/WIN.INI', text(patchIni(latin1(entries['iniback/WIN.INI']), WIN_KEY
  * batch never returns to DOS and never reaches TCDUMP. With Shell=MSBSOLAR.EXE the
  * game IS the shell, so its exit takes PM and Windows down with it and the AUTOEXEC
  * continues. The failing call sequence is the guest's own either way. */
-{
+if (process.env.PROGMAN_SHELL === '1') {
   const ini = latin1(entries['WINDOWS/PROGMAN.INI']);
   const lines = ini.split(/\r?\n/);
   const at = lines.findIndex((l) => /^\s*\[settings\]\s*$/i.test(l));
@@ -202,7 +205,7 @@ const zipped = zipSync(ordered, { level: 6 });
 writeFileSync(OUT, zipped);
 log(`${OUT}: ${zipped.length} bytes, ${Object.keys(ordered).length} entries`);
 const check = (p) => log(`  ${p} ${entries[p] ? entries[p].length : 'MISSING'}`);
-for (const p of ['MSKIDS/MSBSOLAR/MSBSOLAR.EXE', 'MSKIDS/MSBSOLAR/MSBSOLAR.INI',
+for (const p of ['MSKIDS/MSBSOLAR/MSBSOLAR.EXE', 'MSKIDS/MSBSOLAR/MSBSOLAR.INI', 'INIFIX/MSBSOLAR.INI',
   'WINDOWS/SYSTEM/MSPAM.DLL', 'WINDOWS/DBOXMPI.DRV', 'WINDOWS/SYSTEM/MSVIDEO.DLL',
   'T21TRC.COM', 'TCDUMP.COM', 'W31APP.BAT']) check(p);
 log('iniback/SYSTEM.INI patches:');
