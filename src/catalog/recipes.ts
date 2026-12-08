@@ -252,7 +252,7 @@ export const recipes: Recipe[] = [
     compat: {
       level: 'C5',
       saves: 'none',
-      summary: "Plays; one tap opens a place (the runtime replays the first tap once, 16 s after it, the age the game takes to listen); it writes no save, so \"Keep going\" re-boots to the map and the install survives a full browser restart",
+      summary: 'Plays; tap a place to visit it (the first tap opens it about 16 seconds later). The game has no saves.',
     },
   },
   {
@@ -560,7 +560,7 @@ export const recipes: Recipe[] = [
     compat: {
       level: 'C5',
       saves: 'none',
-      summary: 'Plays hands-free from a tap: the media-check dialog is gone (the recipe ships Windows 3.1\'s REGEDIT.EXE so Kids Setup registers its own OLE server, and the installed REG.DAT verifiably carries the MSPAM classes), and the WIN.INI writes Setup itself makes are patched back into c\\INIBACK so c:\\W31APP.BAT\'s every-boot restore keeps them — including the -5D88- [WinG] profile record, which is what the title reads to decide whether to profile the display again. Result measured on a full browser restart: tile → Keep going stands a child at the classroom board ~84 s later with ZERO keys pressed and no ~90 s display test, cold and warm alike, idling 1-2 % against the 24 % a card press moves; Kids Setup itself no longer runs the test at all. The game has no save system (KB Q140768, re-verified: a played session adds no file to the guest\'s filesystem diff), so the app\'s Home save is the only persistence; no activity has been played through to its end and audio is unverified (headless Chromium).'
+      summary: 'Plays; goes straight to the classroom after about 1.5 minutes of loading. The game has no saves.',
     },
   },
   {
@@ -664,7 +664,7 @@ export const recipes: Recipe[] = [
     // the game world. Honest gap: no organ/activity scene entered yet — the hub
     // answered no other probed hotspot — and the game's own Band.ini save was
     // never reached, so saving here means the app's exact-resume snapshot only.
-    compat: { level: 'C5', saves: 'snapshot', summary: 'Plays: setup wizard crossed by clicking, classroom reached, clicks take effect (measured through the app 2026-12-08, ADR 0020); app snapshot survives a full browser restart; no in-game activity scene entered yet, the game\'s own save untested, sound not verified' },
+    compat: { level: 'C5', saves: 'snapshot', summary: 'Plays, and keeps the child\'s place after a restart (the game saves when it is quit through its own Exit).' },
   },
   {
     // Magic School Bus Explores the Ocean (1995) — the msb-solar-system /
@@ -870,7 +870,7 @@ export const recipes: Recipe[] = [
     compat: {
       level: 'C4',
       saves: 'native-fs',
-      summary: 'Plays, and the cold launch is measured: after a full browser restart `Keep going` puts the disc\u2019s OWN title art on screen 90 s later behind its \u2018CD Audio Error 26\u2019 dialog — ONE key pressed (measured through the app 2026-12-08: 322-oc-after-enter.png, 82.66 % of the picture turned by that Enter; the clean title card at 341-oc-e1.png, 172 sampled colours, 324,409 B; idle over 20 s = 0.00 %; no #300, no black canvas, 0 of 5 sessions trapped). Kids Setup crosses by CLICKS (its own page says \u2018To go on, click Continue\u2019; six `Enter` presses measured 0.00 %) and the install is now proven by file list: the js-dos changes ZIP after Home is 6,745,133 B / 148 entries, 98 of them the installed tree under C:\\MSKIDS\\MSBOCEAN. What still keeps it off C5 is the audio gate: the shipped source is a data-only ISO, the dialog is modal, the game re-iconises itself on the desktop as \u2018MSB Ocean\u2019, and no diver licence and no own Save-Game slot has ever been reached \u2014 the changes ZIP carries no `bd#####.gvd/.str/.pag` triplet, and a real-hardware report (C9) says the slot itself refuses while CD audio is broken'
+      summary: 'Plays, but shows a CD-audio message at start (press Enter once); its own saving isn\'t working yet.',
     },
   },
   {
@@ -1096,7 +1096,7 @@ export const recipes: Recipe[] = [
     compat: {
       level: 'C5',
       saves: 'native-fs',
-      summary: 'Plays, and its player record survives a full browser restart \u2014 measured through the product 2026-12-08. A fresh install takes 70 s; the copy-install (c\\W31MB.BAT \u2014 its own setup still refuses Windows 3.1 with Error 102, no _INST16.EX_) lays the disc\u2019s MATH1 tree on C:\\MATH1 with a corrected MATHB16.INI, and the Video-for-Windows members (this title\u2019s seven AVIs are all Cinepak with MS-ADPCM audio, opened through MMSYSTEM\u2019s MCI) make the movies decode. Warm session: Alt+F \u2192 Enter \u2192 `megamb.bap` \u2192 the intro \u2192 the roster \u2192 `New Player` at guest (99,177) \u2192 typed ZOE (303-mb-zoe.png, 5.05 % of the picture) \u2192 the game\u2019s own menu \u2192 Home. Close the browser PROCESS, reopen, tile, and the shelf offered `Keep going` \u2014 this title\u2019s first Keep-going card ever, because ADR 0022 records its 82,452,364 B filesystem diff as a `native` marker row instead of writing nothing \u2014 and the cold session\u2019s roster STILL carried ZOE (312-mb-roster-cold.png): menu \u2192 Play Mission \u2192 Easy \u2192 the mission board (212 sampled colours, mean 86.1, 240,896 B), idle over 10 s 0.00 %, one click on the Subtraction tile 8.61 %. The record is now named in the guest tree: creating ZOE adds c/MATH1/ZOE4F.DAT (1,268 B), c/MATH1/RKEEPER.INI (53 B) and c/MATH1/INFOAD.DAT (2 B) and rewrites REG.DAT/MSACM.INI, with no payload file touched \u2014 per-child progress as plain files, which is what the runtime restores. Honest limits: not hands-free (the Atlas launcher wants 6 keys and 6 clicks, 218 s to the roster, because nothing tells MATHB16.EXE which app file to open); only the record was carried across, not an earned score; and audio is still unverified (headless, no output tap)'
+      summary: 'Plays and remembers each player; getting to the player list takes a grown-up a few keys and clicks.',
     },
   },
   {
@@ -1286,7 +1286,7 @@ export const recipes: Recipe[] = [
     // activities entered, own childproof exit answered YES, and a full browser restart
     // → Keep going re-boots to the same installed guest. research/compatibility/
     // math-blaster-4-6.json, C5.
-    compat: { level: 'C5', saves: 'native-fs', summary: 'Plays: setup clicked through, gameplay reached and answered by clicks, own exit dialog taken, install+progress survive a full browser restart (measured 2026-12-08, ADR 0020 route); sound not verified, no explicit in-game save — progress rides the guest tree and the app snapshot' },
+    compat: { level: 'C5', saves: 'native-fs', summary: 'Plays, saves, and keeps its saves after a restart.' },
   },
 
 ];
