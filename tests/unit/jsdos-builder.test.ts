@@ -1201,4 +1201,77 @@ describe('Win 3.1 recipe specs', () => {
     const spec = parseJsdosBuild(getRecipe('math-blaster-4-6')!.build);
     expect(autoexecLines(spec)).toEqual(expect.arrayContaining(['mount c c', 'imgmount d d/DISC.IMG -t iso']));
   });
+
+  // win31-editions (2026-12-08): both titles moved to their Windows 3.1 editions, so
+  // each carries the ADR 0020 shape (Windows on C:, the driver packed at UPPERCASE
+  // c/WINDOWS/DBOXMPI.DRV, the [boot] mouse.drv patch, integration pointing) and
+  // differs only in how its disc reaches D:.
+  it('math-blaster-6-9 ships the Windows 3.1 re-master: raw track dump via isoFrom, copy-install launch', () => {
+    const recipe = getRecipe('math-blaster-6-9')!;
+    expect(recipe.platform).toBe('Win3.1');
+    expect(recipe.sources.find((s) => s.role === 'cd')).toMatchObject({
+      identifier: 'Math_Blaster_Age6-9_-_Windows95_Eng',
+      name: 'MB69.bin',
+      size: 177888816,
+      sha1: '9ef3be0ff69e76af28055882456a1907de677af1',
+    });
+    const spec = parseJsdosBuild(recipe.build);
+    expect(autoexecLines(spec)).toEqual(expect.arrayContaining([
+      'mount c c',
+      'imgmount d d/DISC.IMG -t iso',
+      'imgmount r -t ram -size 16384',
+      // The disc's installer refuses Windows 3.1 (Error 102, no _INST16.EX_), so the
+      // recipe copy-installs D:\MATH1 to C:\MATH1 itself in a batch (win31-editions2
+      // 2026-12-08) and one line in [autoexec] calls it.
+      'c:\\w31mb',
+    ]));
+    const mbWrites = recipe.build.writes as { path: string; text: string }[];
+    expect(mbWrites.map((w) => w.path)).toEqual(['c/W31APP.BAT', 'c/W31MB.BAT', 'c/MATHCFG/MATHB16.INI']);
+    const mbBat = mbWrites[1]!.text;
+    expect(mbBat).toContain('if exist c:\\math1\\mbedit16.exe goto ini');
+    // No xcopy: DOSBox-X has no internal XCOPY (external/FreeDOS only).
+    expect(mbBat).toContain('copy d:\\math1\\*.* c:\\math1\\');
+    expect(mbBat.toLowerCase()).not.toContain('xcopy');
+    expect(mbBat).toContain('c:\\w31app c:\\math1\\mathb16.exe');
+    // The INI the batch lays into C:\MATH1 and C:\WINDOWS: window at 0,0 on the
+    // guest's 640x480 desktop, and no QATEST development paths.
+    const mbIni = mbWrites[2]!.text;
+    expect(mbIni).toContain('left=0');
+    expect(mbIni).toContain('top=0');
+    expect(mbIni.toUpperCase()).not.toContain('QATEST');
+    expect(spec.files).toEqual([{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }]);
+    expect(spec.mouseEmulation).toBe('integration');
+    expect(spec.pointerForward).toBeUndefined();
+    expect(spec.patches?.[0]?.set).toEqual(expect.arrayContaining([
+      { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
+    ]));
+  });
+
+  it('dk-human-body ships the 1994 original: published ISO mounted as-is, C:\\BODY launch target', () => {
+    const recipe = getRecipe('dk-human-body')!;
+    expect(recipe.platform).toBe('Win3.1');
+    expect(recipe.sources.find((s) => s.role === 'cd')).toMatchObject({
+      identifier: 'DKMMTUHB',
+      name: 'DKMMTUHB.ISO',
+      size: 283084800,
+      sha1: '14670c505eda3ceed65056dddbf041df71c021cf',
+    });
+    const spec = parseJsdosBuild(recipe.build);
+    expect(autoexecLines(spec)).toEqual(expect.arrayContaining([
+      'mount c c',
+      'imgmount d d/DKMMTUHB.ISO -t cdrom',
+      'imgmount r -t ram -size 16384',
+      // The launch chord the disc's own Program Item Properties dictate (measured
+      // through the app 2026-12-08): C:\DKMM\BODY\body.exe with the `C:\` argument,
+      // and c/W31APP.BAT cds into C:\DKMM\BODY first because body.exe exits before it
+      // paints when started from any other working directory.
+      'if exist c:\\dkmm\\body\\body.exe c:\\w31app c:\\dkmm\\body\\body.exe c:\\',
+      'if not exist c:\\dkmm\\body\\body.exe c:\\w31app d:\\setup',
+    ]));
+    const w31app = (recipe.build['writes'] as { path: string; text: string }[])[0];
+    expect(w31app.path).toBe('c/W31APP.BAT');
+    expect(w31app.text).toContain('if exist c:\\dkmm\\body\\body.exe cd c:\\dkmm\\body');
+    expect(spec.files).toEqual([{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }]);
+    expect(spec.mouseEmulation).toBe('integration');
+  });
 });

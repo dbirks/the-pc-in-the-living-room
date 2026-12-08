@@ -1,5 +1,115 @@
 import type { Recipe } from './types';
 
+/**
+ * The Video-for-Windows + OLE 2.01 payload the two Music Pen titles (Ocean, Solar
+ * System) load, as `build.files[].member` entries (ADR 0021): one verified member
+ * of a zip recipe source each, packed into the guest's `C:\WINDOWS\SYSTEM` at
+ * install time. `spikes/win31-vfw/README.md` holds the measurement that picked them
+ * (the games' NE import tables + each disc's own SETUP.INF) and the donor records.
+ * UPPERCASE guest paths, as ADR 0020 §2 demands.
+ */
+const vfwFiles = (
+  source: string,
+  memberPrefix: string,
+  systemMembers: readonly string[],
+  windowsMembers: readonly string[] = [],
+) => [
+  ...systemMembers.map((name) => ({
+    source,
+    path: `c/WINDOWS/SYSTEM/${name}`,
+    member: `${memberPrefix}${name}`,
+  })),
+  ...windowsMembers.map((name) => ({
+    source,
+    path: `c/WINDOWS/${name}`,
+    member: `${memberPrefix}${name}`,
+  })),
+];
+
+/**
+ * Solar System's own copy of the runtime (its disc is the donor, so the files cost
+ * no extra download and match the versions its SETUP.INF names: msvideo 1.10.0.196,
+ * avifile 1.10.0.179, ir32 3.22.1.43, the OLE 2.1.100 set, WinG 1.0.0.37).
+ */
+const VFW_SOLAR_FILES = vfwFiles('SOLARSYS.zip', 'MSBSOLAR/SYSTEM/', [
+  'MSVIDEO.DLL',
+  'AVIFILE.DLL',
+  'MCIAVI.DRV',
+  'AVICAP.DLL',
+  'DISPDIB.DLL',
+  'COMPOBJ.DLL',
+  'STORAGE.DLL',
+  'OLE2.DLL',
+  'OLE2DISP.DLL',
+  'OLE2NLS.DLL',
+  'TYPELIB.DLL',
+  'MSACM.DLL',
+  'MSACM.DRV',
+  'ACMCMPRS.DLL',
+  'ICCVID.DRV',
+  'MSVIDC.DRV',
+  'MSRLE.DRV',
+  'IR32.DLL',
+  'IR21_R.DLL',
+  'INDEOV.DRV',
+  'WING32.DLL',
+], [
+  // Q108362 puts the Indeo configuration file in the Windows directory itself, and
+  // INDEOV.DRV reads it (`DRIVERS=IV31,RT21,YVU9`).
+  'INDEO.INI',
+]);
+
+/**
+ * Ocean's copy of the same runtime, from `win31-bloat.zip` — the donor already in
+ * this recipe for MCICDA.DRV (same item, so the install downloads nothing new).
+ * Its files are the Windows for Workgroups 3.11 multimedia set (msvideo
+ * 1.10.0.200, avifile 1.10.0.179, mciavi 1.10.0.181, ir32 3.22.1.43, iyvu9
+ * 1.0.11.1), which is 'Video for Windows 1.1 or greater' as the title words it.
+ * This donor carries no OLE 2.01 set — Ocean does not import it (its NE module
+ * table is KERNEL/USER/GDI/WIN87EM/MMSYSTEM/VER/TOOLHELP/MIDIDLL/BANDDLL, the last
+ * two being the disc's own dlls, found through the recipe's `path=d:\`).
+ */
+const VFW_OCEAN_FILES = vfwFiles('win31-bloat.zip', 'WINDOWS/SYSTEM/', [
+  'MSVIDEO.DLL',
+  'AVIFILE.DLL',
+  'MCIAVI.DRV',
+  'AVICAP.DLL',
+  'DISPDIB.DLL',
+  'COMPOBJ.DLL',
+  'MSACM.DLL',
+  'MSACM.DRV',
+  'ACMCMPRS.DLL',
+  'ICCVID.DRV',
+  'MSVIDC.DRV',
+  'MSRLE.DRV',
+  'IR32.DLL',
+  'IYVU9.DLL',
+]);
+
+/**
+ * The `[drivers]`/`[mci]` assignments a Video-for-Windows 1.1 run-time install
+ * writes (KB Q108362). `umbrella` registers the Indeo entries the way Intel's
+ * INDEOV.DRV + INDEO.INI want them (KB Q128231); the plain form points the YVU9 four
+ * cc straight at the codec dll, which is what a donor tree without the umbrella
+ * driver can honestly do.
+ */
+const VFW_INI_KEYS = (indeo: 'umbrella' | 'direct') => {
+  const shared = [
+    { key: 'VIDC.CVID', value: 'iccvid.drv', section: 'drivers' },
+    { key: 'VIDC.MSVC', value: 'msvidc.drv', section: 'drivers' },
+    { key: 'VIDC.MRLE', value: 'msrle.drv', section: 'drivers' },
+    { key: 'VIDC.IV32', value: 'ir32.dll', section: 'drivers' },
+    { key: 'AVIVideo', value: 'mciavi.drv', section: 'mci' },
+  ];
+  return indeo === 'umbrella'
+    ? [...shared,
+      { key: 'VIDC.IV31', value: 'indeov.drv', section: 'drivers' },
+      { key: 'VIDC.RT21', value: 'indeov.drv', section: 'drivers' },
+      { key: 'VIDC.YVU9', value: 'indeov.drv', section: 'drivers' }]
+    : [...shared, { key: 'VIDC.YVU9', value: 'iyvu9.dll', section: 'drivers' }];
+};
+
+
 /** Curated recipes for the target games. Filled in as each is verified (see research/compatibility/). */
 export const recipes: Recipe[] = [
   {
@@ -183,7 +293,20 @@ export const recipes: Recipe[] = [
       // The driver lands in C:\WINDOWS\ — UPPERCASE is the contract (ADR 0020 §2:
       // the extracted tree is case-sensitive at the directory level, and a
       // lowercase `c/windows/` arrives as a second directory Windows never finds).
-      files: [{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }],
+      //
+      // The `VFW_SOLAR` members below are the same ADR 0021 mechanism and no guess:
+      // MSBSOLAR.EXE statically imports COMPOBJ/STORAGE/OLE2 and MSPAM.DLL imports
+      // COMPOBJ/OLE2 (measured with `spikes/win31-vfw/lib.mjs`), and the disc's own
+      // `MSBSOLAR/SETUP/SETUP.INF` — [VfW Runtime]/[AVI Codecs]/[ACM Drivers]/[OLE2]/
+      // [WinG], read this round — installs exactly this set into \WINDOWS\SYSTEM.
+      // `win31_nonshell.zip` carries WinG 1.0 and MMSYSTEM but no Video for Windows
+      // and no OLE 2.01 at all, so the game's own DLLs cannot load before Setup has
+      // run. Packing them from the recipe's EXISTING SOLARSYS.zip source costs no
+      // extra download and lands them before the first launch.
+      files: [
+        { source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' },
+        ...VFW_SOLAR_FILES,
+      ],
       backend: 'dosboxX',
       memsize: 16,
       writes: [
@@ -199,7 +322,15 @@ export const recipes: Recipe[] = [
         // c:\windows\ at every start, so the setting cannot drift.
         { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
         { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
-      ] }],
+        // The Video-for-Windows registrations its own setup writes (KB Q108362),
+        // with the Indeo entries in the umbrella form this disc ships the umbrella
+        // driver for (KB Q128231, which names this title itself).
+        ...VFW_INI_KEYS('umbrella'),
+      ] }, {
+        path: 'c/INIBACK/WIN.INI',
+        // `[mci extensions] avi=AVIVideo`, the other half of Q108362's list.
+        set: [{ key: 'avi', value: 'AVIVideo', section: 'mci extensions' }],
+      }],
       autoexec: [
         'imgmount r -t ram -size 16384',
         'if exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app c:\\mskids\\msbsolar\\msbsolar.exe',
@@ -215,17 +346,19 @@ export const recipes: Recipe[] = [
       mouseEmulation: 'integration',
     },
     coverFrom: 'MSBSOLAR',
-    // Observed 2026-12-08 through this app on the ADR 0020 integration route:
-    // Kids Setup crossed end to end by trusted clicks (first time for this title),
-    // the installed group's game icon double-clicked into the game — which answers
-    // its media check with "Problem loading or finding files" (repack content
-    // mismatch, unchanged by the pointer route), the OK click takes, and a full
-    // browser restart → Keep going re-boots to the same installed state. research/
-    // compatibility/msb-solar-system.json, C3.
+    // Observed 2026-12-08 (win31-vfw) with the media runtime PRE-PLACED: install 139 s, bundle
+    // 145,318,564 B / 318 entries with every member verified in the bundle's own central directory
+    // (msvideo 118,752 = the 1.10.0.196 its SETUP.INF names, the COMPOBJ/STORAGE/OLE2 set MSPAM.DLL
+    // statically imports, Cinepak/MS Video 1/MS-RLE/Indeo R3.2+R2.1 with the INDEOV.DRV umbrella,
+    // WinG32), Kids Setup crossed again by clicks (55 2.67 %, 56 29.01 %, 57 29.6 %), Home saved, and
+    // a FULL BROWSER RESTART → Keep going still answers 'Problem loading or finding files. Please run
+    // Magic School Bus Setup again.' (docs/screenshots/msb-solar-system/59). So the missing-runtime
+    // explanation this title's notes carried for two rounds is now closed by measurement, and the live
+    // suspect is round 5's: the repack's own binaries. research/compatibility/msb-solar-system.json, C3.
     compat: {
       level: 'C3',
       saves: 'none',
-      summary: 'Setups and launches by clicking (ADR 0020 route, measured 2026-12-08), but the game stops at its own media-check error and never reaches gameplay; the repack\'s binaries are the standing blocker',
+      summary: 'Setups and launches by clicking, but the game still stops at its own media-check error even with the Video-for-Windows / OLE 2.01 / Indeo / WinG runtime it imports pre-placed and registered (measured 2026-12-08) — the missing-DLL explanation is closed, the repack content mismatch is the standing blocker',
     },
   },
   {
@@ -415,10 +548,19 @@ export const recipes: Recipe[] = [
       ],
       // UPPERCASE paths are the contract (ADR 0020 §2). MCICDA.DRV goes where
       // Win 3.1 looks for it: the SYSTEM subfolder of the Windows directory
-      // named by [boot] — c\WINDOWS\SYSTEM, the exact tree this zip boots.
+      // named by [boot] — c\WINDOWS\SYSTEM, the exact tree this zip boots — and so
+      // does the Video-for-Windows runtime the title asks for on a cold launch
+      // (`MSBOcean: Internal error #300 — Use Video for Windows 1.1 or greater`).
+      // The disc's own answer, D:\VFW\SETUP.EXE, dies here with 'Setup Unexpectedly
+      // Failed' (docs/screenshots/msb-ocean/46), and its VFW folder carries the files
+      // only as `KWAJ` cabinets (measured: every .DL_/.EX_/.IN_ starts `4B 57 41 4A`,
+      // spikes/win31-vfw/README.md §2), so the expanded set comes from the donor zip
+      // this recipe already fetches and digest-checks. 29 of the disc's 30 AVIs are
+      // `vids:iv32`, which is why IR32.DLL (Indeo R3.2) is in the list.
       files: [
         { source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' },
         { source: 'win31-bloat.zip', path: 'c/WINDOWS/SYSTEM/MCICDA.DRV', member: 'WINDOWS/SYSTEM/MCICDA.DRV' },
+        ...VFW_OCEAN_FILES,
       ],
       backend: 'dosboxX',
       memsize: 16,
@@ -454,7 +596,16 @@ export const recipes: Recipe[] = [
         // would add it back to [mci] if a future tree ever dropped it.
         { key: 'CDAudio', value: 'mcicda.drv', section: 'mci' },
         { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
-      ] }],
+        // The Video-for-Windows registrations KB Q108362 says a run-time install
+        // writes. The donor tree has no Intel INDEOV.DRV umbrella driver, so the
+        // YVU9 four cc points straight at its codec dll (see the note on
+        // VFW_INI_KEYS); `[386Enh] device=dva.386` is already in this tree.
+        ...VFW_INI_KEYS('direct'),
+      ] }, {
+        path: 'c/INIBACK/WIN.INI',
+        // `[mci extensions] avi=AVIVideo`, the other half of Q108362's list.
+        set: [{ key: 'avi', value: 'AVIVideo', section: 'mci extensions' }],
+      }],
       autoexec: ['imgmount r -t ram -size 16384', 'c:\\w31go'],
       // ADR 0020 integration route, like the other Win 3.1 titles: absolute
       // pointing through DOSBox-X's integration device; no relative keys —
@@ -466,10 +617,268 @@ export const recipes: Recipe[] = [
       level: 'C4',
       saves: 'native-fs',
       summary:
-        'Plays with broken sound: the MCICDA.DRV gate is closed (win31-bloat.zip fetched as a verified source, its one member packed by '
-        + 'build.files[].member) and Kids Setup now completes by clicking — the game boots, the beach answers clicks, the diver\'s-licence '
-        + 'screen takes a typed name and wrote its licence triplets; the data-only disc still dies with "CD Audio Error 26" before every '
-        + 'audio track and the bundled Video-for-Windows installer reports Setup Unexpectedly Failed (measured through the app 2026-12-08)',
+        'Plays with broken sound, and the cold-launch #300 is gone: the Video-for-Windows 1.1 runtime this title '
+        + 'probes at start-up (msvideo/avifile/mciavi + the msvc/cvid/mrle/iv32/yvu9 codecs, member-extracted from '
+        + 'the win31-bloat.zip the recipe already verifies, with the SYSTEM.INI/WIN.INI lines its own VFW\\SETUP.MST '
+        + 'writes) is now in C:\\WINDOWS\\SYSTEM, and after a full browser restart Keep going launches the game to '
+        + 'its "CD Audio Error 26" dialog instead of "Internal error #300 — Use Video for Windows 1.1 or greater" '
+        + '(measured 2026-12-08, docs/screenshots/msb-ocean/120). What still gates it is audio: the data-only ISO '
+        + 'has no Redbook track, and the disc\'s own KWAJ-compressed VfW installer still reports Setup Unexpectedly Failed',
+    },
+  },
+  {
+    // Math Blaster Ages 6-9, shipped as its WINDOWS 3.1 edition. The 1996 Mega Math
+    // Blaster disc is 32-bit only (C8 header forensics: every payload binary is
+    // PE32 apart from InstallShield stubs) and stalls on the Win98/v86 256-colour
+    // wall (ADR 0016). The 2001 'Ages 6-9' re-master is the same title in a form
+    // this route can play: MATH1\MATHB16.EXE is a native 16-bit Windows 3.1 binary
+    // (verified by header from the local mirror: NE, expectedWindowsVersion 0x030A,
+    // 519,920 B, 27 segments). The disc's SETUP.INI does say `16on16=Y`, but that is
+    // a leftover: its Setup.EXE ships no _INST16.EX_ and answers "Error 102" on a
+    // Windows 3.1 desktop (measured through the app 2026-12-08), so nothing is ever
+    // installed through it — see c\W31MB.BAT in `writes` for the copy-install that
+    // stands in, and research/compatibility/math-blaster-6-9.json for the evidence.
+    // The disc is a Toast-built Mac/PC hybrid volume (PVD created 2001-04-27)
+    // dumped as a loose MODE2/2352 track, so it mounts through `isoFrom`: the
+    // builder re-frames its sectors into a clean image and keeps the disc's own
+    // volume descriptor and label (`MB69`), so no `label` here.
+    // Same Windows 3.1 layout as msb-human-body / math-blaster-4-6 (ADR 0020):
+    // Windows on C: from `win31_nonshell.zip`, the driver packed at UPPERCASE
+    // c/WINDOWS/DBOXMPI.DRV, the [boot] mouse.drv patch, the paging file on a RAM
+    // drive, and integration pointing — no relative keys, because integration mode
+    // zeroes the mickey counters.
+    id: 'math-blaster-6-9',
+    title: 'Math Blaster Ages 6-9',
+    edition:
+      'Math Blaster Ages 6-9 — the 2001 Davidson re-master of Mega Math Blaster (1996), Windows 3.1 edition, via Archive.org Math_Blaster_Age6-9_-_Windows95_Eng',
+    year: 2001,
+    platform: 'Win3.1',
+    runtime: 'jsdos',
+    sources: [
+      {
+        identifier: 'Math_Blaster_Age6-9_-_Windows95_Eng',
+        name: 'MB69.bin',
+        size: 177888816,
+        sha1: '9ef3be0ff69e76af28055882456a1907de677af1',
+        role: 'cd',
+      },
+      {
+        identifier: 'emularity_win31',
+        name: 'win31_nonshell.zip',
+        size: 2799978,
+        sha1: '28a5a7afeb51f492cb47dd349a49ea8264e13272',
+        md5: '1a975bce9d353fc9456fb3312061cd90',
+        role: 'os',
+      },
+      {
+        // DOSBox-X's Windows 3.1 mouse driver, vendored from doslib (LGPL-2.1;
+        // public/vendor/doslib/SOURCE.md). Packed into the bundle at install time.
+        relayPath: '/vendor/doslib/dboxmpi.drv',
+        name: 'dboxmpi.drv',
+        size: 1470,
+        sha1: '1500f19f5cbfe15814c3c78c8c9701e78da834e8',
+        role: 'extra',
+      },
+    ],
+    build: {
+      mounts: [
+        { drive: 'C', source: 'win31_nonshell.zip' },
+        { drive: 'D', source: 'MB69.bin', isoFrom: 'd' },
+      ],
+      // UPPERCASE directory is part of the contract (ADR 0020 §2).
+      files: [{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }],
+      backend: 'dosboxX',
+      memsize: 16,
+      writes: [
+        {
+          path: 'c/W31APP.BAT',
+          text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
+        },
+        // The installer is dead on this route (Error 102: the disc ships
+        // _INST32I.EX_/_SETUP32.LIB and no _INST16.EX_, so SETUP.EXE has no 16-bit
+        // engine to load under Windows 3.1 — measured through the app 2026-12-08),
+        // so the recipe plays the part the installer would have played. The disc's
+        // `MATH1` folder is self-contained (SETUP.PKG lists exactly this payload
+        // set, 66 entries; the 16-bit engine is `mathb16.exe` + 11 DLLs + the
+        // 29.8 MB `MEGAMB.RES` resource), so copy-install is file copies:
+        //   * `copy d:\math1\*.* c:\math1\` — plain DOS built-ins only. DOSBox-X
+        //     has no internal XCOPY (its wiki lists XCOPY as an *external* command
+        //     from FreeDOS; https://github.com/joncampbell123/dosbox-x/wiki/
+        //     DOSBox%E2%80%90X%E2%80%99s-Supported-Commands), so the task's `xcopy`
+        //     suggestion is out and `copy`/`mkdir` it is.
+        //   * every file is copied, including the >1 MB AVIs: the engine is
+        //     Atlas/Davidson multimedia and the intro is `HIGHNOON.AVI` (8.3 MB) —
+        //     skipping them would trade a 1.9 MB copy for a likely hang, so the
+        //     ~39 MB goes to C: and rides the app's filesystem save once; the copy
+        //     is guarded by `if not exist c:\math1\mbedit16.exe`, so a run that
+        //     died mid-copy resumes rather than re-copies.
+        //   * MATHB16.INI is NOT copied from the disc: the shipped one puts the
+        //     640x480 `atMenu` frame at left=320/top=272 (off-screen on a 640x480
+        //     desktop) and points FileOpenDir/PATH at `C:\MATH1\QATEST\…`, a
+        //     development path that is not on the disc. Our own copy is written at
+        //     build time to `c\MATHCFG` and laid into both places a Win 3.x program
+        //     can look (its own directory and C:\WINDOWS) on every launch.
+        // The four `goto`s keep the flow flat: this repo's own msb-ocean recipe
+        // avoids nested `if` because of DOSBox's batch quirks, and a batch with
+        // labels is how that got done there.
+        {
+          path: 'c/W31MB.BAT',
+          text:
+            '@echo off\r\n'
+            + 'if exist c:\\math1\\mbedit16.exe goto ini\r\n'
+            + 'if not exist d:\\math1\\mathb16.exe goto setup\r\n'
+            + 'mkdir c:\\math1\r\n'
+            + 'copy d:\\math1\\*.* c:\\math1\\ >nul\r\n'
+            + 'if not exist c:\\math1\\mathb16.exe goto setup\r\n'
+            + ':ini\r\n'
+            + 'copy c:\\mathcfg\\mathb16.ini c:\\math1\\mathb16.ini >nul\r\n'
+            + 'copy c:\\mathcfg\\mathb16.ini c:\\windows\\mathb16.ini >nul\r\n'
+            + 'path c:\\math1;c:\\;c:\\windows\\;d:\\;c:\\math1\r\n'
+            + 'c:\\w31app c:\\math1\\mathb16.exe\r\n'
+            + 'goto end\r\n'
+            + ':setup\r\n'
+            + 'c:\\w31app d:\\setup\r\n'
+            + ':end\r\n',
+        },
+        // The corrected window/save configuration, every key the disc's own
+        // MATH1\\MATHB16.INI has (read off the mirror byte for byte), with the
+        // geometry and the two development paths changed and nothing else.
+        {
+          path: 'c/MATHCFG/MATHB16.INI',
+          text:
+            '[Window information]\r\n'
+            + 'left=0\r\ntop=0\r\nright=640\r\nbottom=480\r\n'
+            + 'FileOpenDir=C:\\MATH1\\\r\n'
+            + '\r\n[Math16]\r\n'
+            + ';DefaultBap=c:\\math1\\megamb.bap\r\n'
+            + '\r\n[Extensions]\r\n'
+            + 'Sound=Atsnd4.dll\r\nRecord=Rkeeper4.dll\r\nMidi=Atmidi.dll\r\n'
+            + '\r\n[Record]\r\n'
+            + 'PATH=C:\\MATH1\\\r\n'
+            + '\r\n[Sound]\r\n'
+            + 'Buffers=6\r\nBufferSize=4096\r\nPlayRate=22050\r\n'
+            + 'DiskFactor=5\r\nMixCount=1\r\n'
+            + '\r\n[Midi]\r\n'
+            + 'PATH=C:\\MATH1\\\r\n',
+        },
+      ],
+      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [
+        { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
+        { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
+      ] }],
+      autoexec: [
+        'imgmount r -t ram -size 16384',
+        // One line, because the decision tree (copy on first boot, launch after,
+        // fall back to the disc's setup if the copy cannot be done) is too long for
+        // a bare `[autoexec]` sequence and lives in c\W31MB.BAT instead.
+        'c:\\w31mb',
+      ],
+      // ADR 0020 integration route; no relative keys (integration zeroes mickeys).
+      mouseEmulation: 'integration',
+    },
+    compat: {
+      level: 'C2',
+      saves: 'unknown',
+      summary: 'Edition switched to the Windows 3.1 re-master and installed through this app (178 MB disc + Windows tree, sha1-verified, boots Windows 3.1 and mounts the disc), but it does not play yet: the disc\'s own setup refuses Windows 3.1 with "Setup Initialization Error… Error 102", and running MATH1\\MATHB16.EXE off the read-only disc opens the Atlas "atMenu" frame at its shipped off-screen position (0 % of the picture moving against idle). Next step: copy the disc\'s self-contained MATH1 folder to C:\\MATH1 at first boot and ship a corrected MATHB16.INI (left=0/top=0, FileOpenDir/PATH=C:\\MATH1\\). The Win98/v86 evidence for the 1996 Mega disc is kept as history in research/compatibility/math-blaster-6-9.json',
+    },
+  },
+  {
+    // The DK human-body title, shipped as the 1994 original — The Ultimate Human
+    // Body v1.0. The goal named no edition; this is the one with a 16-bit Windows
+    // 3.1 player (DKCODE\BODY.EXE, 750,272 B, NE, expectedWindowsVersion 0x030A,
+    // verified by header from the local mirror), so it fits the route that already
+    // plays by clicks (ADR 0020). The 1996/97 '2.0' and 'My Amazing Human Body'
+    // editions are PE32 Win9x-only and stay blocked on the v86 256-colour wall
+    // (ADR 0016); their evidence is kept in the compat JSON.
+    // The disc is a clean MODE1/2048 ISO 9660 image (volume `DKMMTUHB`, PVD created
+    // 1994-08-09, app id 'THE ULTIMATE HUMAN BODY - FINAL VERSION 1.0'), so it is
+    // imgmounted as downloaded — no `label`, the image carries its own, and the
+    // game reads its picture/sound folders (GLB*/SMB*/EMG*) straight off D:.
+    // Setup is DK's own Microsoft-Multimedia-Publishing installer: root SETUP.EXE,
+    // which Express-installs to C:\DKMM\BODY (the script's `DEST$ = "C:\BODY"` is
+    // the Custom default; the installed tree measured through the app carries
+    // c/DKMM/BODY/BODY.EXE) and creates a Program Manager item for BODY.EXE. Runtime
+    // needs read off the disc: the setup offers MSACM.DRV + MSADPCM.ACM (in DKCODE\)
+    // for its .WAV narration and installs them into C:\WINDOWS\SYSTEM itself; the
+    // 1994 README says the pictures are 256-colour and the guest carries
+    // SVGA256.DRV, so no QuickTime/WinG is involved (the root has no .MOV files).
+    id: 'dk-human-body',
+    title: 'The Ultimate Human Body',
+    edition:
+      'The Ultimate Human Body v1.0 (Dorling Kindersley Multimedia, 1994), Windows 3.1 edition, via Archive.org DKMMTUHB',
+    year: 1994,
+    platform: 'Win3.1',
+    runtime: 'jsdos',
+    sources: [
+      {
+        identifier: 'DKMMTUHB',
+        name: 'DKMMTUHB.ISO',
+        size: 283084800,
+        sha1: '14670c505eda3ceed65056dddbf041df71c021cf',
+        role: 'cd',
+      },
+      {
+        identifier: 'emularity_win31',
+        name: 'win31_nonshell.zip',
+        size: 2799978,
+        sha1: '28a5a7afeb51f492cb47dd349a49ea8264e13272',
+        md5: '1a975bce9d353fc9456fb3312061cd90',
+        role: 'os',
+      },
+      {
+        // DOSBox-X's Windows 3.1 mouse driver (LGPL-2.1, vendored; ADR 0020).
+        relayPath: '/vendor/doslib/dboxmpi.drv',
+        name: 'dboxmpi.drv',
+        size: 1470,
+        sha1: '1500f19f5cbfe15814c3c78c8c9701e78da834e8',
+        role: 'extra',
+      },
+    ],
+    build: {
+      mounts: [
+        { drive: 'C', source: 'win31_nonshell.zip' },
+        { drive: 'D', source: 'DKMMTUHB.ISO', iso: 'd/DKMMTUHB.ISO' },
+      ],
+      files: [{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }],
+      backend: 'dosboxX',
+      memsize: 16,
+      writes: [
+        {
+          // Same contract as msb-human-body / math-blaster-4-6, with one DK-specific
+          // line: the Program Item Properties the disc's own setup writes carry
+          // `Command Line: C:\DKMM\BODY\body.exe C:\` and `Working Directory:
+          // C:\DKMM\BODY` (measured through the app 2026-12-08,
+          // docs/screenshots/dk-human-body/91-item-properties.png), and BODY.EXE
+          // started without that working directory exits before it paints — which is
+          // exactly what a cold launch did before this line existed (88/89: Windows
+          // came up with Program Manager minimised and no game window). So the batch
+          // cds into the install directory before handing the app to WIN.
+          path: 'c/W31APP.BAT',
+          text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\r\nif exist c:\\dkmm\\body\\body.exe cd c:\\dkmm\\body\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
+        },
+      ],
+      patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [
+        { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
+        { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
+      ] }],
+      autoexec: [
+        'imgmount r -t ram -size 16384',
+        // The destination the title's own Express installation really uses is
+        // C:\DKMM\BODY, read out of the installed guest tree (the js-dos changes
+        // zip listed `c/DKMM/BODY/BODY.EXE` plus C:\WINDOWS\BODY.INI and
+        // C:\WINDOWS\SYSTEM\MSACM.DRV, 1,839,907 B of changes, 2026-12-08). The
+        // setup script's `DEST$ = "C:\BODY"` is only the Custom-installation
+        // default — Express roots it under the publisher folder DKMM. The `c:\` tail
+        // is the argument the disc's own Program Manager item passes.
+        'if exist c:\\dkmm\\body\\body.exe c:\\w31app c:\\dkmm\\body\\body.exe c:\\',
+        'if not exist c:\\dkmm\\body\\body.exe c:\\w31app d:\\setup',
+      ],
+      mouseEmulation: 'integration',
+    },
+    compat: {
+      level: 'C4',
+      saves: 'unknown',
+      summary: 'Plays: the 1994 disc installs by clicking (welcome → Express installation → "Okay to install new system software?" Yes → Setup Complete → Restart Windows), the DK Multimedia group appears, the title opens in 256 colours and answers clicks (Muscular System page, 36–53 % of the picture changed per click against 0 % idle, measured through the app 2026-12-08). The install rides the app\'s filesystem save (1.8 MB of changes: C:\\DKMM\\BODY\\BODY.EXE, C:\\WINDOWS\\BODY.INI, MSACM.DRV) and came back on the next cold boot with its group intact; the launch chord had to be corrected to the working directory the disc\'s own Program Item Properties demand (cd C:\\DKMM\\BODY, argument C:\\), so re-measure the cold launch. The title offers no per-child save at all (a browsing reference product); what persists is the install itself, carried by the app\'s js-dos filesystem save. Sound not verified; `Keep going` was flaky in this round (one black resume canvas with a wasm `RuntimeError: unreachable`, a later one restored the installed guest)',
     },
   },
   {
@@ -562,6 +971,7 @@ export const recipes: Recipe[] = [
     // math-blaster-4-6.json, C5.
     compat: { level: 'C5', saves: 'native-fs', summary: 'Plays: setup clicked through, gameplay reached and answered by clicks, own exit dialog taken, install+progress survive a full browser restart (measured 2026-12-08, ADR 0020 route); sound not verified, no explicit in-game save — progress rides the guest tree and the app snapshot' },
   },
+
 ];
 
 export function getRecipe(id: string): Recipe | undefined {

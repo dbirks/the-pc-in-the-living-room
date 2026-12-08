@@ -1,0 +1,12 @@
+# spikes/win31-vfw is a spike: code and notes are committed, nothing extracted
+# from a disc or an archive ever is.
+*.dll
+*.drv
+*.exe
+*.bin
+*.iso
+*.zip
+*.png
+out/
+media/
+extracted/
