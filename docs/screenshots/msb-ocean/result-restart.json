@@ -2,65 +2,100 @@
   "game": "msb-ocean",
   "phase": "restart",
   "steps": [
-    "page-click 300,712",
-    "page-click 300,712",
-    "changed 360-oc-desktop→361-oc-restored: 0.07%",
-    "page-click 640,464",
-    "changed 361-oc-restored→362-oc-after-ok: 13.61%",
-    "changed 362-oc-after-ok→363-oc-scene: 0%",
-    "page-click 640,400",
-    "changed 363-oc-scene→364-oc-input: 0.05%"
+    "key Enter",
+    "key Enter",
+    "changed 500-oc-boot→501-oc-hub: 83.03%",
+    "click 269,225 → page 555,375 (the bus -> the diver's licence screen)",
+    "click 416,163 → page 800,272 (the NAME field)",
+    "key Backspace",
+    "key Backspace",
+    "key Backspace",
+    "key Backspace",
+    "key Backspace",
+    "key Backspace",
+    "key Backspace",
+    "key Backspace",
+    "type zoe",
+    "key Tab",
+    "type 8",
+    "changed 502-oc-licence→503-oc-name-tab: 2.31%",
+    "click 439,307 → page 838,512 (the Face button (choose a diver face, completing the licence))",
+    "changed 503-oc-name-tab→504-oc-face: 0.07%",
+    "click 436,370 → page 833,617 (the game's own SAVE button)",
+    "changed 504-oc-face→505-oc-saved: 0.07%",
+    "click 368,370 → page 720,617 (LOAD)",
+    "changed 505-oc-saved→506-oc-load: 0.1%"
   ],
   "shots": [
     {
-      "name": "360-oc-desktop",
-      "desc": "60 s after Keep going: Windows desktop with the game's own icon, minimised by its start-up audio error",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/360-oc-desktop.png",
-      "secs": 65,
-      "bytes": 9807,
-      "colors": 23,
-      "mean": 162.3,
-      "white": 0.2
-    },
-    {
-      "name": "361-oc-restored",
-      "desc": "20 s after the double-click",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/361-oc-restored.png",
-      "secs": 86,
-      "bytes": 9681,
-      "colors": 23,
-      "mean": 162.4,
-      "white": 0.2
-    },
-    {
-      "name": "362-oc-after-ok",
-      "desc": "after OK",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/362-oc-after-ok.png",
-      "secs": 101,
-      "bytes": 11708,
-      "colors": 23,
-      "mean": 164.4,
-      "white": 10.5
-    },
-    {
-      "name": "363-oc-scene",
-      "desc": "25 s later: the disc's own opening / beach",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/363-oc-scene.png",
-      "secs": 126,
-      "bytes": 11708,
-      "colors": 23,
-      "mean": 164.4,
-      "white": 10.5
-    },
-    {
-      "name": "364-oc-input",
-      "desc": "20 s after that click",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/364-oc-input.png",
-      "secs": 147,
+      "name": "500-oc-boot",
+      "desc": "100 s after Keep going",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/500-oc-boot.png",
+      "secs": 105,
       "bytes": 11721,
       "colors": 23,
       "mean": 164.4,
       "white": 10.4
+    },
+    {
+      "name": "501-oc-hub",
+      "desc": "the beach hub",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/501-oc-hub.png",
+      "secs": 171,
+      "bytes": 267421,
+      "colors": 190,
+      "mean": 140.2,
+      "white": 0.8
+    },
+    {
+      "name": "502-oc-licence",
+      "desc": "the diver's licence screen",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/502-oc-licence.png",
+      "secs": 196,
+      "bytes": 137076,
+      "colors": 125,
+      "mean": 80.3,
+      "white": 0.1
+    },
+    {
+      "name": "503-oc-name-tab",
+      "desc": "name typed, Tab, age typed",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/503-oc-name-tab.png",
+      "secs": 209,
+      "bytes": 137300,
+      "colors": 126,
+      "mean": 84.1,
+      "white": 2.2
+    },
+    {
+      "name": "504-oc-face",
+      "desc": "after Face",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/504-oc-face.png",
+      "secs": 221,
+      "bytes": 137402,
+      "colors": 126,
+      "mean": 84.1,
+      "white": 2.2
+    },
+    {
+      "name": "505-oc-saved",
+      "desc": "25 s after SAVE — does the LOAD padlock lift?",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/505-oc-saved.png",
+      "secs": 246,
+      "bytes": 137316,
+      "colors": 126,
+      "mean": 84.1,
+      "white": 2.2
+    },
+    {
+      "name": "506-oc-load",
+      "desc": "after LOAD",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/506-oc-load.png",
+      "secs": 267,
+      "bytes": 137242,
+      "colors": 126,
+      "mean": 84.1,
+      "white": 2.1
     }
   ],
   "errors": [],
@@ -68,13 +103,13 @@
   "notes": [
     "ready overlay: keep-going"
   ],
-  "at": "2026-12-08T14:16:18.936Z",
+  "at": "2026-12-08T17:06:03.401Z",
   "pageerrors": [],
-  "tapAt": "2026-12-08T14:16:20.901Z",
+  "tapAt": "2026-12-08T17:06:05.438Z",
   "traps": 0,
   "counters": {
-    "keys": 0,
-    "clicks": 4,
+    "keys": 11,
+    "clicks": 5,
     "pauseCards": 0
   }
 }

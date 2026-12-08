@@ -8,14 +8,14 @@
     "retries": 0,
     "done": true,
     "card": "Ready!Show to kidsUntil you press this, the child’s shelf stays empty.Test playBack to library",
-    "seconds": 241
+    "seconds": 203
   },
   "notes": [
     "storage persist: {\"before\":false,\"granted\":false,\"after\":false}",
     "approved: true"
   ],
   "blockAudio": false,
-  "at": "2026-12-08T13:42:08.188Z",
+  "at": "2026-12-08T15:55:23.254Z",
   "pageerrors": [],
   "traps": 0,
   "counters": {

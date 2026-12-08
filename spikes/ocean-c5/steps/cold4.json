@@ -1,0 +1,18 @@
+[
+  {"wait": 100000},
+  {"shot": "440-oc-cold", "desc": "100 s after Keep going"},
+  {"key": "Enter", "desc": "dismiss the disc's CD Audio Error 26 dialog"},
+  {"wait": 20000},
+  {"shot": "441-oc-desktop", "desc": "the desktop; the game sits minimised as its own icon"},
+  {"changed": ["440-oc-cold", "441-oc-desktop"]},
+  {"page": [296, 706], "desc": "double-click part 1 on the MSB Ocean icon"},
+  {"page": [296, 706], "desc": "double-click part 2 (~250 ms later) = restore the game"},
+  {"wait": 25000},
+  {"shot": "442-oc-dbl", "desc": "25 s after the double-click"},
+  {"changed": ["441-oc-desktop", "442-oc-dbl"]},
+  {"page": [170, 706], "desc": "double-click the Program Manager icon (part 1)"},
+  {"page": [170, 706], "desc": "part 2: bring Program Manager to the front"},
+  {"wait": 8000},
+  {"shot": "443-oc-progman", "desc": "Program Manager in front"},
+  {"changed": ["442-oc-dbl", "443-oc-progman"]}
+]

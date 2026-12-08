@@ -1,0 +1,11 @@
+[
+  {"wait": 100000},
+  {"shot": "420-oc-cold", "desc": "100 s after Keep going"},
+  {"key": "Enter", "desc": "dismiss the disc's CD Audio Error 26 dialog"},
+  {"wait": 20000},
+  {"shot": "421-oc-e1", "desc": "20 s after Enter"},
+  {"changed": ["420-oc-cold", "421-oc-e1"]},
+  {"wait": 25000},
+  {"shot": "422-oc-later", "desc": "45 s after Enter, nothing pressed"},
+  {"changed": ["421-oc-e1", "422-oc-later"]}
+]

@@ -1,0 +1,18 @@
+[
+  {"wait": 100000},
+  {"shot": "450-oc-cold", "desc": "100 s after Keep going: desktop, the game minimised as its own icon"},
+  {"key": "Enter", "desc": "restore the selected desktop icon = the game's own window (with its audio dialog)"},
+  {"wait": 30000},
+  {"shot": "451-oc-r30", "desc": "30 s after the restore"},
+  {"changed": ["450-oc-cold", "451-oc-r30"]},
+  {"wait": 60000},
+  {"shot": "452-oc-r90", "desc": "90 s after the restore"},
+  {"changed": ["451-oc-r30", "452-oc-r90"]},
+  {"wait": 90000},
+  {"shot": "453-oc-r180", "desc": "180 s after the restore — the long watch round 8 asked for"},
+  {"changed": ["452-oc-r90", "453-oc-r180"]},
+  {"key": "Enter", "desc": "OK on the CD Audio Error 26 dialog if it is up"},
+  {"wait": 30000},
+  {"shot": "454-oc-after-e", "desc": "30 s after that Enter"},
+  {"changed": ["453-oc-r180", "454-oc-after-e"]}
+]

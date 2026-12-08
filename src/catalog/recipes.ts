@@ -746,6 +746,26 @@ export const recipes: Recipe[] = [
     // gate is a driver and a disc in the drive, and both are here now. Whether
     // Setup completes is measured, not assumed: see research/compatibility/
     // msb-ocean.json and docs/screenshots/msb-ocean/.
+    //
+    // WHERE IT STANDS AFTER ocean-c5 (2026-12-08, spikes/ocean-c5/README.md — the run,
+    // the numbers, the byte-level evidence; the compat JSON carries the detail): the
+    // cold launch is now walked end to end. `Keep going` -> ~100 s -> the disc's
+    // `CD Audio Error 26` over the desktop -> Enter (the game is left MINIMISED to its
+    // own desktop icon, because the disc's band.ini says `minimize=1`) -> Enter again
+    // (Program Manager's default action on the still-selected icon) -> the BEACH HUB,
+    // 83.03 % of the picture -> ONE click on the bus at guest (269,225) -> the DIVER'S
+    // LICENCE, where NAME and AGE take keystrokes and Face changes the portrait. Its
+    // SAVE button then moves 0.07 % of the picture, the LOAD padlock stays drawn, and
+    // the changes ZIP gains no `bd#####.PAG` and leaves the six disc-shipped
+    // `BD323xx` files at 500 B + 10 B — i.e. the C9 real-hardware report reproduced in
+    // the emulator: a diver can be created, never placed. So: C4, no save, nothing
+    // shipped by that round. NEXT, in order, and the first one costs no bytes: ship
+    // `syscaps=0` (and `minimize=0`) for the game's own band.ini as a `writes` template
+    // with a `copy /y` line in c\W31GO.BAT before msbsea starts — `syscaps=2` is the
+    // DISC's value (the guest's BAND.INI differs from `MSBOCEAN/BAND.IN_` only in the
+    // pid SETUP rewrote), so it is a promise the installer never probed; then blank the
+    // guest's `[mci] CDAudio=` line and see whether msbsea takes its silent `No CD
+    // Audio device found.` branch instead of Error 26.
     id: 'msb-ocean',
     title: 'Magic School Bus: Ocean',
     edition:
@@ -870,7 +890,7 @@ export const recipes: Recipe[] = [
     compat: {
       level: 'C4',
       saves: 'native-fs',
-      summary: 'Plays, but shows a CD-audio message at start (press Enter once); its own saving isn\'t working yet.',
+      summary: 'Plays after two Enters past a CD-audio message; its own Save still keeps no diver.',
     },
   },
   {

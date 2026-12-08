@@ -1,0 +1,20 @@
+{
+  "game": "msb-ocean",
+  "phase": "member",
+  "at": "2026-12-08T16:48:38.478Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "_opfs_games_msb-ocean_bundle_game.jsdos.changes :: c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.GVD 10 B (method 0)"
+  ],
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  },
+  "failure": "Error: member 'c/windows/microsoft.grp' not found"
+}

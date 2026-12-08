@@ -1,0 +1,22 @@
+[
+  {"wait": 100000},
+  {"shot": "430-oc-cold", "desc": "100 s after Keep going: desktop + the disc's audio dialog"},
+  {"key": "Enter", "desc": "dismiss CD Audio Error 26 (default button)"},
+  {"wait": 18000},
+  {"shot": "431-oc-iconised", "desc": "after Enter: the game sits as a desktop icon"},
+  {"changed": ["430-oc-cold", "431-oc-iconised"]},
+  {"page": [296, 712], "desc": "single click on the MSB Ocean desktop icon (selects it)"},
+  {"wait": 3000},
+  {"shot": "432-oc-selected", "desc": "icon selected"},
+  {"key": "Enter", "desc": "Program Manager's default action on the selected icon = restore the game"},
+  {"wait": 25000},
+  {"shot": "433-oc-restored", "desc": "25 s after Enter on the selected icon"},
+  {"changed": ["432-oc-selected", "433-oc-restored"]},
+  {"wait": 20000},
+  {"shot": "434-oc-after", "desc": "45 s after the restore"},
+  {"changed": ["433-oc-restored", "434-oc-after"]},
+  {"page": [641, 464], "desc": "OK if an audio dialog came up with the window"},
+  {"wait": 20000},
+  {"shot": "435-oc-ok", "desc": "after that OK"},
+  {"changed": ["434-oc-after", "435-oc-ok"]}
+]

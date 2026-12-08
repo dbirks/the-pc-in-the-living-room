@@ -1,0 +1,22 @@
+[
+  {"wait": 100000},
+  {"shot": "490-oc-boot", "desc": "100 s after Keep going"},
+  {"key": "Enter", "desc": "dismiss CD Audio Error 26; the game is left minimised as a desktop icon"},
+  {"wait": 18000},
+  {"shot": "491-oc-desktop", "desc": "the desktop, before touching Program Manager"},
+  {"page": [170, 706], "desc": "Program Manager icon, double-click part 1"},
+  {"page": [170, 706], "desc": "part 2 (~200 ms later)"},
+  {"wait": 10000},
+  {"shot": "492-oc-pm", "desc": "Program Manager in front"},
+  {"changed": ["491-oc-desktop", "492-oc-pm"]},
+  {"page": [315, 153], "desc": "first guess at the group's second item (Bus Stop Utility)"},
+  {"wait": 12000},
+  {"shot": "493-oc-item2", "desc": "after that click"},
+  {"page": [315, 153], "desc": "same point again = the double-click that opens it"},
+  {"wait": 20000},
+  {"shot": "494-oc-utility", "desc": "20 s later: the Bus Stop Utility, if that was it"},
+  {"changed": ["493-oc-item2", "494-oc-utility"]},
+  {"key": "Alt+F4", "desc": "close whatever utility is up"},
+  {"wait": 8000},
+  {"shot": "495-oc-closed", "desc": "after closing it"}
+]
