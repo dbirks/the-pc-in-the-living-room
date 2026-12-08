@@ -1,0 +1,7 @@
+*.com
+*.o
+work/
+out/
+shots/
+*.log
+*.jsdos
