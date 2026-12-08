@@ -1,6 +1,6 @@
 # Completion report: Retro Learning
 
-Branch `feat/retro-learning-app`, 84 commits ahead of `main`. Nothing deployed, and no media committed.
+Branch `feat/retro-learning-app`, 103 commits ahead of `main`. Nothing deployed, and no media committed.
 Dated 2026-12-08. Written to the format in `docs/retro-learning/05-coding-agent-runbook.md`.
 
 ## What was built
@@ -37,19 +37,19 @@ Archive.org, and a 7–8-year-old plays them from a shelf of big cover tiles.
 - **Offline:**
   - a service worker made with vite-plugin-pwa;
   - a cold boot with the network off works.
-- **ADRs:** 0001–0022 in `docs/adr/`. They are append-only; a change of direction adds a new ADR.
+- **ADRs:** 0001–0025 in `docs/adr/`. They are append-only; a change of direction adds a new ADR.
 
 ## Commands run and their exit codes
 
-Final run, 2026-12-08, on commit `a4fde5a`:
+Final run, 2026-12-08, on commit `332f03e`:
 
 | Command | Exit | Result |
 |---|---|---|
 | `pnpm typecheck` | 0 | |
 | `pnpm lint` | 0 | |
-| `pnpm exec vitest run` | 0 | 29 files, 464 tests |
+| `pnpm exec vitest run` | 0 | 32 files, 514 tests |
 | `pnpm build` | 0 | |
-| `pnpm exec playwright test --workers=1` | 0 | 11 passed (5.5 min) |
+| `pnpm exec playwright test --workers=1` | 0 | 11 passed (5.6 min) |
 
 The first Playwright attempt in this run exited 1 before any test ran: my own walk preview was still holding a port. I stopped it and reran.
 
@@ -57,7 +57,7 @@ The log is in `~/.cache/rl-work/final-checks.log`, a local file outside the repo
 
 ## Tests
 
-- **Unit:** 464 Vitest tests in 29 files.
+- **Unit:** 514 Vitest tests in 32 files.
 - **End to end:** 11 Playwright tests in 6 specs.
   - **archive-flow:** first-run setup → search Archive.org → install → approve → child shelf → play, where a keypress changes the picture → Home → *Keep going* after a full browser restart with the network off.
   - **play-dos:** keyboard input, focus, the menu, saving and *Keep going*, plus a mouse test.
@@ -66,11 +66,12 @@ The log is in `~/.cache/rl-work/final-checks.log`, a local file outside the repo
   - **pwa:** installable online; an offline cold boot where the DOS fixture plays and the ScummVM engine boots; a waiting update while a game is open.
   - **smoke**
 - **Fixtures:** `fixtures/dos-counter` and `fixtures/dos-mouse` are 0BSD programs we wrote. The DOS demo is freely redistributable.
-- **Manual:** I played every P0 title (below) and walked every screen of the production build with `@playwright/cli`. The before/after shots are in `docs/screenshots/walk/{before,after}/` (pairs 01–27).
+- **Manual:** I played every P0 title (below) and walked every screen of the production build with `@playwright/cli`. The before/after shots are in `docs/screenshots/walk/{before,after}/` (pairs 01–28; the final re-walk of every remaining screen is shots 29–37).
 
 **Known flakes, honestly stated:**
 
-- **play-dos "Keep going" stays black.** The second session stayed black in 3 of 8 runs earlier today, on a machine with full swap. The 3.5 s settle went in (`eb74240`). Since then: 11/11 single runs, 5 of them under full CPU load, and two full-suite passes. It is not proven gone. A future failure prints the page console and the canvas sizes. Even when the picture stays black, the child still has Home.
+- **play-dos "Keep going" stays black.** The second session stayed black in 3 of 8 runs earlier today, on a machine with full swap. The 3.5 s settle went in (`eb74240`). Since then: 11/11 single runs, 5 of them under full CPU load, and four of my full-suite runs all passed. It is not proven gone. A future failure prints the page console and the canvas sizes. Even when the picture stays black, the child still has Home.
+- **One worker full-suite run** (launchsteps-cover, under load) had 2 failures. They passed on the immediate rerun and on a targeted rerun, and the worker did not record which tests they were.
 - **An unknown unit test.** One `vitest run` out of 7 had a single failure that did not happen again, so I could not name the test.
 
 ## Browser, OS and hardware
@@ -81,32 +82,42 @@ The log is in `~/.cache/rl-work/final-checks.log`, a local file outside the repo
 
 ## Compatibility of each edition
 
-Every title was downloaded through the app, installed and launched. Six of the eight were played past the title
-screen, with saving and a restart tried. **Two did not reach gameplay, so requirement 4 is not met for them:**
+Every title was downloaded through the app, installed, launched and played past its title screen into real gameplay.
+Saving and a full browser restart were tried on each. Seven reach **C5**. Ocean is **C4**: it plays, but its own Save
+does nothing (blocker below). Evidence is in `research/compatibility/<id>.json` and `docs/screenshots/<id>/`.
 
-- **Solar System** stops at its own "Problem loading or finding files" dialog before the title screen.
-- **Busytown** reaches its town map, but no click is taken there, so no activity can be entered.
+C5 means "save/restart verified". For a title with no save feature of its own (Busytown, Solar System, DK), it means the
+installed game comes back after a full browser restart and the child lands back in play.
 
-Both have a precise blocker and a next step below, and worker runs on those next steps are in progress. Evidence for
-each title is in `research/compatibility/<id>.json` and `docs/screenshots/<id>/`.
-
-| Title (exact edition) | Route | Level | Notes |
+| Title (exact edition) | Route | Level | What a child gets |
 |---|---|---|---|
-| Putt-Putt Goes to the Moon (DOS, SCUMM HE) | ScummVM | **C5** | Plays with sound. Saves through the game's own screen, and they survive a restart. |
-| Magic School Bus: Human Body | Win 3.1 / js-dos | **C5** | Gameplay, saving and persistence verified. |
-| Math Blaster Ages 4–6 v1.0.2c | Win 3.1 / js-dos | **C5** | Gameplay, saving and persistence verified. |
-| Math Blaster Ages 6–9 (Mega Math Blaster v1.0) | Win 3.1 + VfW 1.1 | **C4** | Intro, menus, and Subtraction L1 takes typed answers. The player name persists. *Keep going* uses the native save marker. |
-| Magic School Bus: Ocean | Win 3.1 + VfW + MCICDA | **C4** | Error #300 is fixed and the game is reachable after a restart. A cue/bin redump fixes Error 26, but then the wasm emulator aborts. We ship the ISO. |
-| DK The Ultimate Human Body v1.0 (1994) | Win 3.1 | **C4** | Plays; the edition question is settled. |
-| Busytown v1.3 (1993) | DOS / js-dos | **C3** | Starts, but the town map ignores the pointer in js-dos only: native DOSBox Staging takes the click. |
-| Magic School Bus: Solar System | Win 3.1 | **C3** | "Problem loading or finding files". It fails on the retail disc too. |
+| Putt-Putt Goes to the Moon (DOS, SCUMM HE) | ScummVM | **C5** | Plays with sound; saves through the game's own screen, and they survive a restart. |
+| Magic School Bus: Human Body | Win 3.1 / js-dos | **C5** | Plays; the game's own resume point survives a restart. |
+| Math Blaster Ages 4–6 v1.0.2c | Win 3.1 / js-dos | **C5** | Plays; progress survives a restart. |
+| Math Blaster Ages 6–9 (Mega Math Blaster v1.0) | Win 3.1 + VfW 1.1 | **C5** | The app presses the launcher behind the loading screen (ADR 0025): about 3.5 minutes to the player list, no input from the child. The player record survives a restart. |
+| Magic School Bus: Solar System | Win 3.1 + REGEDIT (ADR 0024) | **C5** | One tap reaches the classroom in about 84 s, with no keys. The game has no saves. |
+| Busytown v1.3 (1993) | DOS / js-dos, relative pointer on dosboxX (ADR 0023) | **C5** | One tap opens a place; the first tap lands about 16 s later because the game ignores input until its screen settles. The exit sign leads back. The game has no saves. |
+| DK The Ultimate Human Body v1.0 (1994) | Win 3.1 | **C5** | Opens on its own main menu about 31 s after Keep going, with no keys; pages answer clicks. The game has no saves. |
+| Magic School Bus: Ocean | Win 3.1 + VfW + MCICDA | **C4** | Plays after Enter twice past a CD-audio message: the beach, the bus, the diver's licence. Its own Save keeps nothing. |
 
 ## Remaining blockers and next steps
 
-- **Busytown (C3):** the pointer can't be fixed from inside the guest; every guest-side theory has been tested and closed (spikes busytown-x, -native, -irq12, -rearm). Next step: a host-side patched wdosbox build that clears `timer_in_progress` (`jsdos-mouse.cpp:331`).
-- **Solar System (C3):** the INT 28h trace shows no failed file lookup. The game reads its INI and TDF files, then refuses before it opens any MDF or CMF media. It is not caused by paths, `[Media]`, MSCDEX or the repack. Next step: the wave-driver sections that setup writes into SYSTEM.INI and WIN.INI.
-- **Ocean (C4 → C5):** the mixed-mode redump fixes the CD-audio error, but then the wasm emulator aborts. Sound is ruled out as the cause. Next step: capture the abort under a debug wdosbox.
-- **Math Blaster 6–9 and DK (C4 → C5):** a longer play session with repeated save and restart cycles.
+- **Ocean (C4 → C5):** "CD Audio Error 26" doesn't stop play, but it disables the game's own Save. A real-hardware report
+  says the same. The shipped disc is a data-only ISO with no audio tracks. What was tried:
+  - `band.ini syscaps=0` was proven applied in the guest, and Error 26 still appears.
+  - With no CD-audio device at all, the disc's installer refuses.
+  - The real mixed-mode cue/bin dump clears Error 26, but the wasm emulator aborts during boot (sound ruled out).
+
+  Next step: capture that abort under a debug wdosbox build. Records are in spikes/ocean-c5, spikes/ocean-syscaps and
+  research/compatibility/msb-ocean.json.
+- **Busytown:** the first tap on a screen that has only just changed still waits about 16 s; that is the game's own
+  delay. Only the session's first tap is replayed, so later screen changes can still want a second tap (spikes/busytown-core §7).
+- **Math Blaster 6–9:** the scripted launch takes about 3.5 minutes behind the loading screen. A faster start needs the
+  launcher to accept its app file, and both known ways of doing that are measured dead (spikes/mb69-handsfree).
+- **Emulator stability:** about 1 boot in 5 of the Windows 3.1 titles traps in the wasm (`RuntimeError: unreachable` /
+  `null function`), more often under memory pressure. The child gets the Trouble screen with Home, and the next launch
+  normally boots.
+- **Audio:** not verified on the Windows 3.1 titles, because every run was headless with no audio output.
 
 ## Deferred
 
