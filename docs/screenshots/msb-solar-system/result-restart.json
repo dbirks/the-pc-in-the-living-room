@@ -3,14 +3,26 @@
   "phase": "restart",
   "steps": [
     "{\"wait\":75000}",
-    "{\"shot\":\"101-dialog-with-disc-ini\",\"desc\":\"restart boot; W31APP.BAT line 4 has replaced the INI with the disc's copy\"}",
-    "{\"home\":true}"
+    "{\"shot\":\"150-relaunch\",\"desc\":\"cold restart Keep going: the autoexec's installed branch launches MSBSOLAR.EXE with the full driver block\"}",
+    "{\"wait\":30000}",
+    "{\"shot\":\"151-relaunch-later\",\"desc\":\"30 s later\"}",
+    "changed 150-relaunch→151-relaunch-later: 0% of sampled pixels",
+    "{\"changed\":[\"150-relaunch\",\"151-relaunch-later\"]}"
   ],
   "shots": [
     {
-      "name": "101-dialog-with-disc-ini",
-      "desc": "restart boot; W31APP.BAT line 4 has replaced the INI with the disc's copy",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/101-dialog-with-disc-ini.png",
+      "name": "150-relaunch",
+      "desc": "cold restart Keep going: the autoexec's installed branch launches MSBSOLAR.EXE with the full driver block",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/150-relaunch.png",
+      "bytes": 7655,
+      "colors": 6,
+      "mean": 59.1,
+      "white": 19.7
+    },
+    {
+      "name": "151-relaunch-later",
+      "desc": "30 s later",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/151-relaunch-later.png",
       "bytes": 7655,
       "colors": 6,
       "mean": 59.1,

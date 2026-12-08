@@ -411,10 +411,26 @@ export const recipes: Recipe[] = [
     // check is something this guest cannot satisfy as-is (lead for the next round: the wave-driver sections the
     // Setup wrote — the installed INI names SoundBlaster/WindowsSoundSystem drivers this Win 3.1 has none of, and
     // the dialog's own words are Setup's failure text). The recipe change was reverted per protocol.
+    // 2026-12-08 (solar-wavedrv) ran that wave-driver lead to ground and it is DEAD, measured: the shipped tree
+    // already carries the whole SB16 block this task asked to add ([boot] drivers, [drivers] timer/midimapper/
+    // Midi/Midi1/Wave/Aux/Mixer, [mci] WaveAudio/Sequencer/CDAudio, [sndblst.drv] Port=220/Int=7/Dma=1), and
+    // shipping the rest of what this disc's own Setup writes — recovered from the guest's C:\WINDOWS\SYSTEM.OLD:
+    // mmtask.tsk onto [boot] drivers, WaveMapper=msacm.drv, MSACM.msadpcm/imaadpcm, IV32, vidc.cram, plus
+    // MCICDA.DRV (the file the tree's own [mci] CDAudio names and never had) and the disc's two .ACM files — was
+    // verified applied by reading the guest's own SYSTEM.INI back out of the changes ZIP (2,591 B, every line).
+    // The cold restart answered byte-identical again (150/151: 6 colours, mean 59.1, 0 % over 30 s), so the
+    // recipe is reverted to how this round found it. What the round found instead, in bytes: Setup registers its
+    // OLE server by shelling `regedit.exe` for MSPAM.REG/OLE2.REG/MPLAYER.REG/CLEANUP.REG (strings of SETUP.EXE,
+    // four `…reg / regedit.exe / open` triplets), NO donor we carry ships REGEDIT.EXE, and REG.DAT is absent from
+    // a completed install's changes ZIP (base REG.DAT has no 'MSPAM' in it) — so the CLSID behind MSBSOLAR.EXE's
+    // own `Error getting IMediaInitialization` string is never registered, and an OLE lookup that finds nothing
+    // throws no failing open, which is exactly the trace's shape. Also: c:\W31APP.BAT restores c:\iniback over
+    // c:\windows at every boot, erasing what Kids Setup wrote to WIN.INI ([Microsoft Kids Catalog] Path=D:\kidscat\,
+    // mmm=MMMovie, a second [WinG] line, [drawdib]). Next three tests, with the exact lines: spikes/solar-wavedrv/README.md.
     compat: {
       level: 'C3',
       saves: 'none',
-      summary: 'Setups and launches by clicking, but the game still stops at its own media-check error — and the trace (2026-12-08) says the check is NOT a missing file: nothing fails to open anywhere near the dialog, the title reads its own INI/TDF, resolves COMPOBJ/STORAGE/OLE2 from C:\\WINDOWS\\SYSTEM and never opens the MDF/CMF or anything on D:. Missing-runtime, swapped-[Media], path/drive/case and the repack-content theory are now all closed by measurement: installing from the retail disc ISO (item MSBSOLAR, its own binary sizes verified in the changes ZIP) answers the byte-identical dialog (2026-12-08 round 12)',
+      summary: 'Setups and launches by clicking, but the game still stops at its own media-check error. The check is NOT a missing file (2026-12-08 trace) and NOT a missing multimedia driver (2026-12-08: the tree already ships the SB16 [drivers]/[mci]/[sndblst.drv] block, and adding mmtask.tsk + the disc Setup\'s own WaveMapper/MSACM/IV32 lines + MCICDA.DRV — verified applied in the guest\'s SYSTEM.INI — changed nothing). Missing-runtime, swapped-[Media], path/drive/case, repack-content and the driver-line theory are all closed by measurement; the live lead is OLE 2.0 registration (Setup imports MSPAM.REG via a regedit.exe this guest has never had, so the CLSID behind the title\'s own \'Error getting IMediaInitialization\' string is never written — and a registry lookup that finds nothing shows up as no failing open at all)',
     },
   },
   {
