@@ -1,0 +1,21 @@
+[
+  {"wait": 60000},
+  {"shot": "360-oc-desktop", "desc": "60 s after Keep going: Windows desktop with the game's own icon, minimised by its start-up audio error"},
+  {"page": [300, 712], "desc": "first click on the MSB Ocean desktop icon"},
+  {"wait": 400},
+  {"page": [300, 712], "desc": "second click = the double-click that restores the game"},
+  {"wait": 20000},
+  {"shot": "361-oc-restored", "desc": "20 s after the double-click"},
+  {"changed": ["360-oc-desktop", "361-oc-restored"]},
+  {"page": [640, 464], "desc": "OK on the CD Audio Error 26 dialog"},
+  {"wait": 15000},
+  {"shot": "362-oc-after-ok", "desc": "after OK"},
+  {"changed": ["361-oc-restored", "362-oc-after-ok"]},
+  {"wait": 25000},
+  {"shot": "363-oc-scene", "desc": "25 s later: the disc's own opening / beach"},
+  {"changed": ["362-oc-after-ok", "363-oc-scene"]},
+  {"page": [640, 400], "desc": "one input into the picture: click the centre of the scene"},
+  {"wait": 20000},
+  {"shot": "364-oc-input", "desc": "20 s after that click"},
+  {"changed": ["363-oc-scene", "364-oc-input"]}
+]

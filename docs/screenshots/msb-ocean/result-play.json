@@ -2,44 +2,78 @@
   "game": "msb-ocean",
   "phase": "play",
   "steps": [
-    "{\"wait\":25000}",
-    "{\"shot\":\"10-boot-25s\",\"desc\":\"first picture after the tap\"}",
-    "{\"wait\":30000}",
-    "{\"shot\":\"11-boot-55s\",\"desc\":\"55 s in\"}",
-    "{\"wait\":45000}",
-    "{\"shot\":\"12-boot-100s\",\"desc\":\"100 s in\"}"
+    "key Enter",
+    "key Enter",
+    "key Enter",
+    "click 320,300 → page 641,633 (a click into the picture: the beach/scene (guest coords through the measured box))",
+    "changed 343-oc-e3→344-oc-clicked: 0.06%"
   ],
   "shots": [
     {
-      "name": "10-boot-25s",
-      "desc": "first picture after the tap",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/10-boot-25s.png",
-      "bytes": 10199,
-      "colors": 9,
-      "mean": 197.1,
-      "white": 22.2
+      "name": "340-oc-boot",
+      "desc": "60 s after the tile tap",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/340-oc-boot.png",
+      "secs": 65,
+      "bytes": 9807,
+      "colors": 23,
+      "mean": 162.3,
+      "white": 0.2
     },
     {
-      "name": "11-boot-55s",
-      "desc": "55 s in",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/11-boot-55s.png",
-      "bytes": 10199,
-      "colors": 9,
-      "mean": 197.1,
-      "white": 22.2
+      "name": "341-oc-e1",
+      "desc": "after Enter 1",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/341-oc-e1.png",
+      "secs": 77,
+      "bytes": 324409,
+      "colors": 172,
+      "mean": 103.9,
+      "white": 3.2
     },
     {
-      "name": "12-boot-100s",
-      "desc": "100 s in",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/12-boot-100s.png",
-      "bytes": 10199,
-      "colors": 9,
-      "mean": 197.1,
-      "white": 22.2
+      "name": "342-oc-e2",
+      "desc": "after Enter 2",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/342-oc-e2.png",
+      "secs": 89,
+      "bytes": 210268,
+      "colors": 141,
+      "mean": 65.8,
+      "white": 1.3
+    },
+    {
+      "name": "343-oc-e3",
+      "desc": "after Enter 3",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/343-oc-e3.png",
+      "secs": 102,
+      "bytes": 173536,
+      "colors": 130,
+      "mean": 80.5,
+      "white": 11.5
+    },
+    {
+      "name": "344-oc-clicked",
+      "desc": "20 s after the scene click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/344-oc-clicked.png",
+      "secs": 122,
+      "bytes": 173575,
+      "colors": 130,
+      "mean": 80.5,
+      "white": 11.5
     }
   ],
   "errors": [],
   "install": null,
-  "notes": [],
-  "failure": "Error: 20-error and 21-after-click differ by only 0.07%"
+  "notes": [
+    "ready overlay: keep-going",
+    "picture box from 343-oc-e3: left=108 top=134 scale=1.664"
+  ],
+  "failure": "Error: keyboard.press: Unknown key: \"Esc\"",
+  "at": "2026-12-08T14:07:11.290Z",
+  "pageerrors": [],
+  "tapAt": "2026-12-08T14:07:13.200Z",
+  "traps": 0,
+  "counters": {
+    "keys": 3,
+    "clicks": 1,
+    "pauseCards": 0
+  }
 }

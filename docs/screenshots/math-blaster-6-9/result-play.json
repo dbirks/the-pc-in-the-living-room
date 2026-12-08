@@ -1,7 +1,7 @@
 {
   "game": "math-blaster-6-9",
   "phase": "play",
-  "at": "2026-12-08T05:07:24.295Z",
+  "at": "2026-12-08T14:19:32.768Z",
   "steps": [
     "click 400,20 → page 760,52 (activate the atMenu frame)",
     "key Alt+f",
@@ -11,113 +11,62 @@
     "key Delete",
     "type megamb.bap",
     "key Enter",
-    "click 320,240 → page 624,429 (click the picture to leave the movies)",
+    "click 320,240 → page 624,429 (click the picture to leave the Cinepak intro)",
+    "click 99,177 → page 245,321 (New Player)",
+    "type ZOE",
     "key Enter",
-    "click 333,95 → page 646,181 (Play Mission)",
-    "click 217,323 → page 447,571 (Easy)",
-    "click 186,102 → page 394,193 (the Subtraction tile)",
-    "click 221,230 → page 454,412 (Subtraction Level 1)",
-    "click 485,408 → page 906,716 (the PLAY card)",
-    "changed 473-question→474-idle-b: 0.01%",
-    "key 2",
-    "changed 474-idle-b→475-answered-2: 0.02%",
-    "key Enter",
-    "changed 475-answered-2→476-after-enter: 0.03%",
-    "click 320,430 → page 624,754 (click the answer pad at the bottom of the HUD)",
-    "changed 476-after-enter→477-pad-click: 0.02%",
-    "click 250,430 → page 504,754 (click the left part of the answer pad)",
-    "changed 477-pad-click→478-pad-left: 0%",
-    "changed 478-pad-left→479-idle-c: 0%"
+    "changed 302-mb-roster→303-mb-zoe: 5.05%",
+    "key Enter"
   ],
   "shots": [
     {
-      "name": "470-boot",
+      "name": "300-mb-atmenu",
       "desc": "the Atlas launcher over the blue desktop",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/470-boot.png",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/300-mb-atmenu.png",
+      "secs": 178,
       "bytes": 9495,
       "colors": 20,
       "mean": 160.8,
       "white": 2
     },
     {
-      "name": "471-roster",
-      "desc": "the player roster: ZOE is still there",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/471-roster.png",
-      "bytes": 16350,
-      "colors": 17,
-      "mean": 61.3,
+      "name": "301-mb-chooser",
+      "desc": "the File Chooser at c:\\math1",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/301-mb-chooser.png",
+      "secs": 198,
+      "bytes": 13004,
+      "colors": 21,
+      "mean": 168.6,
+      "white": 27.9
+    },
+    {
+      "name": "302-mb-roster",
+      "desc": "the player roster",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/302-mb-roster.png",
+      "secs": 282,
+      "bytes": 13905,
+      "colors": 16,
+      "mean": 53.1,
       "white": 0
     },
     {
-      "name": "472-board",
-      "desc": "the mission board",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/472-board.png",
-      "bytes": 240896,
-      "colors": 212,
-      "mean": 86.1,
-      "white": 0.3
-    },
-    {
-      "name": "473-question",
-      "desc": "the round: a subtraction question on the HUD",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/473-question.png",
-      "bytes": 178460,
-      "colors": 159,
-      "mean": 17.4,
+      "name": "303-mb-zoe",
+      "desc": "the roster with ZOE in it",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/303-mb-zoe.png",
+      "secs": 313,
+      "bytes": 15319,
+      "colors": 18,
+      "mean": 52,
       "white": 0
     },
     {
-      "name": "474-idle-b",
-      "desc": "idle sample, no input",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/474-idle-b.png",
-      "bytes": 178456,
-      "colors": 159,
-      "mean": 17.4,
-      "white": 0
-    },
-    {
-      "name": "475-answered-2",
-      "desc": "after typing 2",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/475-answered-2.png",
-      "bytes": 178523,
-      "colors": 159,
-      "mean": 17.4,
-      "white": 0
-    },
-    {
-      "name": "476-after-enter",
-      "desc": "after Enter",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/476-after-enter.png",
-      "bytes": 178458,
-      "colors": 159,
-      "mean": 17.4,
-      "white": 0
-    },
-    {
-      "name": "477-pad-click",
-      "desc": "after the bottom click",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/477-pad-click.png",
-      "bytes": 178459,
-      "colors": 159,
-      "mean": 17.4,
-      "white": 0
-    },
-    {
-      "name": "478-pad-left",
-      "desc": "after the left pad click",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/478-pad-left.png",
-      "bytes": 178442,
-      "colors": 159,
-      "mean": 17.4,
-      "white": 0
-    },
-    {
-      "name": "479-idle-c",
-      "desc": "idle sample",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/479-idle-c.png",
-      "bytes": 178442,
-      "colors": 159,
-      "mean": 17.4,
+      "name": "304-mb-menu",
+      "desc": "the game's own menu",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/304-mb-menu.png",
+      "secs": 343,
+      "bytes": 14927,
+      "colors": 18,
+      "mean": 30.8,
       "white": 0
     }
   ],
@@ -128,5 +77,11 @@
     "ready overlay: none"
   ],
   "failure": "TimeoutError: page.waitForFunction: Timeout 300000ms exceeded.",
-  "traps": 0
+  "traps": 0,
+  "tapAt": "2026-12-08T14:19:34.779Z",
+  "counters": {
+    "keys": 7,
+    "clicks": 4,
+    "pauseCards": 0
+  }
 }

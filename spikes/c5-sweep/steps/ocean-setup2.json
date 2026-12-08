@@ -1,0 +1,22 @@
+[
+  {"wait": 40000},
+  {"shot": "310-oc-p1", "desc": "Kids Setup page 1: 'To go on, click Continue'"},
+  {"page": [893, 631], "desc": "click Continue"},
+  {"wait": 12000},
+  {"shot": "311-oc-p2", "desc": "after Continue"},
+  {"changed": ["310-oc-p1", "311-oc-p2"], "min": 1.0},
+  {"page": [893, 631], "desc": "Continue again at the install-location page"},
+  {"wait": 40000},
+  {"shot": "312-oc-copy", "desc": "40 s later: the disc copy or the VfW notice"},
+  {"key": "Enter", "desc": "dismiss whatever dialog is up"},
+  {"wait": 20000},
+  {"shot": "313-oc-after-ok", "desc": "20 s later"},
+  {"page": [893, 631], "desc": "Continue if Kids Setup has another page"},
+  {"wait": 30000},
+  {"shot": "314-oc-later", "desc": "30 s later"},
+  {"key": "Enter", "desc": "dismiss the Setup Unexpectedly Failed dialog / Restart Windows"},
+  {"wait": 45000},
+  {"shot": "315-oc-end", "desc": "where the setup ended"},
+  {"changed": ["314-oc-later", "315-oc-end"]},
+  {"home": true, "desc": "Home: persist the installed state"}
+]

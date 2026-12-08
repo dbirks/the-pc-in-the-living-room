@@ -1,18 +1,26 @@
 {
   "game": "dk-human-body",
   "phase": "install",
-  "at": "2026-12-07T23:57:50.015Z",
+  "at": "2026-12-08T13:24:54.188Z",
   "steps": [],
   "shots": [],
   "errors": [],
   "pageerrors": [],
   "install": {
+    "retries": 0,
     "done": true,
     "card": "Ready!Show to kidsUntil you press this, the child’s shelf stays empty.Test playBack to library",
-    "seconds": 195
+    "seconds": 300
   },
   "notes": [
+    "storage persist: {\"before\":false,\"granted\":false,\"after\":false}",
     "approved: true"
   ],
-  "traps": 0
+  "traps": 0,
+  "failure": "TimeoutError: locator.click: Timeout 30000ms exceeded.",
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
 }

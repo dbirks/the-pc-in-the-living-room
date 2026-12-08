@@ -1,0 +1,16 @@
+[
+  {"wait": 20000},
+  {"shot": "330-dk-cold-20", "measure": false, "desc": "20 s after the Keep going click"},
+  {"wait": 20000},
+  {"shot": "331-dk-cold-40", "desc": "40 s after the Keep going click"},
+  {"changed": ["330-dk-cold-20", "331-dk-cold-40"]},
+  {"wait": 20000},
+  {"shot": "332-dk-cold-60", "desc": "60 s after the Keep going click"},
+  {"changed": ["331-dk-cold-40", "332-dk-cold-60"]},
+  {"wait": 30000},
+  {"shot": "333-dk-cold-90", "desc": "90 s after the Keep going click"},
+  {"changed": ["332-dk-cold-60", "333-dk-cold-90"]},
+  {"wait": 30000},
+  {"shot": "334-dk-cold-120", "desc": "120 s after the Keep going click"},
+  {"changed": ["333-dk-cold-90", "334-dk-cold-120"]}
+]

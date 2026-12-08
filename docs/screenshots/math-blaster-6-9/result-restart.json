@@ -1,62 +1,119 @@
 {
   "game": "math-blaster-6-9",
   "phase": "restart",
-  "at": "2026-12-08T00:46:52.842Z",
+  "at": "2026-12-08T14:26:44.545Z",
   "steps": [
-    "click 400,20 → page 773,33 (activate the atMenu frame)",
+    "click 400,20 → page 760,52 (activate the atMenu frame)",
     "key Alt+f",
     "key Enter",
-    "click 336,167 → page 667,278 (the File Name edit field)",
+    "click 336,167 → page 651,304 (the File Name edit field)",
     "key Control+a",
     "key Delete",
     "type megamb.bap",
-    "changed 96-chooser→97-typed-name: 0.18%",
-    "key Enter"
+    "key Enter",
+    "click 320,240 → page 624,429 (click through the intro movies)",
+    "key Enter",
+    "changed 312-mb-roster-cold→313-mb-menu-cold: 7.92%",
+    "click 333,95 → page 646,181 (Play Mission)",
+    "click 217,323 → page 447,571 (Easy)",
+    "changed 315-mb-board→316-mb-idle: 0%",
+    "click 186,102 → page 394,193 (the Subtraction tile: one input that changes the picture)",
+    "changed 316-mb-idle→317-mb-sub: 8.61%"
   ],
   "shots": [
     {
-      "name": "96-chooser",
-      "desc": "File Chooser",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/96-chooser.png",
+      "name": "310-mb-cold",
+      "desc": "cold session after a full browser restart: what the Keep going click lands on",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/310-mb-cold.png",
+      "secs": 114,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "311-mb-chooser",
+      "desc": "the File Chooser, still pointed at c:\\math1",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/311-mb-chooser.png",
+      "secs": 134,
       "bytes": 13004,
       "colors": 21,
       "mean": 168.6,
       "white": 27.9
     },
     {
-      "name": "97-typed-name",
-      "desc": "File Name = megamb.bap",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/97-typed-name.png",
-      "bytes": 13021,
-      "colors": 21,
-      "mean": 168.7,
-      "white": 28
-    },
-    {
-      "name": "98-after-enter",
-      "desc": "40 s after OK",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/98-after-enter.png",
-      "bytes": 7834,
-      "colors": 14,
-      "mean": 0.8,
+      "name": "312-mb-roster-cold",
+      "desc": "the roster in the cold session: is ZOE still there?",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/312-mb-roster-cold.png",
+      "secs": 218,
+      "bytes": 16350,
+      "colors": 17,
+      "mean": 61.3,
       "white": 0
     },
     {
-      "name": "99-later",
-      "desc": "80 s after OK",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/99-later.png",
-      "bytes": 7834,
-      "colors": 14,
-      "mean": 0.8,
+      "name": "313-mb-menu-cold",
+      "desc": "the game's own menu",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/313-mb-menu-cold.png",
+      "secs": 248,
+      "bytes": 15186,
+      "colors": 16,
+      "mean": 50.4,
       "white": 0
+    },
+    {
+      "name": "314-mb-levels",
+      "desc": "Mission Mode: choose your game play level",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/314-mb-levels.png",
+      "secs": 283,
+      "bytes": 14981,
+      "colors": 18,
+      "mean": 30.8,
+      "white": 0
+    },
+    {
+      "name": "315-mb-board",
+      "desc": "the mission board in the cold session",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/315-mb-board.png",
+      "secs": 333,
+      "bytes": 240896,
+      "colors": 212,
+      "mean": 86.1,
+      "white": 0.3
+    },
+    {
+      "name": "316-mb-idle",
+      "desc": "idle control, nothing pressed for 10 s",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/316-mb-idle.png",
+      "secs": 343,
+      "bytes": 240896,
+      "colors": 212,
+      "mean": 86.1,
+      "white": 0.3
+    },
+    {
+      "name": "317-mb-sub",
+      "desc": "25 s after the Subtraction click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/317-mb-sub.png",
+      "secs": 369,
+      "bytes": 233898,
+      "colors": 214,
+      "mean": 86.9,
+      "white": 0.3
     }
   ],
   "errors": [],
   "pageerrors": [],
   "install": null,
   "notes": [
-    "ready overlay: none"
+    "ready overlay: keep-going"
   ],
   "failure": "Error: keyboard.press: Unknown key: \"Ctrl\"",
-  "traps": 0
+  "traps": 0,
+  "tapAt": "2026-12-08T14:26:46.458Z",
+  "counters": {
+    "keys": 6,
+    "clicks": 6,
+    "pauseCards": 0
+  }
 }

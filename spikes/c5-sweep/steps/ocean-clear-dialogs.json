@@ -1,0 +1,22 @@
+[
+  {"wait": 60000},
+  {"shot": "340-oc-boot", "desc": "60 s after the tile tap"},
+  {"key": "Enter", "desc": "dismiss the disc's audio-error dialog (default button)"},
+  {"wait": 12000},
+  {"shot": "341-oc-e1", "desc": "after Enter 1"},
+  {"key": "Enter", "desc": "dismiss again if another is up"},
+  {"wait": 12000},
+  {"shot": "342-oc-e2", "desc": "after Enter 2"},
+  {"key": "Enter", "desc": "dismiss a third time"},
+  {"wait": 12000},
+  {"shot": "343-oc-e3", "desc": "after Enter 3"},
+  {"box": "343-oc-e3"},
+  {"click": [320, 300], "desc": "a click into the picture: the beach/scene (guest coords through the measured box)"},
+  {"wait": 20000},
+  {"shot": "344-oc-clicked", "desc": "20 s after the scene click"},
+  {"changed": ["343-oc-e3", "344-oc-clicked"]},
+  {"key": "Esc", "desc": "the game's own Quit/escape if it answers"},
+  {"wait": 15000},
+  {"shot": "345-oc-esc", "desc": "after Esc"},
+  {"changed": ["344-oc-clicked", "345-oc-esc"]}
+]

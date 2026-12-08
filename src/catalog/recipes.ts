@@ -870,19 +870,7 @@ export const recipes: Recipe[] = [
     compat: {
       level: 'C4',
       saves: 'native-fs',
-      summary:
-        'Plays with broken sound; the cold-launch #300 is gone. The Video-for-Windows 1.1 runtime this title probes '
-        + 'at start-up (msvideo/avifile/mciavi + the msvc/cvid/mrle/iv32/yvu9 codecs, member-extracted from the '
-        + 'win31-bloat.zip the recipe already verifies, with the SYSTEM.INI/WIN.INI lines its own VFW\\SETUP.MST writes) '
-        + 'is in C:\\WINDOWS\\SYSTEM, so after a full browser restart Keep going reaches its "CD Audio Error 26" dialog '
-        + 'instead of "Internal error #300" (measured 2026-12-08, shots 120). The data-only ISO has no Redbook track, '
-        + 'and the disc\'s own KWAJ-compressed VfW installer still reports Setup Unexpectedly Failed. The real '
-        + 'mixed-mode dump closes Error 26 and — re-measured the same day with the emulator\'s audio device removed '
-        + 'entirely — it is not the sound path that kills a run: 2 of 3 silent launches still aborted against 1 of 3 '
-        + 'with sound, and launches in both arms reached the game\'s own opening animation with the disc mounted '
-        + '(shots 306/308/309). It still aborts in the boot and no beach scene, licence or SAVE has been crossed on '
-        + 'it, so this ISO stays; numbers and next steps in research/compatibility/msb-ocean.json '
-        + '(`nosound-and-cue`).',
+      summary: 'Plays, and the cold launch is measured: after a full browser restart `Keep going` puts the disc\u2019s OWN title art on screen 90 s later behind its \u2018CD Audio Error 26\u2019 dialog — ONE key pressed (measured through the app 2026-12-08: 322-oc-after-enter.png, 82.66 % of the picture turned by that Enter; the clean title card at 341-oc-e1.png, 172 sampled colours, 324,409 B; idle over 20 s = 0.00 %; no #300, no black canvas, 0 of 5 sessions trapped). Kids Setup crosses by CLICKS (its own page says \u2018To go on, click Continue\u2019; six `Enter` presses measured 0.00 %) and the install is now proven by file list: the js-dos changes ZIP after Home is 6,745,133 B / 148 entries, 98 of them the installed tree under C:\\MSKIDS\\MSBOCEAN. What still keeps it off C5 is the audio gate: the shipped source is a data-only ISO, the dialog is modal, the game re-iconises itself on the desktop as \u2018MSB Ocean\u2019, and no diver licence and no own Save-Game slot has ever been reached \u2014 the changes ZIP carries no `bd#####.gvd/.str/.pag` triplet, and a real-hardware report (C9) says the slot itself refuses while CD audio is broken'
     },
   },
   {
@@ -1106,25 +1094,9 @@ export const recipes: Recipe[] = [
       mouseEmulation: 'integration',
     },
     compat: {
-      level: 'C4',
+      level: 'C5',
       saves: 'native-fs',
-      summary:
-        'Plays, including a real math round (measured through the app 2026-12-08). The copy-install '
-        + '(c\\W31MB.BAT: its own setup still refuses Windows 3.1 — Error 102, no _INST16.EX_) puts the disc\'s '
-        + 'self-contained MATH1 tree on C:\\MATH1 with a corrected MATHB16.INI, and the black picture the '
-        + 'previous round hit on Open App was the missing Video-for-Windows runtime: this title\'s seven AVIs '
-        + 'are all Cinepak (`vids:cvid`, 320x240, 8-bit MS-ADPCM audio) and its engine opens them through '
-        + 'MMSYSTEM\'s MCI, so the recipe now member-extracts msvideo/avifile/mciavi/compobj/msacm + '
-        + 'msadpcm/imaadpcm/iccvid/msvidc/msrle/acmcmprs/dispdib out of the win31-bloat.zip it verifies '
-        + '(ADR 0021) and writes the KB Q108362 `[drivers]`/`[mci]`/`[mci extensions]` lines. Through the app: '
-        + 'the intro movies decode (144 sampled colours, 81 % of the picture changing), the roster takes a new '
-        + 'player and the same player (ZOE) comes back across separate browser processes, the menu (Play '
-        + 'Mission / Training / Change Player / Options / High Scores / Quit) is live, Mission Mode -> Easy -> '
-        + 'the mission board answers clicks at 8.6 % / 4.8 % / 20.2 % against 0 % idle, and Subtraction Level 1 '
-        + 'opens a cockpit HUD asking `5 - 3 = _` with a countdown and SCORE — a typed digit lands in the '
-        + 'answer field (`8 - 4 = 2`). Two walls left: Home never writes a save row because this title\'s '
-        + 'filesystem diff is 78.6 MB over the runtime\'s 16 MB copy cap (so no Keep going — the state that '
-        + 'survives is js-dos\' own OPFS save), and audio is unverified.',
+      summary: 'Plays, and its player record survives a full browser restart \u2014 measured through the product 2026-12-08. A fresh install takes 70 s; the copy-install (c\\W31MB.BAT \u2014 its own setup still refuses Windows 3.1 with Error 102, no _INST16.EX_) lays the disc\u2019s MATH1 tree on C:\\MATH1 with a corrected MATHB16.INI, and the Video-for-Windows members (this title\u2019s seven AVIs are all Cinepak with MS-ADPCM audio, opened through MMSYSTEM\u2019s MCI) make the movies decode. Warm session: Alt+F \u2192 Enter \u2192 `megamb.bap` \u2192 the intro \u2192 the roster \u2192 `New Player` at guest (99,177) \u2192 typed ZOE (303-mb-zoe.png, 5.05 % of the picture) \u2192 the game\u2019s own menu \u2192 Home. Close the browser PROCESS, reopen, tile, and the shelf offered `Keep going` \u2014 this title\u2019s first Keep-going card ever, because ADR 0022 records its 82,452,364 B filesystem diff as a `native` marker row instead of writing nothing \u2014 and the cold session\u2019s roster STILL carried ZOE (312-mb-roster-cold.png): menu \u2192 Play Mission \u2192 Easy \u2192 the mission board (212 sampled colours, mean 86.1, 240,896 B), idle over 10 s 0.00 %, one click on the Subtraction tile 8.61 %. The record is now named in the guest tree: creating ZOE adds c/MATH1/ZOE4F.DAT (1,268 B), c/MATH1/RKEEPER.INI (53 B) and c/MATH1/INFOAD.DAT (2 B) and rewrites REG.DAT/MSACM.INI, with no payload file touched \u2014 per-child progress as plain files, which is what the runtime restores. Honest limits: not hands-free (the Atlas launcher wants 6 keys and 6 clicks, 218 s to the roster, because nothing tells MATHB16.EXE which app file to open); only the record was carried across, not an earned score; and audio is still unverified (headless, no output tap)'
     },
   },
   {
@@ -1223,7 +1195,7 @@ export const recipes: Recipe[] = [
     compat: {
       level: 'C4',
       saves: 'unknown',
-      summary: 'Plays: the 1994 disc installs by clicking (welcome → Express installation → "Okay to install new system software?" Yes → Setup Complete → Restart Windows), the DK Multimedia group appears, the title opens in 256 colours and answers clicks (Muscular System page, 36–53 % of the picture changed per click against 0 % idle, measured through the app 2026-12-08). The install rides the app\'s filesystem save (1.8 MB of changes: C:\\DKMM\\BODY\\BODY.EXE, C:\\WINDOWS\\BODY.INI, MSACM.DRV) and came back on the next cold boot with its group intact; the launch chord had to be corrected to the working directory the disc\'s own Program Item Properties demand (cd C:\\DKMM\\BODY, argument C:\\) — re-measured 2026-12-08, NOT further: `Home` + a cold session brought the guest back on the page it was left on (the save round trip works), but a fresh install has to cross the vendor wizard before the corrected chord has anything to launch, and this round never crossed it — the app stage carries a 300x150 helper `<canvas>` ahead of the render canvas, so `.child-stage canvas` maps guest clicks about a third off, and a resumed session re-raises the app\'s own `Stop playing?` card a few seconds in and swallows guest input while it is up. 1 of 3 cold sessions trapped at start (`RuntimeError: unreachable`, black canvas); the two that booted resumed cleanly',
+      summary: 'Installs, and the cold launch is now measured at last: after a full browser restart the recipe chord (`cd C:\\DKMM\\BODY` + `c:\\w31app c:\\dkmm\\body\\body.exe c:\\`) starts BODY.EXE on its own 47 s after `Keep going` with zero keys, and the title paints its OWN modal — \u2018The sound decompression software has not been installed properly. Please run Setup and try again. This program will now terminate.\u2019 (measured through the app 2026-12-08, docs/screenshots/dk-human-body/331-dk-cold-40.png, unchanged 0 % over the next 80 s). So the working directory was never the blocker; the ADPCM registration is. The files that check wants (MSACM.DRV 25,952 B, MSADPCM.ACM 23,808 B) do survive in the guest tree \u2014 the js-dos changes ZIP after Home is 1,356,911 B / 21 entries carrying the whole Express install (C:\\DKMM\\BODY\\BODY.EXE, BODY.HLP, BODY.PNG, C:\\WINDOWS\\BODY.INI, DKMULTIM.GRP) \u2014 but c\\W31APP.BAT copies c\\iniback\\*.* over C:\\WINDOWS at every boot and restores the stock SYSTEM.INI/WIN.INI, erasing the setup\u2019s registration. The fix has a precedent (msb-solar-system, spikes/solar-zerokey): ship the setup\u2019s INI writes in `build.patches`, then re-measure. NOT C5: a restart does not land the child in play, and no per-child save UI has ever been reached. New this round too: the vendor wizard crosses with five `Enter` presses and no clicks at all (welcome \u2192 Express \u2192 Install \u2192 Yes \u2192 OK \u2192 Restart Windows), and the two harness traps that stopped the previous round (the 300x150 helper `<canvas>` inside `.child-stage`, and the re-raised \u2018Stop playing?\u2019 card) are handled by spikes/c5-sweep/run.mjs'
     },
   },
   {

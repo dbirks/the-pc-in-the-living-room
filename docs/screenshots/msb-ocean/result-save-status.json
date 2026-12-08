@@ -1,0 +1,24 @@
+{
+  "game": "msb-ocean",
+  "phase": "save-status",
+  "at": "2026-12-08T14:11:47.029Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [],
+  "savesRows": "ERROR Error: page.evaluate: InvalidStateError: Failed to execute 'transaction' on 'IDBDatabase': The database connection is cl",
+  "jsdosFiles": [
+    {
+      "name": "_opfs_games_msb-ocean_bundle_game.jsdos.changes",
+      "size": 6745133
+    }
+  ],
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

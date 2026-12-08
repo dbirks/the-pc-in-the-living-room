@@ -1,0 +1,23 @@
+[
+  {"wait": 55000},
+  {"shot": "350-oc-1st", "desc": "55 s after Keep going"},
+  {"page": [640, 464], "desc": "OK on the disc's CD Audio Error 26 dialog"},
+  {"wait": 12000},
+  {"shot": "351-oc-after-ok", "desc": "12 s after OK"},
+  {"changed": ["350-oc-1st", "351-oc-after-ok"]},
+  {"page": [640, 464], "desc": "OK again if a second audio dialog is up"},
+  {"wait": 10000},
+  {"shot": "352-oc-after-ok2", "desc": "after the second OK"},
+  {"page": [640, 380], "desc": "click the beach ball at the centre of the picture"},
+  {"wait": 25000},
+  {"shot": "353-oc-ball", "desc": "25 s after the ball click"},
+  {"changed": ["352-oc-after-ok2", "353-oc-ball"]},
+  {"page": [300, 430], "desc": "click the bus at the left of the beach"},
+  {"wait": 25000},
+  {"shot": "354-oc-bus", "desc": "25 s after the bus click"},
+  {"changed": ["353-oc-ball", "354-oc-bus"]},
+  {"page": [640, 400], "desc": "a click in the middle of whatever is up now"},
+  {"wait": 20000},
+  {"shot": "355-oc-mid", "desc": "the screen the middle click left"},
+  {"changed": ["354-oc-bus", "355-oc-mid"]}
+]

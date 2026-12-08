@@ -1,0 +1,20 @@
+{
+  "game": "msb-ocean",
+  "phase": "changes",
+  "at": "2026-12-08T13:58:52.364Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "saves rows: \"ERROR Error: page.evaluate: InvalidStateError: Failed to execute 'transaction' on 'IDBDatabase': The database connection is cl\"",
+    "_opfs_games_msb-ocean_bundle_game.jsdos.changes: 148 entries, 6745133 B"
+  ],
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

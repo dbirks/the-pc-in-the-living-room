@@ -1,0 +1,19 @@
+{
+  "game": "dk-human-body",
+  "phase": "changes",
+  "at": "2026-12-08T13:44:29.675Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "saves rows: \"ERROR Error: page.evaluate: InvalidStateError: Failed to execute 'transaction' on 'IDBDatabase': The database connection is cl\""
+  ],
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

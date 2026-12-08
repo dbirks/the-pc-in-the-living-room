@@ -1,46 +1,99 @@
 {
   "game": "dk-human-body",
   "phase": "play",
-  "at": "2026-12-08T02:16:39.889Z",
+  "at": "2026-12-08T13:30:28.865Z",
   "steps": [
-    "page-click 395,448",
-    "changed 175-dk-after-install→176-dk-after-install-later: 0%"
+    "key Enter",
+    "changed 320-dk-welcome→321-dk-choice: 5.77%",
+    "key Enter",
+    "key Enter",
+    "key Enter",
+    "key Enter"
   ],
   "shots": [
     {
-      "name": "174-dk-choice",
-      "desc": "the Express/Custom choice page, reached by the calibrated Continue click",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/174-dk-choice.png",
-      "bytes": 27575,
+      "name": "320-dk-welcome",
+      "desc": "fresh install, first boot: the disc's setup welcome page",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/320-dk-welcome.png",
+      "secs": 110,
+      "bytes": 27285,
+      "colors": 25,
+      "mean": 103.5,
+      "white": 22.8
+    },
+    {
+      "name": "321-dk-choice",
+      "desc": "the Express/Custom choice page",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/321-dk-choice.png",
+      "secs": 126,
+      "bytes": 27614,
       "colors": 25,
       "mean": 96.6,
       "white": 18.7
     },
     {
-      "name": "175-dk-after-install",
-      "desc": "30 s after Install",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/175-dk-after-install.png",
-      "bytes": 27596,
-      "colors": 25,
-      "mean": 96.6,
-      "white": 18.6
+      "name": "322-dk-installing",
+      "desc": "45 s after Install: copying, or the Install System Software prompt",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/322-dk-installing.png",
+      "secs": 171,
+      "bytes": 21210,
+      "colors": 20,
+      "mean": 95.6,
+      "white": 18.7
     },
     {
-      "name": "176-dk-after-install-later",
-      "desc": "60 s after Install",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/176-dk-after-install-later.png",
-      "bytes": 27596,
-      "colors": 25,
-      "mean": 96.6,
-      "white": 18.6
+      "name": "323-dk-after-yes",
+      "desc": "30 s after the system-software prompt",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/323-dk-after-yes.png",
+      "secs": 201,
+      "bytes": 24165,
+      "colors": 20,
+      "mean": 95.7,
+      "white": 16.7
+    },
+    {
+      "name": "324-dk-complete",
+      "desc": "the setup-complete page",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/324-dk-complete.png",
+      "secs": 226,
+      "bytes": 25659,
+      "colors": 18,
+      "mean": 141.9,
+      "white": 39.3
+    },
+    {
+      "name": "325-dk-after-restart",
+      "desc": "60 s after Restart Windows: Program Manager with the DK Multimedia group",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/325-dk-after-restart.png",
+      "secs": 286,
+      "bytes": 12201,
+      "colors": 22,
+      "mean": 184.1,
+      "white": 59.1
+    },
+    {
+      "name": "326-dk-group",
+      "desc": "90 s after Restart Windows",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/326-dk-group.png",
+      "secs": 316,
+      "bytes": 12201,
+      "colors": 22,
+      "mean": 184.1,
+      "white": 59.1
     }
   ],
   "errors": [],
   "pageerrors": [],
   "install": null,
   "notes": [
-    "ready overlay: keep-going"
+    "ready overlay: none"
   ],
   "failure": "Error: 175-dk-after-install and 176-dk-after-install-later differ by only 0%",
-  "traps": 0
+  "traps": 0,
+  "tapAt": "2026-12-08T13:30:30.858Z",
+  "counters": {
+    "keys": 5,
+    "clicks": 0,
+    "pauseCards": 0
+  }
 }

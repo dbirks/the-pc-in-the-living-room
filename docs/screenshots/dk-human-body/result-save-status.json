@@ -1,0 +1,20 @@
+{
+  "game": "dk-human-body",
+  "phase": "save-status",
+  "at": "2026-12-08T13:24:27.503Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [],
+  "failure": "Error: page.evaluate: Target page, context or browser has been closed",
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  },
+  "savesRows": "ERROR Error: page.evaluate: InvalidStateError: Failed to execute 'transaction' on 'IDBDatabase': The database connection is cl",
+  "jsdosFiles": "ERROR Error: page.evaluate: NotFoundError: A requested file or directory could not be found at the time an operation was proce"
+}

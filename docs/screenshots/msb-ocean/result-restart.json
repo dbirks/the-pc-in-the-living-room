@@ -2,34 +2,79 @@
   "game": "msb-ocean",
   "phase": "restart",
   "steps": [
-    "{\"wait\":30000}",
-    "{\"shot\":\"30-second-boot\",\"desc\":\"second boot after a full browser restart: the same gate again?\"}",
-    "key Enter",
-    "{\"key\":\"Enter\"}",
-    "{\"wait\":8000}",
-    "{\"shot\":\"31-second-boot-dismissed\",\"desc\":\"after Enter\"}"
+    "page-click 300,712",
+    "page-click 300,712",
+    "changed 360-oc-desktop→361-oc-restored: 0.07%",
+    "page-click 640,464",
+    "changed 361-oc-restored→362-oc-after-ok: 13.61%",
+    "changed 362-oc-after-ok→363-oc-scene: 0%",
+    "page-click 640,400",
+    "changed 363-oc-scene→364-oc-input: 0.05%"
   ],
   "shots": [
     {
-      "name": "30-second-boot",
-      "desc": "second boot after a full browser restart: the same gate again?",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/30-second-boot.png",
-      "bytes": 10199,
-      "colors": 9,
-      "mean": 197.1,
-      "white": 22.2
+      "name": "360-oc-desktop",
+      "desc": "60 s after Keep going: Windows desktop with the game's own icon, minimised by its start-up audio error",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/360-oc-desktop.png",
+      "secs": 65,
+      "bytes": 9807,
+      "colors": 23,
+      "mean": 162.3,
+      "white": 0.2
     },
     {
-      "name": "31-second-boot-dismissed",
-      "desc": "after Enter",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/31-second-boot-dismissed.png",
-      "bytes": 5339,
-      "colors": 8,
-      "mean": 194.4,
+      "name": "361-oc-restored",
+      "desc": "20 s after the double-click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/361-oc-restored.png",
+      "secs": 86,
+      "bytes": 9681,
+      "colors": 23,
+      "mean": 162.4,
       "white": 0.2
+    },
+    {
+      "name": "362-oc-after-ok",
+      "desc": "after OK",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/362-oc-after-ok.png",
+      "secs": 101,
+      "bytes": 11708,
+      "colors": 23,
+      "mean": 164.4,
+      "white": 10.5
+    },
+    {
+      "name": "363-oc-scene",
+      "desc": "25 s later: the disc's own opening / beach",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/363-oc-scene.png",
+      "secs": 126,
+      "bytes": 11708,
+      "colors": 23,
+      "mean": 164.4,
+      "white": 10.5
+    },
+    {
+      "name": "364-oc-input",
+      "desc": "20 s after that click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/364-oc-input.png",
+      "secs": 147,
+      "bytes": 11721,
+      "colors": 23,
+      "mean": 164.4,
+      "white": 10.4
     }
   ],
   "errors": [],
   "install": null,
-  "notes": []
+  "notes": [
+    "ready overlay: keep-going"
+  ],
+  "at": "2026-12-08T14:16:18.936Z",
+  "pageerrors": [],
+  "tapAt": "2026-12-08T14:16:20.901Z",
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 4,
+    "pauseCards": 0
+  }
 }

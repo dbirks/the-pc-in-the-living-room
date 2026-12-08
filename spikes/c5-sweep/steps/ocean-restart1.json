@@ -1,0 +1,15 @@
+[
+  {"wait": 60000},
+  {"shot": "320-oc-cold-60", "desc": "60 s after the Keep going click"},
+  {"box": "320-oc-cold-60"},
+  {"wait": 25000},
+  {"shot": "321-oc-cold-85", "desc": "85 s after Keep going"},
+  {"changed": ["320-oc-cold-60", "321-oc-cold-85"]},
+  {"key": "Enter", "desc": "dismiss the disc's CD Audio Error 26 dialog"},
+  {"wait": 15000},
+  {"shot": "322-oc-after-enter", "desc": "after Enter on the Error 26 dialog"},
+  {"changed": ["321-oc-cold-85", "322-oc-after-enter"]},
+  {"wait": 30000},
+  {"shot": "323-oc-later", "desc": "30 s later"},
+  {"changed": ["322-oc-after-enter", "323-oc-later"]}
+]

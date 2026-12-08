@@ -1,0 +1,36 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "save-status",
+  "at": "2026-12-08T14:26:25.630Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [],
+  "savesRows": {
+    "saves": [
+      {
+        "id": 1,
+        "kind": "native",
+        "opfsPath": "saves/math-blaster-6-9/1796739918888.bin",
+        "createdAt": 1796739918888
+      }
+    ],
+    "games": [
+      "math-blaster-6-9:ready"
+    ]
+  },
+  "jsdosFiles": [
+    {
+      "name": "_opfs_games_math-blaster-6-9_bundle_game.jsdos.changes",
+      "size": 82452364
+    }
+  ],
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

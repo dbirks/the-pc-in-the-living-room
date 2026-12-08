@@ -1,0 +1,15 @@
+[
+  {"wait": 60000},
+  {"shot": "330-oc-boot", "desc": "60 s after the tile tap"},
+  {"key": "Enter", "desc": "dismiss the disc's CD Audio Error 26 dialog (measured to take the 82 % turn)"},
+  {"wait": 25000},
+  {"shot": "331-oc-game", "desc": "25 s after Enter"},
+  {"changed": ["330-oc-boot", "331-oc-game"]},
+  {"page": [640, 464], "desc": "OK, in case a second audio dialog is up"},
+  {"wait": 25000},
+  {"shot": "332-oc-after-ok", "desc": "25 s after that OK"},
+  {"changed": ["331-oc-game", "332-oc-after-ok"]},
+  {"wait": 20000},
+  {"shot": "333-oc-idle", "desc": "idle control, nothing pressed for 20 s"},
+  {"changed": ["332-oc-after-ok", "333-oc-idle"]}
+]

@@ -1,26 +1,23 @@
 {
   "game": "dk-human-body",
   "phase": "home",
-  "at": "2026-12-08T00:14:50.390Z",
+  "at": "2026-12-08T13:00:22.671Z",
   "steps": [],
-  "shots": [
-    {
-      "name": "104-dk-before-home",
-      "desc": "before Home",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/104-dk-before-home.png",
-      "bytes": 27575,
-      "colors": 25,
-      "mean": 96.6,
-      "white": 18.7
-    }
-  ],
+  "shots": [],
   "errors": [],
-  "pageerrors": [],
+  "pageerrors": [
+    "RuntimeError: null function"
+  ],
   "install": null,
   "notes": [
-    "ready overlay: none",
-    "saves rows: [{\"id\":1,\"kind\":\"fs\",\"opfsPath\":\"saves/dk-human-body/1796688918555.bin\",\"createdAt\":1796688918555}]",
-    "jsdos changes files: [{\"name\":\"_opfs_games_dk-human-body_bundle_game.jsdos.changes\",\"size\":497137}]"
+    "ready overlay: none"
   ],
-  "traps": 0
+  "traps": 1,
+  "failure": "TimeoutError: page.waitForFunction: Timeout 300000ms exceeded.",
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  },
+  "tapAt": "2026-12-08T13:00:24.598Z"
 }

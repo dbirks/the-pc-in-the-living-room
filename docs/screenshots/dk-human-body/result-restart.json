@@ -1,48 +1,63 @@
 {
   "game": "dk-human-body",
   "phase": "restart",
-  "at": "2026-12-08T00:15:28.185Z",
+  "at": "2026-12-08T13:37:37.441Z",
   "steps": [
-    "click 132,269 → page 327,448 (Continue)",
-    "click 164,270 → page 380,450 (Install)",
-    "changed 107-copying→108-copying-later: 0%"
+    "changed 330-dk-cold-20→331-dk-cold-40: 0%",
+    "changed 331-dk-cold-40→332-dk-cold-60: 0%",
+    "changed 332-dk-cold-60→333-dk-cold-90: 0%",
+    "changed 333-dk-cold-90→334-dk-cold-120: 0%"
   ],
   "shots": [
     {
-      "name": "105-coldlaunch",
-      "desc": "cold session, Keep going restored the filesystem save: the wizard is where Home left it (the install is NOT yet complete, so autoexec still takes the d:\\setup branch)",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/105-coldlaunch.png",
-      "bytes": 27575,
-      "colors": 25,
-      "mean": 96.6,
-      "white": 18.7
+      "name": "330-dk-cold-20",
+      "desc": "20 s after the Keep going click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/330-dk-cold-20.png",
+      "secs": 27,
+      "bytes": 12052,
+      "colors": 21,
+      "mean": 165.3,
+      "white": 14.9
     },
     {
-      "name": "106-choice",
-      "desc": "Express/Custom choice page",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/106-choice.png",
-      "bytes": 27588,
-      "colors": 25,
-      "mean": 96.6,
-      "white": 18.7
+      "name": "331-dk-cold-40",
+      "desc": "40 s after the Keep going click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/331-dk-cold-40.png",
+      "secs": 47,
+      "bytes": 12052,
+      "colors": 21,
+      "mean": 165.3,
+      "white": 14.9
     },
     {
-      "name": "107-copying",
-      "desc": "30 s after Install",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/107-copying.png",
-      "bytes": 27570,
-      "colors": 25,
-      "mean": 96.6,
-      "white": 18.6
+      "name": "332-dk-cold-60",
+      "desc": "60 s after the Keep going click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/332-dk-cold-60.png",
+      "secs": 67,
+      "bytes": 12052,
+      "colors": 21,
+      "mean": 165.3,
+      "white": 14.9
     },
     {
-      "name": "108-copying-later",
-      "desc": "60 s after Install",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/108-copying-later.png",
-      "bytes": 27570,
-      "colors": 25,
-      "mean": 96.6,
-      "white": 18.6
+      "name": "333-dk-cold-90",
+      "desc": "90 s after the Keep going click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/333-dk-cold-90.png",
+      "secs": 97,
+      "bytes": 12052,
+      "colors": 21,
+      "mean": 165.3,
+      "white": 14.9
+    },
+    {
+      "name": "334-dk-cold-120",
+      "desc": "120 s after the Keep going click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/334-dk-cold-120.png",
+      "secs": 127,
+      "bytes": 12052,
+      "colors": 21,
+      "mean": 165.3,
+      "white": 14.9
     }
   ],
   "errors": [],
@@ -52,5 +67,11 @@
     "ready overlay: keep-going"
   ],
   "failure": "Error: 107-copying and 108-copying-later differ by only 0%",
-  "traps": 0
+  "traps": 0,
+  "tapAt": "2026-12-08T13:37:39.410Z",
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
 }
