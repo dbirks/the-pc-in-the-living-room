@@ -1,0 +1,20 @@
+{
+  "game": "msb-ocean",
+  "phase": "changes",
+  "at": "2026-12-08T17:03:51.285Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "saves rows: {\"saves\":[{\"id\":1,\"kind\":\"fs\",\"opfsPath\":\"saves/msb-ocean/1796745932170.bin\",\"createdAt\":1796745932170},{\"id\":2,\"kind\":\"fs\",\"opfsPath\":\"saves/msb-ocean/1796748375863.bin\",\"createdAt\":1796748375863},{\"id\":3,\"kind\":\"fs\",\"opfsPath\":\"saves/msb-ocean/1796749217292.bin\",\"createdAt\":1796749217292}],\"games\":[\"msb-ocean:ready\"]}",
+    "_opfs_games_msb-ocean_bundle_game.jsdos.changes: 130 entries, 6250041 B"
+  ],
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

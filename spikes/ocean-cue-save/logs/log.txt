@@ -1,0 +1,330 @@
+[drive restart @0s] grant persistent-storage refused: Error: browserContext.grantPermissions: Unknown permission: persistent
+[drive restart @2s] ready overlay: keep-going
+[drive restart @119s] shot 710-oc1-boot@117s: colours=23 mean=162.3 bytes=9807 — 110 s after Keep going
+[drive restart @119s] status: {"url":"/play/msb-ocean","canvas":1,"trouble":false,"stage":true,"playStatus":null,"pause":false}
+[drive restart @164s] key Enter
+[drive restart @194s] shot 712-oc1-after-enter@192s: colours=193 mean=140.6 bytes=268522
+[drive restart @194s] changed 710-oc1-boot→712-oc1-after-enter: 83.09%
+[drive restart @194s] status: {"url":"/play/msb-ocean","canvas":1,"trouble":false,"stage":true,"playStatus":null,"pause":false}
+[drive restart @220s] BOX from 712-oc1-after-enter.png: left=108 top=0 scale=1.664 aspect=1.3329 (1065x799 for a 640x480 guest)
+[drive restart @220s] click guest 269,225 → page 556,374
+[drive restart @245s] shot 714-oc1-licence@243s: colours=126 mean=79.1 bytes=137378 — 25 s after the bus click: the diver licence expected
+[drive restart @245s] changed 712-oc1-after-enter→714-oc1-licence: 82.94%
+[drive restart @245s] status: {"url":"/play/msb-ocean","canvas":1,"trouble":false,"stage":true,"playStatus":null,"pause":false}
+[drive restart @272s] click guest 430,170 → page 824,283
+[drive restart @275s] key Backspace
+[drive restart @275s] key Backspace
+[drive restart @275s] key Backspace
+[drive restart @275s] key Backspace
+[drive restart @275s] type zoe
+[drive restart @278s] key Tab
+[drive restart @281s] type 8
+[drive restart @285s] shot 716-oc1-name-age@283s: colours=127 mean=83 bytes=137524 — NAME zoe, Tab, AGE 8
+[drive restart @285s] changed 714-oc1-licence→716-oc1-name-age: 2.3%
+[drive restart @312s] click guest 434,305 → page 830,508
+[drive restart @324s] shot 718-oc1-face@322s: colours=127 mean=82.9 bytes=137501 — after the Face button
+[drive restart @324s] changed 716-oc1-name-age→718-oc1-face: 0.07%
+[drive restart @324s] click guest 434,376 → page 830,626
+[drive restart @349s] shot 720-oc1-saved@347s: colours=127 mean=82.9 bytes=137543 — 25 s after the game SAVE: does the LOAD padlock lift?
+[drive restart @349s] changed 718-oc1-face→720-oc1-saved: 0.08%
+[drive restart @349s] status: {"url":"/play/msb-ocean","canvas":1,"trouble":false,"stage":true,"playStatus":null,"pause":false}
+[drive restart @368s] click guest 368,371 → page 720,617
+[drive restart @388s] shot 722-oc1-load@386s: colours=127 mean=82.9 bytes=137436 — after LOAD: does it offer a slot?
+[drive restart @388s] changed 720-oc1-saved→722-oc1-load: 0.08%
+[drive restart @388s] persist: {"persisted":false,"usage":1085216202,"quota":11822634442}
+[drive restart @388s] Home pressed (saving overlay visible: false)
+[drive restart @388s] changes files: [{"name":"_opfs_games_msb-ocean_bundle_game.jsdos.changes","size":6250041}]
+[drive restart @388s] --- _opfs_games_msb-ocean_bundle_game.jsdos.changes (6250041 B, 130 entries) → /home/david/.cache/rl-work/ocean-cue-save/cmd/guest-tree-oc1-post-save.txt
+[drive restart @388s]     * c/WINDOWS/MSACM.INI 58
+[drive restart @388s]     * c/WINDOWS/REG.DAT 18813
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/3/BD308.PAG 104413
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/50/BD5050.PAG 25694
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD1.PAG 187882
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD43.PAG 12144
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD44.PAG 9798
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD46.PAG 10855
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5302.PAG 12980
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5303.PAG 43347
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5022.PAG 48010
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD6001.PAG 12589
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.STR 500
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.GVD 10
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32306.STR 500
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32306.GVD 10
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32308.STR 500
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32308.GVD 10
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32309.STR 500
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32309.GVD 10
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32315.STR 500
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32315.GVD 10
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32316.STR 500
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32316.GVD 10
+[drive restart @388s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BAND.INI 176
+[drive restart @388s] RESULT ok=true secs=388 keys=6 clicks=5 errors=0 abortAt=no
+[drive restart @0s] grant persistent-storage refused: Error: browserContext.grantPermissions: Unknown permission: persistent
+[drive restart @2s] ready overlay: keep-going
+[drive restart @235s] shot 721-boot@233s: colours=23 mean=162.3 bytes=9807 — cold launch, 110 s after Keep going
+[drive restart @235s] key Enter
+[drive restart @265s] shot 721-hub@263s: colours=184 mean=140.5 bytes=266990 — 30 s after Enter 1
+[drive restart @265s] changed 721-boot→721-hub: 83.16%
+[drive restart @265s] BOX from 721-hub.png: left=108 top=0 scale=1.664 aspect=1.3329 (1065x799 for a 640x480 guest)
+[drive restart @265s] click guest 269,225 → page 556,374
+[drive restart @290s] shot 721-licence@288s: colours=127 mean=77.7 bytes=137385 — 25 s after the bus click
+[drive restart @290s] changed 721-hub→721-licence: 82.95%
+[drive restart @291s] click guest 430,170 → page 824,283
+[drive restart @294s] key Backspace
+[drive restart @294s] key Backspace
+[drive restart @294s] key Backspace
+[drive restart @294s] key Backspace
+[drive restart @294s] type zoe
+[drive restart @297s] key Tab
+[drive restart @299s] type 8
+[drive restart @303s] shot 721-name-age@301s: colours=128 mean=81.5 bytes=137608 — NAME zoe, Tab, AGE 8
+[drive restart @303s] changed 721-licence→721-name-age: 2.3%
+[drive restart @303s] click guest 434,305 → page 830,508
+[drive restart @315s] shot 721-face@313s: colours=128 mean=81.5 bytes=137586 — after Face
+[drive restart @315s] changed 721-name-age→721-face: 0.07%
+[drive restart @316s] click guest 434,376 → page 830,626
+[drive restart @341s] shot 721-saved@339s: colours=128 mean=81.5 bytes=137648 — 25 s after the game SAVE: the LOAD padlock?
+[drive restart @341s] changed 721-face→721-saved: 0.1%
+[drive restart @341s] click guest 368,371 → page 720,617
+[drive restart @361s] shot 721-load@359s: colours=128 mean=81.5 bytes=137522 — after LOAD
+[drive restart @361s] changed 721-saved→721-load: 0.1%
+[drive restart @361s] Home pressed (saving overlay visible: false)
+[drive restart @362s] changes files: [{"name":"_opfs_games_msb-ocean_bundle_game.jsdos.changes","size":6250041}]
+[drive restart @362s] --- _opfs_games_msb-ocean_bundle_game.jsdos.changes (6250041 B, 130 entries) → /home/david/.cache/rl-work/ocean-cue-save/cmd/guest-tree-oc21-post-save.txt
+[drive restart @362s]     * c/WINDOWS/REG.DAT 18813
+[drive restart @362s]     * c/WINDOWS/MSACM.INI 58
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/3/BD308.PAG 104413
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/50/BD5050.PAG 25694
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD1.PAG 187882
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD43.PAG 12144
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD44.PAG 9798
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD46.PAG 10855
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5302.PAG 12980
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5303.PAG 43347
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5022.PAG 48010
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD6001.PAG 12589
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.STR 500
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.GVD 10
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32306.STR 500
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32306.GVD 10
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32308.STR 500
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32308.GVD 10
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32309.STR 500
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32309.GVD 10
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32315.STR 500
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32315.GVD 10
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32316.STR 500
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32316.GVD 10
+[drive restart @362s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BAND.INI 176
+[drive restart @362s] RESULT ok=true secs=362 keys=6 clicks=5 errors=0 abortAt=no
+[drive restart @0s] grant persistent-storage refused: Error: browserContext.grantPermissions: Unknown permission: persistent
+[drive restart @2s] ready overlay: keep-going
+[drive restart @118s] shot 731-boot@116s: colours=23 mean=162.3 bytes=9807 — cold launch, 110 s after Keep going
+[drive restart @118s] key Enter
+[drive restart @148s] shot 731-hub@146s: colours=189 mean=141.3 bytes=264976 — 30 s after Enter 1
+[drive restart @148s] changed 731-boot→731-hub: 83.12%
+[drive restart @148s] BOX from 731-hub.png: left=108 top=0 scale=1.664 aspect=1.3329 (1065x799 for a 640x480 guest)
+[drive restart @148s] click guest 269,225 → page 556,374
+[drive restart @173s] shot 731-licence@171s: colours=126 mean=79.4 bytes=136860 — 25 s after the bus click
+[drive restart @173s] changed 731-hub→731-licence: 82.97%
+[drive restart @174s] click guest 430,170 → page 824,283
+[drive restart @177s] key Backspace
+[drive restart @177s] key Backspace
+[drive restart @177s] key Backspace
+[drive restart @177s] key Backspace
+[drive restart @177s] type zoe
+[drive restart @180s] key Tab
+[drive restart @182s] type 8
+[drive restart @186s] shot 731-name-age@184s: colours=127 mean=83.2 bytes=137092 — NAME zoe, Tab, AGE 8
+[drive restart @186s] changed 731-licence→731-name-age: 2.3%
+[drive restart @186s] click guest 434,305 → page 830,508
+[drive restart @198s] shot 731-face@196s: colours=127 mean=83.1 bytes=137084 — after Face
+[drive restart @198s] changed 731-name-age→731-face: 0.1%
+[drive restart @199s] click guest 434,376 → page 830,626
+[drive restart @224s] shot 731-saved@222s: colours=127 mean=83.1 bytes=137127 — 25 s after the game SAVE: the LOAD padlock?
+[drive restart @224s] changed 731-face→731-saved: 0.08%
+[drive restart @224s] click guest 368,371 → page 720,617
+[drive restart @244s] shot 731-load@242s: colours=127 mean=83.1 bytes=137002 — after LOAD
+[drive restart @244s] changed 731-saved→731-load: 0.1%
+[drive restart @244s] Home pressed (saving overlay visible: false)
+[drive restart @245s] changes files: [{"name":"_opfs_games_msb-ocean_bundle_game.jsdos.changes","size":6250041}]
+[drive restart @245s] --- _opfs_games_msb-ocean_bundle_game.jsdos.changes (6250041 B, 130 entries) → /home/david/.cache/rl-work/ocean-cue-save/cmd/guest-tree-oc31-post-save.txt
+[drive restart @245s]     * c/WINDOWS/REG.DAT 18813
+[drive restart @245s]     * c/WINDOWS/MSACM.INI 58
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/3/BD308.PAG 104413
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/50/BD5050.PAG 25694
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD1.PAG 187882
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD43.PAG 12144
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD44.PAG 9798
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD46.PAG 10855
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5302.PAG 12980
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5303.PAG 43347
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5022.PAG 48010
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD6001.PAG 12589
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.STR 500
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.GVD 10
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32306.STR 500
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32306.GVD 10
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32308.STR 500
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32308.GVD 10
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32309.STR 500
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32309.GVD 10
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32315.STR 500
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32315.GVD 10
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32316.STR 500
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32316.GVD 10
+[drive restart @245s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BAND.INI 176
+[drive restart @245s] RESULT ok=true secs=245 keys=6 clicks=5 errors=0 abortAt=no
+[drive restart @0s] grant persistent-storage refused: Error: browserContext.grantPermissions: Unknown permission: persistent
+[drive restart @2s] ready overlay: keep-going
+[drive restart @13s] ABORT 11s after the launch: RuntimeError: null function
+[drive restart @13s] [pageerror] RuntimeError: null function
+[drive restart @118s] shot 741-boot@116s: colours=116 mean=238.3 bytes=30870 — cold launch, 110 s after Keep going
+[drive restart @118s] key Enter
+[drive restart @148s] shot 741-hub@146s: colours=1947 mean=232.8 bytes=104311 — 30 s after Enter 1
+[drive restart @148s] changed 741-boot→741-hub: 18.76%
+[drive restart @148s] BOX from 741-hub.png: left=0 top=0 scale=1.998 aspect=1.6008 (1279x799 for a 640x480 guest)
+[drive restart @148s] FATAL Error: no game canvas on screen
+[drive restart @148s] RESULT ok=false secs=148 keys=1 clicks=0 errors=1 abortAt=11s
+[drive restart @0s] grant persistent-storage refused: Error: browserContext.grantPermissions: Unknown permission: persistent
+[drive restart @2s] ready overlay: keep-going
+[drive restart @119s] shot 751-boot@117s: colours=23 mean=162.3 bytes=9807 — cold launch, 110 s after Keep going
+[drive restart @119s] key Enter
+[drive restart @149s] shot 751-hub@147s: colours=184 mean=141.3 bytes=264465 — 30 s after Enter 1
+[drive restart @149s] changed 751-boot→751-hub: 83.16%
+[drive restart @149s] BOX from 751-hub.png: left=108 top=0 scale=1.664 aspect=1.3329 (1065x799 for a 640x480 guest)
+[drive restart @149s] click guest 269,225 → page 556,374
+[drive restart @174s] shot 751-licence@172s: colours=127 mean=79 bytes=137367 — 25 s after the bus click: the diver's licence
+[drive restart @174s] changed 751-hub→751-licence: 82.95%
+[drive restart @175s] click guest 430,170 → page 824,283
+[drive restart @178s] key Backspace
+[drive restart @178s] key Backspace
+[drive restart @178s] key Backspace
+[drive restart @178s] key Backspace
+[drive restart @178s] type zoe
+[drive restart @181s] key Tab
+[drive restart @183s] type 8
+[drive restart @187s] shot 751-name-age@185s: colours=128 mean=82.8 bytes=137596 — NAME zoe, Tab, AGE 8
+[drive restart @187s] changed 751-licence→751-name-age: 2.3%
+[drive restart @187s] click guest 434,305 → page 830,508
+[drive restart @199s] shot 751-face@197s: colours=128 mean=82.8 bytes=137574 — after Face
+[drive restart @199s] changed 751-name-age→751-face: 0.07%
+[drive restart @200s] click guest 434,376 → page 830,626
+[drive restart @225s] shot 751-saved@223s: colours=128 mean=82.8 bytes=137633 — 25 s after the game SAVE
+[drive restart @225s] changed 751-face→751-saved: 0.1%
+[drive restart @225s] click guest 434,376 → page 830,626
+[drive restart @245s] shot 751-saved2@243s: colours=128 mean=82.8 bytes=137615 — SAVE pressed a second time
+[drive restart @245s] changed 751-saved→751-saved2: 0.02%
+[drive restart @245s] click guest 140,30 → page 341,50
+[drive restart @265s] shot 751-exit@263s: colours=128 mean=82.7 bytes=137617 — the pink EXIT: a Quit / Save Game card?
+[drive restart @265s] changed 751-saved2→751-exit: 0.1%
+[drive restart @266s] click guest 368,371 → page 720,617
+[drive restart @286s] shot 751-load@284s: colours=128 mean=82.8 bytes=137509 — after LOAD
+[drive restart @286s] changed 751-saved→751-load: 0.1%
+[drive restart @286s] Home pressed (saving overlay visible: false)
+[drive restart @286s] changes files: [{"name":"_opfs_games_msb-ocean_bundle_game.jsdos.changes","size":6250041}]
+[drive restart @286s] --- _opfs_games_msb-ocean_bundle_game.jsdos.changes (6250041 B, 130 entries) → /home/david/.cache/rl-work/ocean-cue-save/cmd/guest-tree-oc51-post-save.txt
+[drive restart @286s]     * c/WINDOWS/REG.DAT 18813
+[drive restart @286s]     * c/WINDOWS/MSACM.INI 58
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/3/BD308.PAG 104413
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/50/BD5050.PAG 25694
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD1.PAG 187882
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD43.PAG 12144
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD44.PAG 9798
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD46.PAG 10855
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5302.PAG 12980
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5303.PAG 43347
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5022.PAG 48010
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD6001.PAG 12589
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.STR 500
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.GVD 10
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32306.STR 500
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32306.GVD 10
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32308.STR 500
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32308.GVD 10
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32309.STR 500
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32309.GVD 10
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32315.STR 500
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32315.GVD 10
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32316.STR 500
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32316.GVD 10
+[drive restart @286s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BAND.INI 176
+[drive restart @286s] RESULT ok=true secs=286 keys=6 clicks=7 errors=0 abortAt=no
+[drive restart @0s] grant persistent-storage refused: Error: browserContext.grantPermissions: Unknown permission: persistent
+[drive restart @2s] ready overlay: keep-going
+[drive restart @15s] ABORT 13s after the launch: RuntimeError: unreachable
+[drive restart @15s] [pageerror] RuntimeError: unreachable
+[drive restart @119s] shot 761-boot@117s: colours=116 mean=238.3 bytes=30870 — cold launch, 110 s after Keep going
+[drive restart @119s] key Enter
+[drive restart @149s] shot 761-hub@147s: colours=1947 mean=232.8 bytes=104311 — 30 s after Enter 1
+[drive restart @149s] changed 761-boot→761-hub: 18.76%
+[drive restart @149s] BOX from 761-hub.png: left=0 top=0 scale=1.998 aspect=1.6008 (1279x799 for a 640x480 guest)
+[drive restart @149s] FATAL Error: no game canvas on screen
+[drive restart @149s] RESULT ok=false secs=149 keys=1 clicks=0 errors=1 abortAt=13s
+[drive restart @0s] grant persistent-storage refused: Error: browserContext.grantPermissions: Unknown permission: persistent
+[drive restart @2s] ready overlay: keep-going
+[drive restart @118s] shot 771-boot@116s: colours=23 mean=162.3 bytes=9807 — cold launch, 110 s after Keep going
+[drive restart @118s] key Enter
+[drive restart @148s] shot 771-hub@146s: colours=192 mean=140.6 bytes=266893 — 30 s after Enter 1
+[drive restart @148s] changed 771-boot→771-hub: 83.16%
+[drive restart @148s] BOX from 771-hub.png: left=108 top=0 scale=1.664 aspect=1.3329 (1065x799 for a 640x480 guest)
+[drive restart @149s] click guest 269,225 → page 556,374
+[drive restart @174s] shot 771-licence@172s: colours=125 mean=80.7 bytes=137108 — 25 s after the bus click: the diver's licence
+[drive restart @174s] changed 771-hub→771-licence: 82.99%
+[drive restart @174s] click guest 430,170 → page 824,283
+[drive restart @177s] key Backspace
+[drive restart @177s] key Backspace
+[drive restart @177s] key Backspace
+[drive restart @177s] key Backspace
+[drive restart @177s] type zoe
+[drive restart @180s] key Tab
+[drive restart @182s] type 8
+[drive restart @186s] shot 771-name-age@184s: colours=126 mean=84.5 bytes=137401 — NAME zoe, Tab, AGE 8
+[drive restart @187s] changed 771-licence→771-name-age: 2.3%
+[drive restart @187s] click guest 434,305 → page 830,508
+[drive restart @199s] shot 771-face@197s: colours=126 mean=84.5 bytes=137378 — after Face
+[drive restart @199s] changed 771-name-age→771-face: 0.07%
+[drive restart @199s] click guest 434,376 → page 830,626
+[drive restart @224s] shot 771-saved@222s: colours=126 mean=84.4 bytes=137437 — 25 s after the game SAVE
+[drive restart @224s] changed 771-face→771-saved: 0.1%
+[drive restart @224s] click guest 184,370 → page 414,616
+[drive restart @245s] shot 771-card@242s: colours=126 mean=84.5 bytes=137150 — the blue DIVER'S LICENSE card after the SAVE (the place action)
+[drive restart @245s] changed 771-saved→771-card: 0.1%
+[drive restart @245s] click guest 368,371 → page 720,617
+[drive restart @260s] shot 771-load2@258s: colours=126 mean=84.5 bytes=137312 — LOAD again, after the place action
+[drive restart @260s] changed 771-card→771-load2: 0.07%
+[drive restart @260s] note: leg 7 = SAVE then the blue card (place) then LOAD again
+[drive restart @260s] click guest 368,371 → page 720,617
+[drive restart @280s] shot 771-load@278s: colours=126 mean=84.4 bytes=137331 — after LOAD
+[drive restart @280s] changed 771-saved→771-load: 0.08%
+[drive restart @280s] Home pressed (saving overlay visible: false)
+[drive restart @281s] changes files: [{"name":"_opfs_games_msb-ocean_bundle_game.jsdos.changes","size":6250041}]
+[drive restart @281s] --- _opfs_games_msb-ocean_bundle_game.jsdos.changes (6250041 B, 130 entries) → /home/david/.cache/rl-work/ocean-cue-save/cmd/guest-tree-oc71-post-save.txt
+[drive restart @281s]     * c/WINDOWS/REG.DAT 18813
+[drive restart @281s]     * c/WINDOWS/MSACM.INI 58
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/3/BD308.PAG 104413
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/50/BD5050.PAG 25694
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD1.PAG 187882
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD43.PAG 12144
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD44.PAG 9798
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD46.PAG 10855
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5302.PAG 12980
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5303.PAG 43347
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD5022.PAG 48010
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/FC/BD6001.PAG 12589
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.STR 500
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32303.GVD 10
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32306.STR 500
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32306.GVD 10
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32308.STR 500
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32308.GVD 10
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32309.STR 500
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32309.GVD 10
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32315.STR 500
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32315.GVD 10
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32316.STR 500
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BD32316.GVD 10
+[drive restart @281s]     * c/MSKIDS/MSBOCEAN/SYSTEM/BAND.INI 176
+[drive restart @281s] RESULT ok=true secs=281 keys=6 clicks=7 errors=0 abortAt=no

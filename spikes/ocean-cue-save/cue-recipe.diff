@@ -1,0 +1,33 @@
+diff --git a/src/catalog/recipes.ts b/src/catalog/recipes.ts
+index 901a28e..d260f0f 100644
+--- a/src/catalog/recipes.ts
++++ b/src/catalog/recipes.ts
+@@ -788,11 +788,13 @@ export const recipes: Recipe[] = [
+     runtime: 'jsdos',
+     sources: [
+       {
+-        identifier: 'TheMagicSchoolBusExploresTheOcean',
+-        name: 'The Magic School Bus Explores the Ocean.iso',
+-        size: 270077952,
+-        sha1: '4335cabd0a6cf1f87a5f67c55ef840c871cd72e8',
+-        md5: 'b9be33250725c01386b22b488aac04c9',
++        // SCRATCH (ocean-cue-save): the redump mixed-mode dump, served from the
++        // local mirror through the same-origin static handler.
++        relayPath: '/fixtures/MSEO101__01.zip',
++        name: 'MSEO101__01.zip',
++        size: 321422934,
++        sha1: 'a47c60c5c7d40dcbd8ff67cf34770675c0759410',
++        md5: '28686e3a862af63bd024c48fbfea395b',
+         role: 'cd',
+       },
+       {
+@@ -831,7 +833,8 @@ export const recipes: Recipe[] = [
+         { drive: 'C', source: 'win31_nonshell.zip' },
+         // A plain (non-zip) source is stored under its mount's drive folder; `as`
+         // gives it the 8.3 name so the imgmount argument needs no quoting.
+-        { drive: 'D', source: 'The Magic School Bus Explores the Ocean.iso', as: 'MSEO.IMG', iso: 'd/MSEO.IMG' },
++        { drive: 'E', source: 'MSEO101__01.zip' },
++        { drive: 'D', source: 'MSEO101__01.zip', iso: 'e/MSEO101__01.cue' },
+       ],
+       // UPPERCASE paths are the contract (ADR 0020 §2). MCICDA.DRV goes where
+       // Win 3.1 looks for it: the SYSTEM subfolder of the Windows directory

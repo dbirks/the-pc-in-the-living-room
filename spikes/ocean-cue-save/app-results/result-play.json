@@ -1,0 +1,101 @@
+{
+  "game": "msb-ocean",
+  "phase": "play",
+  "steps": [
+    "page-click 893,631",
+    "changed 400-oc-setup1→401-oc-setup2: 2.07%",
+    "page-click 893,631",
+    "key Enter",
+    "key Enter",
+    "key Enter",
+    "key Enter",
+    "changed 405-oc-after-e3→406-oc-setup-end: 68.72%"
+  ],
+  "shots": [
+    {
+      "name": "400-oc-setup1",
+      "desc": "first boot of the fresh install: Microsoft Kids Setup page 1",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/400-oc-setup1.png",
+      "secs": 110,
+      "bytes": 106147,
+      "colors": 155,
+      "mean": 132.6,
+      "white": 1.6
+    },
+    {
+      "name": "401-oc-setup2",
+      "desc": "after Continue 1",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/401-oc-setup2.png",
+      "secs": 125,
+      "bytes": 105917,
+      "colors": 155,
+      "mean": 132.1,
+      "white": 1.6
+    },
+    {
+      "name": "402-oc-copy",
+      "desc": "30 s after Continue 2: the disc copy / the Video-for-Windows notice",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/402-oc-copy.png",
+      "secs": 155,
+      "bytes": 114981,
+      "colors": 122,
+      "mean": 130.3,
+      "white": 11.7
+    },
+    {
+      "name": "403-oc-after-e1",
+      "desc": "after Enter 1",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/403-oc-after-e1.png",
+      "secs": 175,
+      "bytes": 18168,
+      "colors": 50,
+      "mean": 92.6,
+      "white": 18.6
+    },
+    {
+      "name": "404-oc-after-e2",
+      "desc": "after Enter 2 (VfW Setup Failure expected)",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/404-oc-after-e2.png",
+      "secs": 195,
+      "bytes": 16318,
+      "colors": 50,
+      "mean": 81.1,
+      "white": 13.2
+    },
+    {
+      "name": "405-oc-after-e3",
+      "desc": "after Enter 3",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/405-oc-after-e3.png",
+      "secs": 226,
+      "bytes": 8973,
+      "colors": 20,
+      "mean": 162.6,
+      "white": 0.1
+    },
+    {
+      "name": "406-oc-setup-end",
+      "desc": "60 s later: Kids Setup finishing / Program Manager",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/406-oc-setup-end.png",
+      "secs": 286,
+      "bytes": 13917,
+      "colors": 26,
+      "mean": 183.9,
+      "white": 58.9
+    }
+  ],
+  "errors": [],
+  "install": null,
+  "notes": [
+    "ready overlay: none"
+  ],
+  "failure": "Error: keyboard.press: Unknown key: \"Esc\"",
+  "at": "2026-12-08T16:00:44.304Z",
+  "pageerrors": [],
+  "tapAt": "2026-12-08T16:00:46.323Z",
+  "traps": 0,
+  "counters": {
+    "keys": 4,
+    "clicks": 2,
+    "pauseCards": 0
+  }
+}
