@@ -2,77 +2,75 @@
   "game": "msb-solar-system",
   "phase": "play",
   "steps": [
-    "{\"wait\":50000}",
-    "{\"shot\":\"170-setup-page1\",\"desc\":\"Kids Setup page 1, first boot of the solar-regdat bundle (Setup's own WIN.INI writes now in c:\\\\iniback)\"}",
+    "{\"wait\":55000}",
+    "{\"shot\":\"190-setup-page1\",\"desc\":\"Kids Setup page 1, first boot with C:\\\\WINDOWS\\\\REGEDIT.EXE packed by files[].member\"}",
     "click 467,378 → page 885,630 (Next)",
     "{\"click\":[467,378],\"desc\":\"Next\"}",
     "{\"wait\":12000}",
-    "{\"shot\":\"171-setup-page2\",\"desc\":\"install-location page\"}",
+    "{\"shot\":\"191-setup-page2\",\"desc\":\"install-location page\"}",
     "click 467,378 → page 885,630 (Next again: copy from the disc)",
     "{\"click\":[467,378],\"desc\":\"Next again: copy from the disc\"}",
-    "{\"wait\":75000}",
-    "{\"shot\":\"172-copy\",\"desc\":\"the disc copy running / thank-you page\"}",
+    "{\"wait\":80000}",
+    "{\"shot\":\"192-copy\",\"desc\":\"the disc copy running / thank-you page\"}",
     "click 169,385 → page 388,642 (Done)",
     "{\"click\":[169,385],\"desc\":\"Done\"}",
     "{\"wait\":45000}",
-    "{\"shot\":\"173-after-done\",\"desc\":\"after Done: MSPAM display test or Program Manager\"}",
+    "{\"shot\":\"193-after-done\",\"desc\":\"after Done: MSPAM display test or Program Manager\"}",
     "{\"wait\":45000}",
-    "{\"shot\":\"174-after-test\",\"desc\":\"45 s later\"}",
-    "changed 163-after-done→164-after-test: 63.04% of sampled pixels",
-    "{\"changed\":[\"163-after-done\",\"164-after-test\"]}",
+    "{\"shot\":\"194-after-test\",\"desc\":\"45 s later\"}",
+    "changed 193-after-done→194-after-test: 63.03% of sampled pixels",
+    "{\"changed\":[\"193-after-done\",\"194-after-test\"]}",
     "{\"home\":true}"
   ],
   "shots": [
     {
-      "name": "170-setup-page1",
-      "desc": "Kids Setup page 1, first boot of the solar-regdat bundle (Setup's own WIN.INI writes now in c:\\iniback)",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/170-setup-page1.png",
+      "name": "190-setup-page1",
+      "desc": "Kids Setup page 1, first boot with C:\\WINDOWS\\REGEDIT.EXE packed by files[].member",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/190-setup-page1.png",
       "bytes": 20036,
       "colors": 13,
       "mean": 110.2,
       "white": 1.8
     },
     {
-      "name": "171-setup-page2",
+      "name": "191-setup-page2",
       "desc": "install-location page",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/171-setup-page2.png",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/191-setup-page2.png",
       "bytes": 20709,
       "colors": 13,
       "mean": 109.2,
       "white": 1.8
     },
     {
-      "name": "172-copy",
+      "name": "192-copy",
       "desc": "the disc copy running / thank-you page",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/172-copy.png",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/192-copy.png",
       "bytes": 21516,
       "colors": 14,
       "mean": 122.9,
       "white": 26.3
     },
     {
-      "name": "173-after-done",
+      "name": "193-after-done",
       "desc": "after Done: MSPAM display test or Program Manager",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/173-after-done.png",
-      "bytes": 43079,
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/193-after-done.png",
+      "bytes": 30787,
       "colors": 19,
-      "mean": 141.5,
+      "mean": 141.6,
       "white": 25.6
     },
     {
-      "name": "174-after-test",
+      "name": "194-after-test",
       "desc": "45 s later",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/174-after-test.png",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/194-after-test.png",
       "bytes": 9639,
       "colors": 12,
       "mean": 223.9,
       "white": 71.1
     }
   ],
-  "errors": [
-    "Failed to load resource: net::ERR_FILE_NOT_FOUND"
-  ],
+  "errors": [],
   "install": null,
   "notes": [],
-  "failure": "Error: no canvas for shot 170-setup-page1"
+  "failure": "Error: no canvas for shot 190-setup-page1"
 }

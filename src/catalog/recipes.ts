@@ -302,6 +302,22 @@ export const recipes: Recipe[] = [
         role: 'os',
       },
       {
+        // Windows 3.1's REGEDIT.EXE — the importer this title's own SETUP.EXE shells
+        // for MSPAM.REG / OLE2.REG / MPLAYER.REG / CLEANUP.REG (strings of SETUP.EXE;
+        // the four .REG files inventoried in spikes/solar-regdat/README.md §1). No
+        // donor we already carry has the executable: this is the only installed tree
+        // on Archive.org that does, found by Range-reading the central directory of
+        // 475-616 zips (spikes/solar-regdat/regedit-donor.json). An uploader's tree,
+        // not a Microsoft-published archive: digest-verified at install, never
+        // vendored. 13,457,929 B fetched to keep one 32,336 B member (ADR 0021).
+        identifier: '202507_2025',
+        name: 'win31.zip',
+        size: 13457929,
+        sha1: 'a98f0f6dce9887abfc3e8c9e77f45e383bd96e11',
+        md5: 'fae0035266f1708d32705330e087eb51',
+        role: 'extra',
+      },
+      {
         // DOSBox-X's own Windows 3.1 mouse driver, vendored from doslib
         // (LGPL-2.1; provenance and source offer: public/vendor/doslib/SOURCE.md).
         // Same-origin, fetched at install time and packed into the bundle by
@@ -333,6 +349,10 @@ export const recipes: Recipe[] = [
       // extra download and lands them before the first launch.
       files: [
         { source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' },
+        // ADR 0021: one member of the donor zip above, at the path Windows 3.1 looks
+        // in — and the base hive's own text heap already maps `.reg` to
+        // `regedit.exe %1`, so the file association resolves the moment it exists.
+        { source: 'win31.zip', path: 'c/WINDOWS/REGEDIT.EXE', member: 'win31/WINDOWS/REGEDIT.EXE' },
         ...VFW_SOLAR_FILES,
       ],
       backend: 'dosboxX',
@@ -440,10 +460,28 @@ export const recipes: Recipe[] = [
     // throws no failing open, which is exactly the trace's shape. Also: c:\W31APP.BAT restores c:\iniback over
     // c:\windows at every boot, erasing what Kids Setup wrote to WIN.INI ([Microsoft Kids Catalog] Path=D:\kidscat\,
     // mmm=MMMovie, a second [WinG] line, [drawdib]). Next three tests, with the exact lines: spikes/solar-wavedrv/README.md.
+    // 2026-12-08 (solar-regedit): that OLE-registration lead is CLOSED and it takes the dialog with it. `files` now
+    // packs Windows 3.1's REGEDIT.EXE (ADR 0021, member `win31/WINDOWS/REGEDIT.EXE` 32,336 B of item 202507_2025's
+    // win31.zip) at C:\WINDOWS\, Kids Setup was crossed again by clicks, and for the first time the changes ZIP
+    // carries `c/WINDOWS/REG.DAT`: 20,951 B where the base hive is 17,164, 1,205 nav entries where it has 999, and
+    // in its heap `MSPAMArena`, `{CBE57160-031F-1069-9603-08002B36A446}`, `InprocServer`, `MSPAM.dll` — Setup's own
+    // `regedit.exe MSPAM.REG` shell works the moment the importer exists, so nothing has to be typed by hand.
+    // A full browser restart to the game branch then answered NO DIALOG, first time in fifteen rounds: the
+    // 7,655-byte / 6-colour / mean 59.1 error picture of rounds 1-14 is gone. The title runs, and Enter Enter (its
+    // item is pre-highlighted in the Microsoft Kids group) takes the animated Phoebe intro and the classroom board:
+    // 15 s idle changed 0.79 % of the picture, a press on the SOLAR SYSTEM card changed 29.94 % then 97.38 % into
+    // the full-screen room with Ms Frizzle, and EARTH changed 1.01 % with a visible 'HOT' sign
+    // (docs/screenshots/msb-solar-system/190…264, all of it in spikes/solar-regedit/README.md). C4 not C5 because
+    // the boot is not hands-free yet: `c:\W31APP.BAT`'s every-boot `copy c:\iniback\*.* c:\windows\` erases the
+    // `[drawdib]` line the display test writes, so MSBSOLAR.EXE re-tests (~90 s) on every launch and then quits
+    // back to Program Manager — a child would have to press Enter twice. Next: Setup's own WIN.INI writes, that
+    // `[drawdib]` line first, into `c/INIBACK/WIN.INI` (the exact block is spikes/solar-regdat/README.md §5, which
+    // measured it only while MSPAM was still unregistered), then a cold restart with zero keys should land in the
+    // classroom; that is spikes/solar-regedit/README.md §7.
     compat: {
-      level: 'C3',
+      level: 'C4',
       saves: 'none',
-      summary: 'Setups and launches by clicking, but the game still stops at its own media-check error. The check is NOT a missing file (2026-12-08 trace) and NOT a missing multimedia driver (2026-12-08: the tree already ships the SB16 [drivers]/[mci]/[sndblst.drv] block, and adding mmtask.tsk + the disc Setup\'s own WaveMapper/MSACM/IV32 lines + MCICDA.DRV — verified applied in the guest\'s SYSTEM.INI — changed nothing). Missing-runtime, swapped-[Media], path/drive/case, repack-content and the driver-line theory are all closed by measurement; the live lead is OLE 2.0 registration (Setup imports MSPAM.REG via a regedit.exe this guest has never had, so the CLSID behind the title\'s own \'Error getting IMediaInitialization\' string is never written — and a registry lookup that finds nothing shows up as no failing open at all)',
+      summary: 'Plays: the media-check dialog is gone. The recipe now ships Windows 3.1\'s REGEDIT.EXE (build.files[].member) so Kids Setup can register its own OLE server — the installed REG.DAT verifiably carries the MSPAM classes — and cold launches reach the animated intro and the classroom board, where a card press changes 29.94 % of the picture against 0.79 % idle. Not yet hands-free: every boot re-runs the title\'s ~90 s display test (the restore of c:\\iniback erases what it writes) and lands on Program Manager, so a child must press Enter twice to get in, and no activity was played through to its end. The game has no save system (KB Q140768)',
     },
   },
   {
