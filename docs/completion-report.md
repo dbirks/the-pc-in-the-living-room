@@ -81,8 +81,14 @@ The log is in `~/.cache/rl-work/final-checks.log`, a local file outside the repo
 
 ## Compatibility of each edition
 
-Every title was downloaded through the app, installed and launched, and I played past its title screen. Evidence for each is in
-`research/compatibility/<id>.json` and `docs/screenshots/<id>/`.
+Every title was downloaded through the app, installed and launched. Six of the eight were played past the title
+screen, with saving and a restart tried. **Two did not reach gameplay, so requirement 4 is not met for them:**
+
+- **Solar System** stops at its own "Problem loading or finding files" dialog before the title screen.
+- **Busytown** reaches its town map, but no click is taken there, so no activity can be entered.
+
+Both have a precise blocker and a next step below, and worker runs on those next steps are in progress. Evidence for
+each title is in `research/compatibility/<id>.json` and `docs/screenshots/<id>/`.
 
 | Title (exact edition) | Route | Level | Notes |
 |---|---|---|---|

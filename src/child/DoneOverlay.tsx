@@ -8,7 +8,7 @@
  * Spoken when it opens.
  */
 import { useEffect, useRef } from 'react';
-import { BigButton, Twinkle, say } from '../ui';
+import { BigButton, HouseIcon, Twinkle, say } from '../ui';
 import './child.css';
 
 export interface DoneOverlayProps {
@@ -18,19 +18,6 @@ export interface DoneOverlayProps {
   coverUrl?: string;
 }
 
-const HOUSE_ICON = (
-  <svg viewBox="0 0 24 24" width="1em" height="1em" focusable="false" aria-hidden="true">
-    <path
-      d="M12 3.4 3.4 11.2h17.2L12 3.4Z"
-      fill="currentColor"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinejoin="round"
-    />
-    <rect x="5.6" y="11.2" width="12.8" height="9.4" rx="1.4" fill="currentColor" />
-    <path d="M9.7 20.6v-4.6a2.3 2.3 0 0 1 4.6 0v4.6Z" fill="rgba(255,255,255,.9)" />
-  </svg>
-);
 
 export default function DoneOverlay({ onHome, onKeepPlaying, coverUrl }: DoneOverlayProps) {
   const said = useRef(false);
@@ -50,7 +37,7 @@ export default function DoneOverlay({ onHome, onKeepPlaying, coverUrl }: DoneOve
           <BigButton
             variant="primary"
             size="lg"
-            icon={HOUSE_ICON}
+            icon={<HouseIcon />}
             testId="done-home"
             onPress={onHome}
           >

@@ -5,7 +5,7 @@
  * real reason goes to db.logs for the parent's Diagnostics screen.
  */
 import { useEffect, useRef } from 'react';
-import { BigButton, Twinkle, say } from '../ui';
+import { BigButton, HouseIcon, Twinkle, say } from '../ui';
 import './child.css';
 
 export interface TroubleProps {
@@ -25,7 +25,7 @@ export default function Trouble({ onHome }: TroubleProps) {
     <div className="child-trouble" data-testid="trouble-screen">
       <Twinkle mood="oops" size={220} />
       <p className="child-trouble__text">Uh-oh! This game needs a grown-up.</p>
-      <BigButton variant="primary" size="lg" testId="trouble-home" onPress={onHome} autoFocus>
+      <BigButton variant="primary" size="lg" icon={<HouseIcon />} testId="trouble-home" onPress={onHome} autoFocus>
         Home
       </BigButton>
     </div>

@@ -1,6 +1,7 @@
 export { BigButton, useMashSafePress, PRESS_DEBOUNCE_MS } from './BigButton';
 export type { BigButtonProps, BigButtonVariant, BigButtonSize } from './BigButton';
 export { HomeButton } from './HomeButton';
+export { HouseIcon } from './HouseIcon';
 export type { HomeButtonProps } from './HomeButton';
 export { ProgressBar } from './ProgressBar';
 export type { ProgressBarProps } from './ProgressBar';
