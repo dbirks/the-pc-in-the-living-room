@@ -1,0 +1,12 @@
+[
+  { "wait": 100000 },
+  { "shot": "360-board-100", "desc": "cold restart, zero keys, 100 s: the classroom board" },
+  { "click": [412, 146], "desc": "EARTH card on the board the launch walked into" },
+  { "wait": 20000 },
+  { "shot": "361-earth-20", "desc": "20 s after the EARTH press" },
+  { "changed": ["360-board-100", "361-earth-20"] },
+  { "wait": 40000 },
+  { "shot": "362-earth-60", "desc": "60 s after the press" },
+  { "changed": ["361-earth-20", "362-earth-60"] },
+  { "home": true }
+]

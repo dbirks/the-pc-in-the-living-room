@@ -1,0 +1,17 @@
+[
+  { "wait": 55000 },
+  { "shot": "330-setup1", "desc": "Kids Setup page 1 on the second install ([drawdib] now carries the title's own recorded answer)" },
+  { "click": [467, 378], "desc": "Next" },
+  { "wait": 12000 },
+  { "shot": "331-setup2", "desc": "install-location page" },
+  { "click": [467, 378], "desc": "Next again: copy from the disc" },
+  { "wait": 80000 },
+  { "shot": "332-copy", "desc": "the disc copy running / thank-you page" },
+  { "click": [169, 385], "desc": "Done" },
+  { "wait": 45000 },
+  { "shot": "333-after-done", "desc": "after Done: the MSPAM display test runs once, at the end of Setup" },
+  { "wait": 45000 },
+  { "shot": "334-after-test", "desc": "45 s later" },
+  { "changed": ["333-after-done", "334-after-test"] },
+  { "home": true }
+]

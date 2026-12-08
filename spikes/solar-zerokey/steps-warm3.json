@@ -1,0 +1,20 @@
+[
+  { "wait": 20000 },
+  { "shot": "350-warm-20", "desc": "cold restart, Keep going, NO keys: 20 s — is the display test gone?" },
+  { "wait": 20000 },
+  { "shot": "351-warm-40", "desc": "40 s" },
+  { "changed": ["350-warm-20", "351-warm-40"] },
+  { "wait": 20000 },
+  { "shot": "352-warm-60", "desc": "60 s" },
+  { "changed": ["351-warm-40", "352-warm-60"] },
+  { "wait": 20000 },
+  { "shot": "353-warm-80", "desc": "80 s" },
+  { "changed": ["352-warm-60", "353-warm-80"] },
+  { "wait": 30000 },
+  { "shot": "354-warm-110", "desc": "110 s" },
+  { "changed": ["353-warm-80", "354-warm-110"] },
+  { "wait": 40000 },
+  { "shot": "355-warm-150", "desc": "150 s: the classroom, reached with zero keys" },
+  { "changed": ["354-warm-110", "355-warm-150"] },
+  { "home": true }
+]

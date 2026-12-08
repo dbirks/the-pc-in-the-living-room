@@ -1,0 +1,95 @@
+{
+  "game": "msb-solar-system",
+  "phase": "warm",
+  "steps": [
+    "{\"wait\":20000}",
+    "{\"shot\":\"350-warm-20\",\"desc\":\"cold restart, Keep going, NO keys: 20 s — is the display test gone?\"}",
+    "{\"wait\":20000}",
+    "{\"shot\":\"351-warm-40\",\"desc\":\"40 s\"}",
+    "changed 350-warm-20→351-warm-40: 24.25% of sampled pixels",
+    "{\"changed\":[\"350-warm-20\",\"351-warm-40\"]}",
+    "{\"wait\":20000}",
+    "{\"shot\":\"352-warm-60\",\"desc\":\"60 s\"}",
+    "changed 351-warm-40→352-warm-60: 23.95% of sampled pixels",
+    "{\"changed\":[\"351-warm-40\",\"352-warm-60\"]}",
+    "{\"wait\":20000}",
+    "{\"shot\":\"353-warm-80\",\"desc\":\"80 s\"}",
+    "changed 352-warm-60→353-warm-80: 24.69% of sampled pixels",
+    "{\"changed\":[\"352-warm-60\",\"353-warm-80\"]}",
+    "{\"wait\":30000}",
+    "{\"shot\":\"354-warm-110\",\"desc\":\"110 s\"}",
+    "changed 353-warm-80→354-warm-110: 2.36% of sampled pixels",
+    "{\"changed\":[\"353-warm-80\",\"354-warm-110\"]}",
+    "{\"wait\":40000}",
+    "{\"shot\":\"355-warm-150\",\"desc\":\"150 s: the classroom, reached with zero keys\"}",
+    "changed 354-warm-110→355-warm-150: 96.57% of sampled pixels",
+    "{\"changed\":[\"354-warm-110\",\"355-warm-150\"]}",
+    "{\"home\":true}"
+  ],
+  "shots": [
+    {
+      "name": "350-warm-20",
+      "desc": "cold restart, Keep going, NO keys: 20 s — is the display test gone?",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/350-warm-20.png",
+      "bytes": 60410,
+      "t": 24,
+      "colors": 68,
+      "mean": 48.4,
+      "white": 0.9
+    },
+    {
+      "name": "351-warm-40",
+      "desc": "40 s",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/351-warm-40.png",
+      "bytes": 43612,
+      "t": 44,
+      "colors": 48,
+      "mean": 56.2,
+      "white": 11.3
+    },
+    {
+      "name": "352-warm-60",
+      "desc": "60 s",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/352-warm-60.png",
+      "bytes": 81187,
+      "t": 64,
+      "colors": 79,
+      "mean": 39.6,
+      "white": 0.2
+    },
+    {
+      "name": "353-warm-80",
+      "desc": "80 s",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/353-warm-80.png",
+      "bytes": 123612,
+      "t": 84,
+      "colors": 100,
+      "mean": 49.1,
+      "white": 0.2
+    },
+    {
+      "name": "354-warm-110",
+      "desc": "110 s",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/354-warm-110.png",
+      "bytes": 120516,
+      "t": 114,
+      "colors": 99,
+      "mean": 49.8,
+      "white": 0.2
+    },
+    {
+      "name": "355-warm-150",
+      "desc": "150 s: the classroom, reached with zero keys",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/355-warm-150.png",
+      "bytes": 186259,
+      "t": 155,
+      "colors": 95,
+      "mean": 159.1,
+      "white": 0.8
+    }
+  ],
+  "errors": [],
+  "install": null,
+  "notes": [],
+  "failure": "TimeoutError: locator.click: Timeout 30000ms exceeded."
+}

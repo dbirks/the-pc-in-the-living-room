@@ -376,8 +376,60 @@ export const recipes: Recipe[] = [
         ...VFW_INI_KEYS('umbrella'),
       ] }, {
         path: 'c/INIBACK/WIN.INI',
-        // `[mci extensions] avi=AVIVideo`, the other half of Q108362's list.
-        set: [{ key: 'avi', value: 'AVIVideo', section: 'mci extensions' }],
+        // `[mci extensions] avi=AVIVideo`, the other half of Q108362's list, plus
+        // everything else this title's own Kids Setup writes to C:\WINDOWS\WIN.INI
+        // (the four-write diff measured in spikes/solar-wavedrv/README.md §3b: the
+        // guest's file was 4,309 B against the tree's 4,018). Those writes DO NOT
+        // SURVIVE OUR BOOT otherwise: `c:\W31APP.BAT`'s second line is
+        // `copy c:\iniback\*.* c:\windows\ >nul`, so every launch restores the bare
+        // INIBACK file and the title launches without them. `patches` are applied to
+        // the packed bundle, so writing them here is what makes Setup's own writes
+        // permanent. MEASURED through the app, three installs, shots 280-345:
+        //   • installs 1-2 shipped the four writes WITHOUT the second `[WinG]`
+        //     registration: a cold restart then ran the title's ~90 s "testing for
+        //     optimal display performance" dialog (290-zero-30 at 20 %, 311-zero-40 at
+        //     37 %) and walked on into the classroom with ZERO keys — no Program
+        //     Manager stop, no Enter (294/315, the board at 99-100 colours/~120 KB),
+        //     tap → classroom ~185 s / ~155 s.
+        //   • `[drawdib]` is NOT that dialog's gate: it re-ran with Setup's own
+        //     `1,0,0,0` restored and with the answer a finished test writes,
+        //     `15,0,0,0`, restored (both read back out of the changes ZIP at 4,309 B).
+        //   • install 3 added the `[WinG]` registration below and the dialog is GONE:
+        //     Kids Setup finished straight at Program Manager (333/334-after-done,
+        //     12 colours / mean 223.9 / 9,639 B / changed 0 % — the test picture is 13
+        //     colours / ~34 KB) and a cold restart with nothing pressed was at 72
+        //     colours (the intro) by 24 s, the CLASSROOM BOARD by 84 s (343, 99 colours
+        //     / mean 49.8 / 121,032 B), idling at 1.15 % over the next 30 s and at
+        //     345-zero-150 the full-screen room with Ms Frizzle (95 colours / mean 159
+        //     / 186,071 B) — tap → classroom ~84 s, tap → full-screen room ~155 s,
+        //     zero keys, from a cold browser-process restart.
+        // So the gate is the WinG profile this disc's `PROFDISP.EXE` ('Profile DIB
+        // display', 4,352 B) records — MSPAM.DLL imports `NoWinG`/
+        // `WinGRecommendDIBFormat` — and the key names the WINGDIB.DRV this recipe
+        // ships (`-5D88-`) rather than the one the stock tree carries (`-483E-`). The
+        // blob is the value a completed run wrote into the guest's own WIN.INI; one
+        // guest, one SVGA256.DRV at 640x480x8, so it is machine-independent here.
+        set: [
+          { key: 'avi', value: 'AVIVideo', section: 'mci extensions' },
+          { key: 'mmm', value: 'MMMovie', section: 'mci extensions' },
+          { key: 'CatalogNum', value: '2', section: 'Microsoft Kids Catalog' },
+          { key: 'Path', value: 'D:\\kidscat\\', section: 'Microsoft Kids Catalog' },
+          {
+            key: 'ParentCD',
+            value: 'Magic School Bus: Lost in the Solar System',
+            section: 'Microsoft Kids Catalog',
+          },
+          // The display test's gate, and the only line of these six that changes the
+          // child's experience: without it the dialog costs ~90 s on every cold boot.
+          {
+            key: 'SVGA256.DRV640x480x8(0,12)v4.0.0.58-5D88-1.0.0.37',
+            value: 'HCHGECHGECHGECHGDDHFHGHGDDHGHDHGZZZZZZZZZZZZZZZZFDFFDDFFDDFFDDFF1F',
+            section: 'WinG',
+          },
+          // What a completed Setup + test leaves in the guest's WIN.INI (read out at
+          // 4,361 B); not the test's gate, restored for completeness.
+          { key: 'SVGA256.DRV 640x480x8(5)', value: '15,0,0,0', section: 'drawdib' },
+        ],
       }],
       autoexec: [
         'imgmount r -t ram -size 16384',
@@ -478,10 +530,30 @@ export const recipes: Recipe[] = [
     // `[drawdib]` line first, into `c/INIBACK/WIN.INI` (the exact block is spikes/solar-regdat/README.md §5, which
     // measured it only while MSPAM was still unregistered), then a cold restart with zero keys should land in the
     // classroom; that is spikes/solar-regedit/README.md §7.
+    // 2026-12-08 (solar-zerokey) ran §7 and the boot is hands-free. `patches` on c/INIBACK/WIN.INI now carries
+    // every write this disc's Kids Setup makes to C:\WINDOWS\WIN.INI — `mmm=MMMovie`, the `[Microsoft Kids Catalog]`
+    // block (`CatalogNum=2 / Path=D:\kidscat\ / ParentCD=Magic School Bus: Lost in the Solar System`), the second
+    // `[WinG]` registration (`-5D88-`, the profile record the disc's PROFDISP.EXE writes for the WINGDIB.DRV this
+    // recipe ships) and `[drawdib] SVGA256.DRV 640x480x8(5)=15,0,0,0` — so `c:\W31APP.BAT`'s every-boot
+    // `copy c:\iniback\*.* c:\windows\` restores Setup's own configuration instead of erasing it. Read back out of
+    // the changes ZIP after a full browser restart: `c/WINDOWS/WIN.INI` 4,310 B with all of it, `REG.DAT` still
+    // 20,951 B. Measured by subtraction over three installs, because §7's own guess was wrong: `[drawdib]` is NOT
+    // the display test's gate (installs 1-2 restored `1,0,0,0` and `15,0,0,0` and re-tested either way — though
+    // they already landed in the classroom with ZERO keys, the quit-to-Program-Manager gap closed with the rest of
+    // the writes); the gate is the `[WinG]` registration, and with it shipped Kids Setup finishes at Program
+    // Manager without testing at all (333/334-after-done, 12 colours / mean 223.9 / 9,639 B / changed 0 %) and a
+    // cold restart → tile → Keep going stands the child at the classroom board at **84 s, no key pressed**, cold
+    // and warm alike (343-zero-80 / 353-warm-80, 99-100 colours / mean ~49 / ~121 KB), idling 1.15-2.36 % against
+    // the 24-25 % a card press moves, and into the full-screen room with Ms Frizzle at 155 s (345-zero-150,
+    // 186,071 B, 96.61 %) without a press (docs/screenshots/msb-solar-system/280…362, spikes/solar-zerokey/README.md).
+    // Save question answered with bytes: the changes ZIP is the same 56 entries after a played session as after
+    // Kids Setup, nothing added and every c:\MSKIDS file identical in size, USERS folders empty — no save, no
+    // progress file (KB Q140768). C4 → C5 for the restart round trip; still unverified: an activity played to its
+    // end, and audio (headless Chromium).
     compat: {
-      level: 'C4',
+      level: 'C5',
       saves: 'none',
-      summary: 'Plays: the media-check dialog is gone. The recipe now ships Windows 3.1\'s REGEDIT.EXE (build.files[].member) so Kids Setup can register its own OLE server — the installed REG.DAT verifiably carries the MSPAM classes — and cold launches reach the animated intro and the classroom board, where a card press changes 29.94 % of the picture against 0.79 % idle. Not yet hands-free: every boot re-runs the title\'s ~90 s display test (the restore of c:\\iniback erases what it writes) and lands on Program Manager, so a child must press Enter twice to get in, and no activity was played through to its end. The game has no save system (KB Q140768)',
+      summary: 'Plays hands-free from a tap: the media-check dialog is gone (the recipe ships Windows 3.1\'s REGEDIT.EXE so Kids Setup registers its own OLE server, and the installed REG.DAT verifiably carries the MSPAM classes), and the WIN.INI writes Setup itself makes are patched back into c\\INIBACK so c:\\W31APP.BAT\'s every-boot restore keeps them — including the -5D88- [WinG] profile record, which is what the title reads to decide whether to profile the display again. Result measured on a full browser restart: tile → Keep going stands a child at the classroom board ~84 s later with ZERO keys pressed and no ~90 s display test, cold and warm alike, idling 1-2 % against the 24 % a card press moves; Kids Setup itself no longer runs the test at all. The game has no save system (KB Q140768, re-verified: a played session adds no file to the guest\'s filesystem diff), so the app\'s Home save is the only persistence; no activity has been played through to its end and audio is unverified (headless Chromium).'
     },
   },
   {

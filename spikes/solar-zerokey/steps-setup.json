@@ -1,0 +1,17 @@
+[
+  { "wait": 55000 },
+  { "shot": "280-setup-page1", "desc": "Kids Setup page 1, first boot with Setup's own WIN.INI writes baked into c/INIBACK/WIN.INI" },
+  { "click": [467, 378], "desc": "Next" },
+  { "wait": 12000 },
+  { "shot": "281-setup-page2", "desc": "install-location page" },
+  { "click": [467, 378], "desc": "Next again: copy from the disc" },
+  { "wait": 80000 },
+  { "shot": "282-copy", "desc": "the disc copy running / thank-you page" },
+  { "click": [169, 385], "desc": "Done" },
+  { "wait": 45000 },
+  { "shot": "283-after-done", "desc": "after Done: MSPAM display test (should be SKIPPED now) or Program Manager" },
+  { "wait": 45000 },
+  { "shot": "284-after-test", "desc": "45 s later" },
+  { "changed": ["283-after-done", "284-after-test"] },
+  { "home": true }
+]
