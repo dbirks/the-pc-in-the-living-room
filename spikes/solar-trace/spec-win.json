@@ -1,0 +1,22 @@
+{
+  "memsize": 16,
+  "mounts": [
+    {
+      "drive": "C",
+      "zip": "~/.cache/rl-work/solar-trace/work/c-tree.zip"
+    },
+    {
+      "drive": "D",
+      "zip": "~/retro-media/msb-solar-system/SOLARSYS.zip",
+      "isoFrom": "d"
+    }
+  ],
+  "autoexec": [
+    "imgmount r -t ram -size 16384",
+    "c:\\t21trc.com",
+    "c:\\tcdump r",
+    "c:\\w31app",
+    "c:\\tcdump c:\\trace.log",
+    "echo TRACEDONE"
+  ]
+}

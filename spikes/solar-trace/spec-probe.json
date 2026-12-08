@@ -1,0 +1,24 @@
+{
+  "memsize": 16,
+  "mounts": [
+    {
+      "drive": "C",
+      "zip": "~/.cache/rl-work/solar-trace/work/c-tree.zip"
+    }
+  ],
+  "autoexec": [
+    "echo U1",
+    "c:",
+    "cd \\",
+    "dir c:\\tcd*.com",
+    "echo U2",
+    "c:\\tcdump.com",
+    "if errorlevel 1 echo U3-rc-was-nonzero",
+    "echo U4",
+    "c:\\t21trc.com",
+    "c:\\tcdump r",
+    "echo U5-rc-was-zero",
+    "dir c:\\trace.log",
+    "echo U6"
+  ]
+}

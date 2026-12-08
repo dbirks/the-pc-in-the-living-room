@@ -1,0 +1,24 @@
+{
+  "memsize": 16,
+  "mounts": [
+    {
+      "drive": "C",
+      "zip": "~/.cache/rl-work/solar-trace/work/c-tree.zip"
+    }
+  ],
+  "autoexec": [
+    "echo T1",
+    "c:",
+    "c:\\tcdump c:\\trace.log",
+    "echo T2",
+    "c:\\t21trc.com",
+    "c:\\tcdump r",
+    "echo T3",
+    "dir c:\\nothere\\*.*",
+    "dir c:\\windows\\*.exe > nul",
+    "type c:\\windows\\nope.txt",
+    "attrib c:\\windows\\nosuch.ini",
+    "c:\\tcdump c:\\trace.log",
+    "echo T4"
+  ]
+}

@@ -1,0 +1,83 @@
+<!doctype html>
+<!--
+  player.html — this spike's js-dos host: the same Dos() options the app passes
+  (src/runtime/jsdos.ts) minus the app chrome, plus the handful of hooks run.mjs needs.
+
+    window.__ready / __error              boot state
+    window.__ci / __props                 CommandInterface / DosProps
+    window.__stdout[]                     every line the guest wrote to stdout —
+                                          this is how TCDUMP's report reaches us
+    window.__shot()                       the guest's own picture via ci.screenshot()
+    window.__read(path) / __tree()        ci.fsReadFile / ci.fsTree (guest filesystem)
+    window.__tap(gx, gy, ms) __move()     absolute pointer events into the guest
+    window.__key(scancode, down)          raw DOSBox scancode
+
+  ?bundle=/bundles/x.jsdos&backend=dosboxX&kiosk=true&capture=false
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>solar-trace spike player</title>
+    <link rel="stylesheet" href="/public/vendor/js-dos/js-dos.css" />
+    <script src="/public/vendor/js-dos/js-dos.js"></script>
+    <style>
+      html, body { margin: 0; padding: 0; height: 100%; background: #101010; }
+      #stage { position: absolute; inset: 0; background: #000; }
+      #stage canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script>
+      (function () {
+        const qs = new URLSearchParams(location.search);
+        const query = (k, d) => qs.get(k) ?? d;
+        window.__ready = false;
+        window.__error = null;
+        window.__stdout = [];
+        const host = document.getElementById('stage');
+        const props = window.Dos(host, {
+          url: qs.get('bundle'),
+          pathPrefix: '/public/vendor/js-dos/emulators/',
+          pathSuffix: '',
+          backend: query('backend', 'dosboxX'),
+          backendLocked: true,
+          workerThread: true,
+          autoStart: true,
+          kiosk: query('kiosk', 'true') === 'true',
+          volume: 0,
+          quickSave: false,
+          opfsRoot: 'jsdos-solar-trace',
+          onEvent: (name, ci) => {
+            if (name !== 'ci-ready') return;
+            window.__ci = ci;
+            window.__props = props;
+            try {
+              ci.events().onStdout((line) => {
+                for (const part of String(line).split(/[\r\n]+/)) if (part !== '') window.__stdout.push(part);
+              });
+            } catch (e) { window.__stdout.push('no-stdout ' + e); }
+            window.__tap = (gx, gy, hold = 120) => {
+              ci.sendMouseMotion(gx, gy);
+              ci.sendMouseButton(0, true);
+              return new Promise((r) => setTimeout(() => { ci.sendMouseButton(0, false); r(true); }, hold));
+            };
+            window.__move = (gx, gy) => ci.sendMouseMotion(gx, gy);
+            window.__key = (code, down) => ci.sendKeyEvent(code, down);
+            window.__shot = async () => {
+              const img = await ci.screenshot();
+              return { width: img.width, height: img.height, data: Array.from(img.data) };
+            };
+            window.__read = async (p) => Array.from(await ci.fsReadFile(p));
+            window.__tree = async () => await ci.fsTree();
+            window.__ready = true;
+          },
+        });
+        window.__props = props;
+        const capture = qs.get('capture');
+        if (capture !== null) props.setMouseCapture?.(capture === 'true');
+        props.events?.()?.onError?.((e) => { window.__error = String(e); });
+      })();
+    </script>
+  </body>
+</html>

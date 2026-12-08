@@ -1,0 +1,15 @@
+# Built DOS programs: ./build.sh regenerates them from the .S sources next to
+# them (the same rule spikes/busytown-int33log/.gitignore sets).
+*.com
+*.o
+# Built .jsdos bundles, guest trees, browser profiles, screenshots and logs.
+out/
+work/
+.p*/
+*.log
+# Any game media a worker drops here by accident belongs in ~/retro-media.
+*.zip
+*.iso
+*.img
+*.cue
+*.bin
