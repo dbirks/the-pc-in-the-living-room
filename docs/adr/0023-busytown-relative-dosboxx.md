@@ -250,3 +250,56 @@ The `homePass` pacing change described above as "changed and shipped" was **not*
 first-tap result as the unpaced wire (3.02 %), so the runtime stays as it was in b91a557. The patch is parked
 outside the repository for a later round. The cold-restart result (map 25 s after Get ready) and the narrowing to
 "aim vs. screen age" stand.
+
+## Update 2026-12-08 (busytown-aim): the eaten first tap is the screen's AGE; the app replays the first tap once
+
+The separating experiment §5's Update called for ran through the app (production build on 8769, one
+fresh profile `~/.cache/rl-work/busytown-aim/`, the child's trusted gesture through
+`attachPointerInput`, clip = the canvas box, brightest of four grabs, twelve row bands, idle
+control 0.58 % over 4 s; map age = first 600 ms poll matching the map fingerprint, so ages carry
+±0.7 s and only overestimate). Two boots per cell at ages 2/8/20 s, one boot per aim at 45 s:
+
+| first tap at | (0.5,0.5) | (0.914,0.820) | own second tap, wake +16.0 s, same boot |
+| --- | --- | --- | --- |
+| age 2 s | eaten 2.93 / 2.99 % (2 bands) | eaten 2.22 / 2.15 % (3 bands) | **opened 94.81 / 97.30 %, 12/12** |
+| age 8 s | eaten 3.03 / 3.03 % | eaten 2.25 / 2.27 % | **opened 94.81 / 97.30 %, 12/12** |
+| age 20 s | eaten 2.93 / 3.03 % | eaten 2.32 / 2.26 % | **opened 94.81 / 97.30 %, 12/12** |
+| age 45 s | **opened 94.80 %, 12/12** | **opened 97.29 %, 12/12** | — |
+
+Screens `docs/screenshots/busytown-1993/350-355, 370-381, 410-411`. The aim is exonerated: at
+every age below the gate both aims are eaten alike, and at 45 s both open. The wire stays
+exonerated (the opening tap is the same shape this Update's predecessor recorded as identical on
+the eaten one). The rule the matrix spells out: **the screen ignores a first tap until it has
+settled — a tap before then wakes it — and the next press at least 16 s after the wake is the
+press that lands**, even on a screen only 18 s old (younger than the age where a never-poked
+first tap still failed). The eaten first tap and the spike's working first tap were never two
+phenomena: the spike's settle-wait and its 450 ms-hold taps simply put it past the gate.
+
+* **What ships** (the same standard the §5 Update left open): `attachPointerInput` replays the
+  session's FIRST tap gesture once, `POINTER_FIRST_TAP.retryMs = 16000` ms after it — re-anchor,
+  walk, press, 450 ms hold, release, the same paced pass — and cancels the replay if the child
+  taps again in the interval or the game stops. It is armed only when the wire is
+  `pointerForward: 'relative'` **and** the recipe declares `pointerScaleY`; today exactly this
+  recipe matches, so the Win 3.1 relative recipes and every absolute title are byte-identical,
+  and no new recipe key was needed (the §5 Update's `homePass` remains unshipped and unneeded —
+  its patch at `~/.cache/rl-work/firsttap-unshipped/` should not be re-applied).
+  `tests/unit/jsdos-first-tap-replay.test.ts` pins the replay shape, the cancel, and the silence
+  of the Win 3.1 configuration. Ship gate met: five fresh maps, one child tap at ~2.3 s each,
+  five opens at 94.8-94.81 % with 12/12 bands (≥ 4/5 required; screens 430, 432-434, 440).
+* **Honest edges**: the replay covers the session's first tap only — a tap into a mid-session
+  screen change (map→room→map) still wants the child's own second press ~16 s later, unchanged
+  from last round; the replay of a tap that actually worked would double-click (only reachable
+  when the screen was already ≥ 45 s old at the child's first tap, where the follow-up lands on
+  whatever the room does with a second tap at the same point — 1.69-4.32 % measured in §5, a
+  repaint, not an exit); and two gate boots plus one cold-leg attempt died pre-map on a wasm
+  `RuntimeError: unreachable`, a boot-stability class unrelated to the pointer (~3/25 boots this
+  morning, four workers on a 95 %-full disk), which retried clean every time.
+* **Level**: C4 → **C5**, by the standard `msb-solar-system.json` sets for a title with no native
+  save — installed state survives a cold restart and the child lands back in play. Measured cold
+  this round (full browser process close and reopen, same profile): shelf with thumbnail →
+  Get ready → Keep going → title card → town map in 30.5 s, mean 140.6 / warm 9.79 / green 14.12
+  / blue 34.44 (screens 452-453; last round measured 25 s, 310-312), and on that map one tap
+  opens a place. `saves: 'none'` stands — the title writes nothing; C5 here is about the
+  install, not about a position.
+* `e2e/play-dos.spec.ts` once with the new runtime: 1 flaky (Archive relay 502 on a cover
+  thumbnail, as last round) + 1 passed in 3.0 min, port 4173.

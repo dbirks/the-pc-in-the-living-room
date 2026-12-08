@@ -173,6 +173,12 @@ export interface JsdosBuildSpec {
    */
   pointerFlushMs?: number;
   /**
+   * `pointerFirstTapRetryMs`: replay the session's first tap once after this many
+   * ms, for a guest that ignores input until its screen has settled (ADR 0023,
+   * Busytown). Relative wire only. Carried into the launch config.
+   */
+  pointerFirstTapRetryMs?: number;
+  /**
    * `pointerChunkMickeys`: largest mickey delta sent in one move, for
    * `pointerForward: 'relative'`. A PS/2 packet carries a signed byte, so past
    * ±127 the delta is lost (measured: one packet of 1000 moved the cursor 0.46
@@ -340,13 +346,14 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
   } else if (pointerForward !== undefined) {
     throw new JsdosBuildError(`unknown jsdos pointerForward ${String(pointerForward)}`);
   }
-  for (const key of ['pointerScale', 'pointerScaleY', 'pointerFlushMs', 'pointerChunkMickeys'] as const) {
+  for (const key of ['pointerScale', 'pointerScaleY', 'pointerFlushMs', 'pointerChunkMickeys', 'pointerFirstTapRetryMs'] as const) {
     const value = build[key];
     if (value === undefined) continue;
     if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
       throw new JsdosBuildError(`jsdos build.${key} must be a positive number`);
     }
     if (key === 'pointerFlushMs') spec.pointerFlushMs = Math.min(2000, Math.trunc(value));
+    else if (key === 'pointerFirstTapRetryMs') spec.pointerFirstTapRetryMs = Math.min(60_000, Math.trunc(value));
     else if (key === 'pointerScaleY') spec.pointerScaleY = value;
     else if (key === 'pointerChunkMickeys') spec.pointerChunkMickeys = Math.min(127, Math.trunc(value));
     else spec.pointerScale = value;
@@ -1908,6 +1915,7 @@ async function build(
       ...(spec.pointerScaleY !== undefined ? { pointerScaleY: spec.pointerScaleY } : {}),
       ...(spec.pointerFlushMs !== undefined ? { pointerFlushMs: spec.pointerFlushMs } : {}),
       ...(spec.pointerChunkMickeys !== undefined ? { pointerChunkMickeys: spec.pointerChunkMickeys } : {}),
+      ...(spec.pointerFirstTapRetryMs !== undefined ? { pointerFirstTapRetryMs: spec.pointerFirstTapRetryMs } : {}),
     } : {}),
   };
   return { launch, sizeBytes: bundle.size };

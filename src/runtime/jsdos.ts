@@ -618,6 +618,24 @@ export interface PointerInputOptions {
    * from the aim with no pause and within 2 px of it one poll later.
    */
   flushMs?: number;
+  /**
+   * ms to wait after the FIRST press of a session before replaying that tap
+   * gesture exactly once (ADR 0023, Update 2026-12-08 busytown-aim). `undefined`
+   * or 0 turns the replay off. It is set from the recipe key
+   * `pointerFirstTapRetryMs` on a relative wire only; today only
+   * `busytown-1993` declares it.
+   *
+   * The measurement (this task, twelve fresh boots through the app): a first tap
+   * into a freshly-changed screen is eaten at 2-3 % of the picture at screen
+   * ages 2 s, 8 s and 20 s, at either aim; the same tap at age 45 s opens a
+   * place (94.8-97.3 % with 12/12 row bands); and the second tap exactly 16 s
+   * after an eaten one opened in six of six boots (94.81-97.30 %, 12/12).
+   * The game ignores input until its screen has settled — the eaten tap is a
+   * wake-up, and the child's own follow-up tap sixteen seconds later is what
+   * opens the place. The replay is that working second tap, sent by the app so
+   * the child's one tap opens a place.
+   */
+  retryFirstTapMs?: number;
 }
 
 /** Measured defaults of `pointerForward: 'relative'` (ADR 0018). */
@@ -625,6 +643,18 @@ export const POINTER_DEFAULTS = {
   scale: 2,
   chunkMickeys: 120,
   flushMs: 150,
+} as const;
+
+/**
+ * The measured shape of the first-tap replay (`retryFirstTapMs`): 16 s after
+ * the child's first press — the gap at which their own second tap measured
+ * 94.81-97.30 % with 12/12 row bands in six of six boots — and a 450 ms press,
+ * which is what `spikes/busytown-native` §2 calibrated (a 12 ms synthetic press
+ * registered 0 of 1 on this title; 450 ms registered every one).
+ */
+export const POINTER_FIRST_TAP = {
+  retryMs: 16_000,
+  holdMs: 450,
 } as const;
 
 /**
@@ -682,6 +712,42 @@ export function attachPointerInput(
   let detached = false;
   let chain: Promise<void> = Promise.resolve();
   const flushMs = Math.max(0, options.flushMs ?? POINTER_DEFAULTS.flushMs);
+
+  // --- first-tap replay (ADR 0023, Update 2026-12-08 busytown-aim) ----------
+  // One deferred, exact copy of the first tap gesture, armed only while the
+  // session's first press has not been followed by another one.
+  const retryFirstTapMs = Math.max(0, options.retryFirstTapMs ?? 0);
+  let replayTimer: number | null = null;
+  let firstTapArmed = retryFirstTapMs > 0;
+  const cancelReplay = (): void => {
+    if (replayTimer !== null) {
+      window.clearTimeout(replayTimer);
+      replayTimer = null;
+    }
+  };
+  /** Replay the first tap once: re-anchor, walk, press, hold, release. */
+  const replayTap = (target: { x: number; y: number }): void => {
+    replayTimer = null;
+    if (detached) return;
+    queued = target;
+    anchorQueued = true;
+    chain = chain
+      .then(walk)
+      .then(() => {
+        // A newer event queued while the walk ran: that event owns the wire now.
+        if (detached || queued !== null) return;
+        pressed = true;
+        ci.sendMouseButton?.(0, true);
+      })
+      .catch(() => undefined)
+      .then(() => sleep(POINTER_FIRST_TAP.holdMs))
+      .then(() => {
+        if (detached) return;
+        pressed = false;
+        ci.sendMouseButton?.(0, false);
+      })
+      .catch(() => undefined);
+  };
 
   const sleep = (ms: number): Promise<void> =>
     new Promise((resolve) => {
@@ -754,6 +820,18 @@ export function attachPointerInput(
         pressed = false;
         ci.sendMouseButton?.(0, false);
       }).catch(() => undefined);
+    }
+    if (kind === 'down') {
+      if (replayTimer !== null) {
+        // The child tapped again: their own gesture owns the guest now and the
+        // screen has been woken — no replay (a ghost tap 16 s after a tap that
+        // already worked would be the app clicking on its own).
+        cancelReplay();
+      } else if (firstTapArmed) {
+        firstTapArmed = false;
+        const target = { ...queued };
+        replayTimer = window.setTimeout(() => replayTap(target), retryFirstTapMs);
+      }
     }
   };
 
@@ -828,6 +906,7 @@ export function attachPointerInput(
   document.addEventListener('visibilitychange', onVisibility);
   return () => {
     detached = true;
+    cancelReplay();
     host.removeEventListener('pointerdown', onDown, capture);
     host.removeEventListener('pointermove', onMove, capture);
     host.removeEventListener('pointerup', onUp, capture);
@@ -1088,13 +1167,22 @@ async function start(options: StartOptions): Promise<RunningGame> {
   const scaleY = Number(launch['pointerScaleY']);
   const flushMs = Number(launch['pointerFlushMs']);
   const chunk = Number(launch['pointerChunkMickeys']);
+  // The first-tap replay is recipe data (ADR 0023): only a recipe that says
+  // `pointerFirstTapRetryMs` gets it, and only on the relative wire. Every
+  // other game keeps the wire it was measured with, byte for byte.
+  const explicitScaleY = Number.isFinite(scaleY) && scaleY > 0 ? scaleY : undefined;
+  const firstTapRetry = Number(launch['pointerFirstTapRetryMs']);
+  const retryFirstTapMs = pointerMode === 'relative' && Number.isFinite(firstTapRetry) && firstTapRetry > 0
+    ? firstTapRetry
+    : undefined;
   const detachPointer = wantsOwnForwarding
     ? attachPointerInput(host, command, {
       mode: pointerMode,
       scale: Number.isFinite(scale) && scale > 0 ? scale : POINTER_DEFAULTS.scale,
-      scaleY: Number.isFinite(scaleY) && scaleY > 0 ? scaleY : undefined,
+      scaleY: explicitScaleY,
       flushMs: Number.isFinite(flushMs) && flushMs >= 0 ? flushMs : POINTER_DEFAULTS.flushMs,
       chunkMickeys: Number.isFinite(chunk) && chunk > 0 ? chunk : POINTER_DEFAULTS.chunkMickeys,
+      retryFirstTapMs,
     })
     : () => undefined;
 

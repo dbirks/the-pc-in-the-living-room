@@ -147,6 +147,7 @@ describe('busytown-1993 (Recommended)', () => {
       pointerScaleY: 0.5,
       pointerChunkMickeys: 120,
       pointerFlushMs: 150,
+      pointerFirstTapRetryMs: 16_000,
     });
   });
 
@@ -156,8 +157,11 @@ describe('busytown-1993 (Recommended)', () => {
     expect(search!.id).toBe('ia-msdos-richard-scarrys-busytown-1993');
   });
 
-  it('is honest about where it stands: C4 on the relative wire, and no save system', () => {
-    expect(curated.compat.level).toBe('C4');
+  it('is honest about where it stands: C5 on the relative wire, and no save system', () => {
+    // busytown-aim 2026-12-08: one tap opens a place (first-tap replay shipped) and
+    // the install was measured across a full browser restart — C5 on the
+    // msb-solar-system standard for a title with no native save (ADR 0023 Update).
+    expect(curated.compat.level).toBe('C5');
     // ADR 0023 measured that this title writes nothing to its own disc, so "Keep
     // going" can only ever re-boot it to the town map.
     expect(curated.compat.saves).toBe('none');

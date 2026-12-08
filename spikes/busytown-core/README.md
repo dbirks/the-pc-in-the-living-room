@@ -183,6 +183,50 @@ the belief was untrusted — including the `pointermove` in front of a first tap
 `tests/unit/jsdos-relative-wire.test.ts`; the absolute wire is untouched and ADR 0019's
 three-motion tap is unchanged.
 
+> **Correction (orchestrator, 2026-12-08):** the `homePass` pacing change was **not** shipped.
+> It measured the same first-tap result as the unpaced wire (3.02 %), so the runtime stayed as
+> in b91a557 and the patch is parked at `~/.cache/rl-work/firsttap-unshipped/runtime.patch`.
+
+## 7. The eaten first tap is the screen's AGE — and the app now replays the first tap
+(busytown-aim, 2026-12-08)
+
+§6 left two suspects: the aim the recipe's `pointerScale: 1 / pointerScaleY: 0.5` produces, and
+how long the screen has been up. One separating experiment through the app (production build on
+8769, one fresh profile at `~/.cache/rl-work/busytown-aim/`, the child's trusted gesture through
+`attachPointerInput`, clip = the canvas box, brightest of four grabs, twelve row bands, idle
+control 0.58 % over 4 s on the settled map). The map's age is measured from the first 600-ms poll
+whose picture matches the map fingerprint, so ages carry ±0.7 s and only overestimate.
+
+| first tap at | centre (0.5,0.5) | (0.914,0.820) | same boot, tap 2 at wake +16.0 s |
+| --- | --- | --- | --- |
+| age 2 s | eaten 2.93 / 2.99 % (2 bands) | eaten 2.22 / 2.15 % (3 bands) | **94.81 / 94.81 % centre, 97.30 / 97.30 % board, 12/12** |
+| age 8 s | eaten 3.03 / 3.03 % | eaten 2.25 / 2.27 % | **94.81 / 97.30 %, 12/12** |
+| age 20 s | eaten 2.93 / 3.03 % | eaten 2.32 / 2.26 % | **94.81 / 97.30 %, 12/12** |
+| age 45 s | **opened 94.80 %, 12/12** (the surgery) | **opened 97.29 %, 12/12** (Bruno's) | — |
+
+Two boots per cell (rounds 1+2), one per aim at 45 s (round 3); screens
+`docs/screenshots/busytown-1993/350-355` (eaten), `410/411` (opened at 45 s), `370-385` (the
+tap-2 controls). Cause: **AGE, with a wake-up.** A first tap is eaten at every age up to 20 s
+at *both* aims (so not the aim); at 45 s a first tap opens (so not the wire — the shipped tap
+shape is the one that works); and in eight of eight boots the child's *own second tap, sixteen
+seconds after an eaten one, opened* — even at a map only 18 s old, younger than the age at which
+a never-poked first tap failed. An eaten tap wakes the screen; the press sixteen seconds after
+the wake is the press that lands. That is the whole of the "tap twice" symptom.
+
+The shipped fix is the child's working second tap sent by the app: `attachPointerInput` replays
+the session's first tap gesture exactly once, 16 s after it (re-anchor, walk, press, 450 ms
+hold, release — `POINTER_FIRST_TAP`), and cancels the replay if the child taps again or the game
+is stopped. It is armed only for a relative wire that declares its own vertical ratio — the DOS
+fingerprint, today only this recipe — so the Win 3.1 relative recipes and every absolute title
+keep their measured wire byte for byte. Pinned by `tests/unit/jsdos-first-tap-replay.test.ts`;
+ship gate met at 5/5: five fresh maps, one child tap at ~2.3 s each, every one opened the
+surgery (94.8-94.81 %, 12/12 bands, screens 430-441). Two further boots died before the map on a
+wasm `RuntimeError: unreachable` — a boot-crash class unrelated to the pointer, recorded in the
+compat file. Detail and the level decision (C4 → C5, the Solar System standard for a title with
+no native save: installed state survives a cold restart and the child lands back in play —
+re-measured cold this round: shelf → Get ready → Keep going → map in 25.4 s, screens 450-452)
+are in ADR 0023's second Update and `research/compatibility/busytown-1993.json`.
+
 
 ## Files
 

@@ -213,6 +213,15 @@ describe('the launch keys of ADR 0018', () => {
     expect(spec.pointerFlushMs).toBe(140);
   });
 
+  it('carries the first-tap replay key (ADR 0023), capped at a minute, and refuses junk', () => {
+    expect(parseJsdosBuild({ ...base, pointerForward: 'relative', pointerFirstTapRetryMs: 16_000 }).pointerFirstTapRetryMs)
+      .toBe(16_000);
+    expect(parseJsdosBuild({ ...base, pointerForward: 'relative', pointerFirstTapRetryMs: 600_000 }).pointerFirstTapRetryMs)
+      .toBe(60_000);
+    expect(parseJsdosBuild({ ...base }).pointerFirstTapRetryMs).toBeUndefined();
+    expect(() => parseJsdosBuild({ ...base, pointerFirstTapRetryMs: 0 })).toThrow(/pointerFirstTapRetryMs/);
+  });
+
   it('still refuses an unknown forwarding mode', () => {
     expect(() => parseJsdosBuild({ ...base, pointerForward: 'telepathy' }))
       .toThrow(/unknown jsdos pointerForward/);

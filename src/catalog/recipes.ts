@@ -205,8 +205,12 @@ export const recipes: Recipe[] = [
     // "mounts the disc and runs BUSYCD.BAT for the generic Search recipe"). Writing the
     // resolved mounts into this recipe instead would duplicate the builder's job and go
     // stale; it is also what was measured to reach the town map (C3).
-    // compat copied from research/compatibility/busytown-1993.json: C4 on the wire
-    // below, and C5 is unreachable because the title writes no save file.
+    // compat copied from research/compatibility/busytown-1993.json: C5 on the wire
+    // below — no native save, so C5 means the installed state survives a cold
+    // restart and the child lands back in play (the msb-solar-system standard),
+    // measured 2026-12-08: shelf → Get ready → Keep going → map in 30.5 s, one
+    // tap opens a place. The first tap is replayed once by the runtime 16 s
+    // after it (ADR 0023 Update busytown-aim; armed by `pointerScaleY` below).
     id: 'busytown-1993',
     title: 'Richard Scarry\'s Busytown',
     edition:
@@ -240,12 +244,15 @@ export const recipes: Recipe[] = [
       pointerScaleY: 0.5,
       pointerChunkMickeys: 120,
       pointerFlushMs: 150,
+      // ADR 0023 update: the game ignores taps until its screen settles; the app
+      // replays the session's first tap once, 16 s later (5/5 fresh maps opened).
+      pointerFirstTapRetryMs: 16_000,
     },
     coverFrom: 'msdos_Richard_Scarrys_Busytown_1993',
     compat: {
-      level: 'C4',
+      level: 'C5',
       saves: 'none',
-      summary: "Plays; a tap answers on the town map and the room's EXIT board brings it back; it writes no save, so \"Keep going\" is a re-boot",
+      summary: "Plays; one tap opens a place (the runtime replays the first tap once, 16 s after it, the age the game takes to listen); it writes no save, so \"Keep going\" re-boots to the map and the install survives a full browser restart",
     },
   },
   {
