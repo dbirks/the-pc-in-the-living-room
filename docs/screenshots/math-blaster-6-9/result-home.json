@@ -1,0 +1,26 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "home",
+  "at": "2026-12-08T00:23:06.749Z",
+  "steps": [],
+  "shots": [
+    {
+      "name": "76-before-home",
+      "desc": "before Home",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/76-before-home.png",
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "ready overlay: none",
+    "saves rows: []",
+    "jsdos changes files: [{\"name\":\"_opfs_games_math-blaster-6-9_bundle_game.jsdos.changes\",\"size\":82431213}]"
+  ],
+  "traps": 0
+}

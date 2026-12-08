@@ -1,0 +1,7 @@
+[
+  {"wait": 60000},
+  {"shot": "70-first-boot", "desc": "60 s after the first tap: the copy-install batch should have copied D:\\MATH1 to C:\\MATH1 and launched MATHB16.EXE"},
+  {"wait": 60000},
+  {"shot": "71-first-boot-later", "desc": "120 s in"},
+  {"changed": ["70-first-boot", "71-first-boot-later"], "min": 0.01}
+]

@@ -1,0 +1,13 @@
+[
+  {"wait": 45000},
+  {"shot": "154-dk-welcome", "measure": true, "desc": "welcome page; the picture box is measured from this shot"},
+  {"click": [194, 306], "desc": "Continue"},
+  {"wait": 15000},
+  {"shot": "155-dk-choice", "desc": "Express/Custom choice page"},
+  {"click": [275, 306], "desc": "Install"},
+  {"wait": 30000},
+  {"shot": "156-dk-after-install", "desc": "30 s after Install"},
+  {"wait": 30000},
+  {"shot": "157-dk-after-install-later", "desc": "60 s after Install"},
+  {"changed": ["156-dk-after-install", "157-dk-after-install-later"], "min": 0.02}
+]

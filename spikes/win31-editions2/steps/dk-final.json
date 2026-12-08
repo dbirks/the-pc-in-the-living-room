@@ -1,0 +1,10 @@
+[
+  {"wait": 45000},
+  {"shot": "174-dk-choice", "desc": "the Express/Custom choice page, reached by the calibrated Continue click"},
+  {"page": [395, 448], "desc": "Install (the aim that answered two welcome-page Continue clicks: page x 395, page y 448)"},
+  {"wait": 30000},
+  {"shot": "175-dk-after-install", "desc": "30 s after Install"},
+  {"wait": 30000},
+  {"shot": "176-dk-after-install-later", "desc": "60 s after Install"},
+  {"changed": ["175-dk-after-install", "176-dk-after-install-later"], "min": 0.02}
+]

@@ -1233,6 +1233,7 @@ describe('Win 3.1 recipe specs', () => {
     expect(mbBat).toContain('copy d:\\math1\\*.* c:\\math1\\');
     expect(mbBat.toLowerCase()).not.toContain('xcopy');
     expect(mbBat).toContain('c:\\w31app c:\\math1\\mathb16.exe');
+    expect(mbBat).toContain('command.com');
     // The INI the batch lays into C:\MATH1 and C:\WINDOWS: window at 0,0 on the
     // guest's 640x480 desktop, and no QATEST development paths.
     const mbIni = mbWrites[2]!.text;

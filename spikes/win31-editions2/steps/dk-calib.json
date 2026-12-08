@@ -1,0 +1,6 @@
+[
+  {"wait": 45000},
+  {"shot": "158-dk-start", "desc": "the page this session starts on"},
+  {"move": [194, 306, "159-move-a"], "desc": "aim the wizard's Continue button as if the picture fills the canvas box (scale 1.667, offset 107/80)"},
+  {"move": [194, 306, "160-move-b"], "desc": "same aim again to make sure the arrow is where we put it"}
+]

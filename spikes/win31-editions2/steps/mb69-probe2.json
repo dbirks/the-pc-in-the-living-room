@@ -1,0 +1,10 @@
+[
+  {"wait": 15000},
+  {"shot": "72-boot-15s", "desc": "15 s after the tap"},
+  {"wait": 15000},
+  {"shot": "73-boot-30s", "desc": "30 s after the tap"},
+  {"wait": 30000},
+  {"shot": "74-boot-60s", "desc": "60 s after the tap"},
+  {"wait": 60000},
+  {"shot": "75-boot-120s", "desc": "120 s after the tap"}
+]

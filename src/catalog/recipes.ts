@@ -738,7 +738,13 @@ export const recipes: Recipe[] = [
             + 'goto end\r\n'
             + ':setup\r\n'
             + 'c:\\w31app d:\\setup\r\n'
-            + ':end\r\n',
+            + ':end\r\n'
+            // When Windows dies the app's runtime shows a black stage (a guest that
+            // exits after its first picture never reaches the Trouble screen), so
+            // the diagnosis has to come back to a DOS prompt instead: print the
+            // return code and hand over the keyboard to COMMAND.COM.
+            + 'echo w31mb returned errorlevel %errorlevel%\r\n'
+            + 'command.com\r\n',
         },
         // The corrected window/save configuration, every key the disc's own
         // MATH1\\MATHB16.INI has (read off the mirror byte for byte), with the
@@ -777,9 +783,9 @@ export const recipes: Recipe[] = [
       mouseEmulation: 'integration',
     },
     compat: {
-      level: 'C2',
+      level: 'C3',
       saves: 'unknown',
-      summary: 'Edition switched to the Windows 3.1 re-master and installed through this app (178 MB disc + Windows tree, sha1-verified, boots Windows 3.1 and mounts the disc), but it does not play yet: the disc\'s own setup refuses Windows 3.1 with "Setup Initialization Error… Error 102", and running MATH1\\MATHB16.EXE off the read-only disc opens the Atlas "atMenu" frame at its shipped off-screen position (0 % of the picture moving against idle). Next step: copy the disc\'s self-contained MATH1 folder to C:\\MATH1 at first boot and ship a corrected MATHB16.INI (left=0/top=0, FileOpenDir/PATH=C:\\MATH1\\). The Win98/v86 evidence for the 1996 Mega disc is kept as history in research/compatibility/math-blaster-6-9.json',
+      summary: 'Installs by copy and launches, but does not play yet (measured through the app 2026-12-08): the recipe now copy-installs the disc\'s self-contained MATH1 folder to C:\\MATH1 itself (its own setup still refuses Windows 3.1 — Error 102, no _INST16.EX_) and ships a corrected MATHB16.INI; the app\'s filesystem save came back with all 66 copied files (82 MB of changes) and a second boot skipped the copy, the 16-bit engine starts, Alt+F opens a live File menu (Open App… / Close App / Exit) and Open App… answers with the Atlas File Chooser at c:\\math1 listing megamb.bap. Accepting that bundle leaves the picture black and unchanging for 60 s (no wasm error), so no math round and no player record: the next candidate is a Video-for-Windows set via build.files[].member (ADR 0021). The Win98/v86 evidence for the 1996 Mega disc is kept as history in research/compatibility/math-blaster-6-9.json',
     },
   },
   {
@@ -878,7 +884,7 @@ export const recipes: Recipe[] = [
     compat: {
       level: 'C4',
       saves: 'unknown',
-      summary: 'Plays: the 1994 disc installs by clicking (welcome → Express installation → "Okay to install new system software?" Yes → Setup Complete → Restart Windows), the DK Multimedia group appears, the title opens in 256 colours and answers clicks (Muscular System page, 36–53 % of the picture changed per click against 0 % idle, measured through the app 2026-12-08). The install rides the app\'s filesystem save (1.8 MB of changes: C:\\DKMM\\BODY\\BODY.EXE, C:\\WINDOWS\\BODY.INI, MSACM.DRV) and came back on the next cold boot with its group intact; the launch chord had to be corrected to the working directory the disc\'s own Program Item Properties demand (cd C:\\DKMM\\BODY, argument C:\\), so re-measure the cold launch. The title offers no per-child save at all (a browsing reference product); what persists is the install itself, carried by the app\'s js-dos filesystem save. Sound not verified; `Keep going` was flaky in this round (one black resume canvas with a wasm `RuntimeError: unreachable`, a later one restored the installed guest)',
+      summary: 'Plays: the 1994 disc installs by clicking (welcome → Express installation → "Okay to install new system software?" Yes → Setup Complete → Restart Windows), the DK Multimedia group appears, the title opens in 256 colours and answers clicks (Muscular System page, 36–53 % of the picture changed per click against 0 % idle, measured through the app 2026-12-08). The install rides the app\'s filesystem save (1.8 MB of changes: C:\\DKMM\\BODY\\BODY.EXE, C:\\WINDOWS\\BODY.INI, MSACM.DRV) and came back on the next cold boot with its group intact; the launch chord had to be corrected to the working directory the disc\'s own Program Item Properties demand (cd C:\\DKMM\\BODY, argument C:\\) — re-measured 2026-12-08, NOT further: `Home` + a cold session brought the guest back on the page it was left on (the save round trip works), but a fresh install has to cross the vendor wizard before the corrected chord has anything to launch, and this round never crossed it — the app stage carries a 300x150 helper `<canvas>` ahead of the render canvas, so `.child-stage canvas` maps guest clicks about a third off, and a resumed session re-raises the app\'s own `Stop playing?` card a few seconds in and swallows guest input while it is up. 1 of 3 cold sessions trapped at start (`RuntimeError: unreachable`, black canvas); the two that booted resumed cleanly',
     },
   },
   {

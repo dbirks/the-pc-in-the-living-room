@@ -1,0 +1,7 @@
+[
+  {"wait": 45000},
+  {"shot": "165-probe-start", "desc": "welcome page"},
+  {"click": [132, 269], "desc": "the aim that is known to advance the wizard (page 327,448)"},
+  {"wait": 15000},
+  {"shot": "166-probe-after", "desc": "after the known-good aim"}
+]

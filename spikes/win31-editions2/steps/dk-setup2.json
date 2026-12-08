@@ -1,0 +1,13 @@
+[
+  {"wait": 5000},
+  {"shot": "100-setup-choice-measured", "desc": "the choice page, with the letterbox top offset read off the Install button (the 94-99 run aimed by the bottom-centre reference and hit dead blue)"},
+  {"click": [164, 270], "desc": "Install (Express installation is pre-selected)"},
+  {"wait": 40000},
+  {"shot": "101-setup-copying", "desc": "40 s after Install: copying, or the Install System Software prompt"},
+  {"click": [124, 297], "desc": "Yes on 'Okay to install new system software?'"},
+  {"wait": 30000},
+  {"shot": "102-setup-after-yes", "desc": "after Yes"},
+  {"click": [141, 270], "desc": "Restart Windows on the Setup Complete page"},
+  {"wait": 70000},
+  {"shot": "103-progman-after-restart", "desc": "70 s later: Program Manager, DK Multimedia group expected"}
+]

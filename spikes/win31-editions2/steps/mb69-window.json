@@ -1,0 +1,19 @@
+[
+  {"wait": 50000},
+  {"shot": "77-session-window", "desc": "cold session: atMenu where the INI says? (page x 505 → guest 215 last time, i.e. left=0 was NOT honoured)"},
+  {"click": [259, 37], "desc": "File menu of the atMenu frame"},
+  {"wait": 4000},
+  {"shot": "78-file-menu", "desc": "File menu open?"},
+  {"changed": ["77-session-window", "78-file-menu"], "min": 0.05},
+  {"key": "Escape"},
+  {"wait": 2000},
+  {"dblclick": [355, 17], "desc": "double-click the title bar to maximise"},
+  {"wait": 6000},
+  {"shot": "79-after-maximise", "desc": "maximised atMenu"},
+  {"changed": ["78-file-menu", "79-after-maximise"], "min": 0.05},
+  {"click": [400, 300], "desc": "tap the middle of the client area"},
+  {"wait": 8000},
+  {"shot": "80-after-client-tap", "desc": "after a client tap"},
+  {"wait": 20000},
+  {"shot": "81-later", "desc": "20 s later"}
+]

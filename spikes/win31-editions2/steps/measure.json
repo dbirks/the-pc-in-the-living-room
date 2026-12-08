@@ -1,0 +1,4 @@
+[
+  {"eval": "(function(){const c=document.querySelector('.child-stage canvas');const r=c.getBoundingClientRect();return JSON.stringify({iw:c.width,ih:c.height,x:r.x,y:r.y,w:r.width,h:r.height})})()"},
+  {"wait": 1000}
+]

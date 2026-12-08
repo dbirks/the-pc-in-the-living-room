@@ -1,0 +1,16 @@
+[
+  {"wait": 50000},
+  {"shot": "87-cold-session", "desc": "cold session"},
+  {"click": [400, 20], "desc": "activate the atMenu frame"},
+  {"wait": 3000},
+  {"key": "Alt+f", "desc": "File menu (Open is the default item)"},
+  {"wait": 6000},
+  {"key": "Enter", "desc": "Open → the Atlas File Chooser"},
+  {"wait": 10000},
+  {"shot": "88-file-chooser", "desc": "File Chooser, File Name=*.bap, directory c:\\math1, entry megamb.bap (this proves C:\\MATH1 exists and FileOpenDir was honoured)"},
+  {"dblclick": [234, 186], "desc": "megamb.bap in the file list"},
+  {"wait": 30000},
+  {"shot": "89-after-open-bap", "desc": "30 s after opening the game bundle"},
+  {"wait": 30000},
+  {"shot": "90-later", "desc": "60 s after opening the game bundle"}
+]

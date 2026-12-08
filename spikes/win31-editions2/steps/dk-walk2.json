@@ -1,0 +1,13 @@
+[
+  {"wait": 45000},
+  {"shot": "145-dk-welcome", "desc": "cold session: the setup wizard, where the last Home left it"},
+  {"click": [132, 269], "desc": "Continue"},
+  {"wait": 15000},
+  {"shot": "146-dk-choice", "desc": "Express/Custom choice page"},
+  {"click": [164, 270], "desc": "Install"},
+  {"wait": 25000},
+  {"shot": "147-dk-copying", "desc": "25 s after Install"},
+  {"wait": 25000},
+  {"shot": "148-dk-copying-later", "desc": "50 s after Install"},
+  {"changed": ["147-dk-copying", "148-dk-copying-later"], "min": 0.02}
+]

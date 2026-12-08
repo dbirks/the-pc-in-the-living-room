@@ -1,0 +1,46 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "play",
+  "at": "2026-12-08T01:45:20.911Z",
+  "steps": [
+    "click 400,20 → page 711,80 (activate the frame)",
+    "key Alt+f",
+    "key Enter",
+    "click 336,167 → page 597,341 (File Name field)",
+    "key Control+a",
+    "key Delete",
+    "type megamb.app",
+    "changed 141-atmenu→142-typed-app: 0%"
+  ],
+  "shots": [
+    {
+      "name": "141-atmenu",
+      "desc": "cold session: atMenu again (nothing was saved between sessions, the changes file still describes the launcher)",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/141-atmenu.png",
+      "bytes": 7825,
+      "colors": 14,
+      "mean": 0.8,
+      "white": 0
+    },
+    {
+      "name": "142-typed-app",
+      "desc": "File Name = megamb.app",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/142-typed-app.png",
+      "bytes": 7825,
+      "colors": 14,
+      "mean": 0.8,
+      "white": 0
+    }
+  ],
+  "errors": [],
+  "pageerrors": [
+    "RuntimeError: null function"
+  ],
+  "install": null,
+  "notes": [
+    "ready overlay: none",
+    "dismissed the app pause card 1x"
+  ],
+  "failure": "Error: 141-atmenu and 142-typed-app differ by only 0%",
+  "traps": 1
+}

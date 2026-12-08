@@ -1,0 +1,14 @@
+[
+  {"wait": 45000},
+  {"shot": "161-dk-welcome", "desc": "welcome page"},
+  {"click": [194, 277], "desc": "the Continue button's visible centre measured in page px (431,510), inverted through the box mapping"},
+  {"wait": 15000},
+  {"shot": "162-dk-after-continue", "desc": "after Continue"},
+  {"changed": ["161-dk-welcome", "162-dk-after-continue"], "min": 0.1},
+  {"click": [275, 277], "desc": "the Install button's visible centre measured in page px (565,510)"},
+  {"wait": 30000},
+  {"shot": "163-dk-after-install", "desc": "30 s after Install"},
+  {"wait": 30000},
+  {"shot": "164-dk-after-install-later", "desc": "60 s after Install"},
+  {"changed": ["163-dk-after-install", "164-dk-after-install-later"], "min": 0.02}
+]

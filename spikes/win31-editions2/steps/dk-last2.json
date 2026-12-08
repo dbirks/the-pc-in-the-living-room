@@ -1,0 +1,14 @@
+[
+  {"wait": 45000},
+  {"shot": "170-dk-page", "desc": "the wizard page this session starts on"},
+  {"click": [194, 308], "desc": "the aim that matches the two clicks this wizard actually answered (guest 194,308 → page 431,510)"},
+  {"wait": 15000},
+  {"shot": "171-dk-after-continue", "desc": "after the Continue aim"},
+  {"changed": ["170-dk-page", "171-dk-after-continue"], "min": 1.0},
+  {"click": [275, 308], "desc": "Install, same calibration"},
+  {"wait": 30000},
+  {"shot": "172-dk-after-install", "desc": "30 s after Install"},
+  {"wait": 30000},
+  {"shot": "173-dk-later", "desc": "60 s after Install"},
+  {"changed": ["172-dk-after-install", "173-dk-later"], "min": 0.02}
+]

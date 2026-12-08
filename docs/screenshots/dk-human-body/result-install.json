@@ -1,0 +1,18 @@
+{
+  "game": "dk-human-body",
+  "phase": "install",
+  "at": "2026-12-07T23:57:50.015Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": {
+    "done": true,
+    "card": "Ready!Show to kidsUntil you press this, the child’s shelf stays empty.Test playBack to library",
+    "seconds": 195
+  },
+  "notes": [
+    "approved: true"
+  ],
+  "traps": 0
+}

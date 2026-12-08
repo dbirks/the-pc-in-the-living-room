@@ -1,0 +1,23 @@
+[
+  {"wait": 50000},
+  {"click": [400, 20], "desc": "activate the atMenu frame"},
+  {"wait": 3000},
+  {"key": "Alt+f", "desc": "File menu"},
+  {"wait": 6000},
+  {"key": "Enter", "desc": "Open → File Chooser"},
+  {"wait": 12000},
+  {"shot": "96-chooser", "desc": "File Chooser"},
+  {"click": [336, 167], "desc": "the File Name edit field"},
+  {"wait": 2000},
+  {"key": "Control+a", "desc": "select all in the field"},
+  {"key": "Delete"},
+  {"type": true, "text": "megamb.bap", "desc": "name the game bundle explicitly"},
+  {"wait": 3000},
+  {"shot": "97-typed-name", "desc": "File Name = megamb.bap"},
+  {"changed": ["96-chooser", "97-typed-name"], "min": 0.02},
+  {"key": "Enter", "desc": "default button = OK"},
+  {"wait": 40000},
+  {"shot": "98-after-enter", "desc": "40 s after OK"},
+  {"wait": 40000},
+  {"shot": "99-later", "desc": "80 s after OK"}
+]

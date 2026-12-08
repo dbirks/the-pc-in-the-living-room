@@ -1,0 +1,4 @@
+[
+  {"eval": "JSON.stringify({done: !!document.querySelector('[data-testid=\"done-overlay\"]'), saving: !!document.querySelector('[data-testid=\"play-saving\"]'), trouble: document.body.innerText.slice(0,120), canvas: (function(){const c=document.querySelector('.child-stage canvas'); return c? [c.width,c.height]:null})()})"},
+  {"wait": 2000}
+]

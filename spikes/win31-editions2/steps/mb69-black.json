@@ -1,0 +1,11 @@
+[
+  {"wait": 30000},
+  {"shot": "100-black-check", "desc": "same session continues: still black?"},
+  {"click": [320, 240], "desc": "tap the middle"},
+  {"wait": 15000},
+  {"shot": "101-after-tap", "desc": "after a middle tap"},
+  {"changed": ["100-black-check", "101-after-tap"], "min": 0.02},
+  {"key": "Escape"},
+  {"wait": 15000},
+  {"shot": "102-after-escape", "desc": "after Escape"}
+]

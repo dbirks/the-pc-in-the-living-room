@@ -1,0 +1,4 @@
+[
+  {"eval": "JSON.stringify({menu: !!document.querySelector('[data-testid=\"play-menu\"]') || document.body.innerText.includes('Stop playing'), home: !!document.querySelector('[data-testid=\"play-home\"]'), canvas: !!document.querySelector('.child-stage canvas')})", "desc": "is the app's own menu covering the stage?"},
+  {"wait": 2000}
+]

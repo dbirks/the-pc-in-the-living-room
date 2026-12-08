@@ -1,0 +1,17 @@
+[
+  {"wait": 30000},
+  {"shot": "137-black-now", "desc": "same session, still the black picture after Open App"},
+  {"wait": 20000},
+  {"shot": "138-black-plus20s", "desc": "20 s later: an animation would move"},
+  {"changed": ["137-black-now", "138-black-plus20s"], "min": 0.01},
+  {"click": [320, 240], "desc": "tap the middle"},
+  {"wait": 15000},
+  {"shot": "139-after-tap", "desc": "after a tap"},
+  {"key": "Escape"},
+  {"wait": 15000},
+  {"shot": "140-after-escape", "desc": "after Escape (the app menu is Esc, so a changed picture here means the app, not the guest)"},
+  {"key": "F5"},
+  {"wait": 15000},
+  {"shot": "141-after-f5", "desc": "after F5 into the guest"},
+  {"home": true}
+]

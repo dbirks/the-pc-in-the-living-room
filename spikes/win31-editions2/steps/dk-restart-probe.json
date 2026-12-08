@@ -1,0 +1,7 @@
+[
+  {"wait": 45000},
+  {"shot": "94-coldlaunch-chord", "desc": "fresh session: Keep going restored the installed guest; the corrected chord (cd C:\\DKMM\\BODY + the C:\\ argument) should have BODY.EXE painting on its own"},
+  {"wait": 45000},
+  {"shot": "95-coldlaunch-later", "desc": "90 s in: title screen or main menu"},
+  {"changed": ["94-coldlaunch-chord", "95-coldlaunch-later"], "min": 1.0}
+]

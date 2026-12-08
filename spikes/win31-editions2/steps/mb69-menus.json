@@ -1,0 +1,23 @@
+[
+  {"wait": 20000},
+  {"click": [400, 20], "desc": "activate the atMenu frame"},
+  {"wait": 3000},
+  {"key": "Alt+f", "desc": "File menu"},
+  {"wait": 5000},
+  {"shot": "120-file-menu", "desc": "the atMenu File menu, opened by mnemonic"},
+  {"changed": ["115-resumed", "120-file-menu"], "min": 0.3},
+  {"key": "Down", "desc": "walk the menu"},
+  {"wait": 3000},
+  {"shot": "121-file-menu-down1", "desc": "one item down"},
+  {"key": "Down"},
+  {"wait": 2000},
+  {"shot": "122-file-menu-down2", "desc": "two items down"},
+  {"key": "Down"},
+  {"wait": 2000},
+  {"shot": "123-file-menu-down3", "desc": "three items down"},
+  {"key": "Escape"},
+  {"wait": 2000},
+  {"key": "Alt+h", "desc": "Help menu"},
+  {"wait": 4000},
+  {"shot": "124-help-menu", "desc": "the Help menu"}
+]

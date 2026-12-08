@@ -1,0 +1,12 @@
+[
+  {"wait": 50000},
+  {"shot": "82-cold-session", "desc": "cold session, ~50 s in: Windows with the atMenu frame clipped at the right edge"},
+  {"click": [400, 20], "desc": "click the atMenu title bar to make it the active window"},
+  {"wait": 3000},
+  {"key": "Ctrl+F5", "desc": "Windows 3.1 maximise key for the active window"},
+  {"wait": 8000},
+  {"shot": "83-after-ctrl-f5", "desc": "after Ctrl+F5"},
+  {"changed": ["82-cold-session", "83-after-ctrl-f5"], "min": 0.05},
+  {"wait": 20000},
+  {"shot": "84-later", "desc": "20 s later: is the client area blank or painted?"}
+]

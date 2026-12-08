@@ -1,0 +1,5 @@
+[
+  {"wait": 45000},
+  {"eval": "(function(){const a=[...document.querySelectorAll('canvas')].map(c=>{const r=c.getBoundingClientRect();return [c.width,c.height,Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]});return JSON.stringify(a)})()", "desc": "every canvas on the stage"},
+  {"shot": "149-dk-page", "desc": "the wizard page this session starts on"}
+]

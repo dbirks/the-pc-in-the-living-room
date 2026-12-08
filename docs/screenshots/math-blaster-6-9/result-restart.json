@@ -1,0 +1,62 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "restart",
+  "at": "2026-12-08T00:46:52.842Z",
+  "steps": [
+    "click 400,20 → page 773,33 (activate the atMenu frame)",
+    "key Alt+f",
+    "key Enter",
+    "click 336,167 → page 667,278 (the File Name edit field)",
+    "key Control+a",
+    "key Delete",
+    "type megamb.bap",
+    "changed 96-chooser→97-typed-name: 0.18%",
+    "key Enter"
+  ],
+  "shots": [
+    {
+      "name": "96-chooser",
+      "desc": "File Chooser",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/96-chooser.png",
+      "bytes": 13004,
+      "colors": 21,
+      "mean": 168.6,
+      "white": 27.9
+    },
+    {
+      "name": "97-typed-name",
+      "desc": "File Name = megamb.bap",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/97-typed-name.png",
+      "bytes": 13021,
+      "colors": 21,
+      "mean": 168.7,
+      "white": 28
+    },
+    {
+      "name": "98-after-enter",
+      "desc": "40 s after OK",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/98-after-enter.png",
+      "bytes": 7834,
+      "colors": 14,
+      "mean": 0.8,
+      "white": 0
+    },
+    {
+      "name": "99-later",
+      "desc": "80 s after OK",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/99-later.png",
+      "bytes": 7834,
+      "colors": 14,
+      "mean": 0.8,
+      "white": 0
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "ready overlay: none"
+  ],
+  "failure": "Error: keyboard.press: Unknown key: \"Ctrl\"",
+  "traps": 0
+}

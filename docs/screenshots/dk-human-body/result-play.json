@@ -1,0 +1,46 @@
+{
+  "game": "dk-human-body",
+  "phase": "play",
+  "at": "2026-12-08T02:16:39.889Z",
+  "steps": [
+    "page-click 395,448",
+    "changed 175-dk-after-install→176-dk-after-install-later: 0%"
+  ],
+  "shots": [
+    {
+      "name": "174-dk-choice",
+      "desc": "the Express/Custom choice page, reached by the calibrated Continue click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/174-dk-choice.png",
+      "bytes": 27575,
+      "colors": 25,
+      "mean": 96.6,
+      "white": 18.7
+    },
+    {
+      "name": "175-dk-after-install",
+      "desc": "30 s after Install",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/175-dk-after-install.png",
+      "bytes": 27596,
+      "colors": 25,
+      "mean": 96.6,
+      "white": 18.6
+    },
+    {
+      "name": "176-dk-after-install-later",
+      "desc": "60 s after Install",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/176-dk-after-install-later.png",
+      "bytes": 27596,
+      "colors": 25,
+      "mean": 96.6,
+      "white": 18.6
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "ready overlay: keep-going"
+  ],
+  "failure": "Error: 175-dk-after-install and 176-dk-after-install-later differ by only 0%",
+  "traps": 0
+}

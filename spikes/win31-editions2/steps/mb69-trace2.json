@@ -1,0 +1,19 @@
+[
+  {"wait": 45000},
+  {"shot": "115-resumed", "desc": "cold session, app pause card dismissed: the guest is where the js-dos filesystem save left it (the Atlas File Chooser)"},
+  {"click": [336, 167], "desc": "File Name field"},
+  {"wait": 2000},
+  {"key": "Control+a"},
+  {"key": "Delete"},
+  {"type": true, "text": "megamb.bap"},
+  {"wait": 3000},
+  {"shot": "116-typed", "desc": "File Name = megamb.bap"},
+  {"changed": ["115-resumed", "116-typed"], "min": 0.02},
+  {"key": "Enter", "desc": "OK"},
+  {"wait": 10000},
+  {"shot": "117-ok-plus10s", "desc": "10 s after OK"},
+  {"wait": 15000},
+  {"shot": "118-ok-plus25s", "desc": "25 s after OK"},
+  {"wait": 30000},
+  {"shot": "119-ok-plus55s", "desc": "55 s after OK"}
+]

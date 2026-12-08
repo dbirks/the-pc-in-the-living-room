@@ -1,0 +1,20 @@
+[
+  {"wait": 50000},
+  {"shot": "91-cold-session", "desc": "cold session after a browser restart (Keep going restored the guest: the app resumes the js-dos filesystem save without a ready overlay)"},
+  {"click": [400, 20], "desc": "activate the atMenu frame"},
+  {"wait": 3000},
+  {"key": "Alt+f", "desc": "File menu (Open is the default item)"},
+  {"wait": 6000},
+  {"key": "Enter", "desc": "Open → the Atlas File Chooser"},
+  {"wait": 12000},
+  {"shot": "92-file-chooser", "desc": "File Chooser, c:\\math1, megamb.bap"},
+  {"click": [235, 187], "desc": "the megamb.bap list entry"},
+  {"wait": 4000},
+  {"shot": "93-list-selected", "desc": "after selecting the list entry"},
+  {"changed": ["92-file-chooser", "93-list-selected"], "min": 0.01},
+  {"click": [456, 115], "desc": "OK"},
+  {"wait": 30000},
+  {"shot": "94-after-ok", "desc": "30 s after OK"},
+  {"wait": 40000},
+  {"shot": "95-later", "desc": "70 s after OK"}
+]

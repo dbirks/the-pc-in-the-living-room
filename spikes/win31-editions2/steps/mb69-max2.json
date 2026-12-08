@@ -1,0 +1,17 @@
+[
+  {"wait": 50000},
+  {"shot": "82-cold-session", "desc": "cold session, ~50 s in: Windows with the atMenu frame clipped at the right edge"},
+  {"click": [400, 20], "desc": "click the atMenu title bar to make it the active window"},
+  {"wait": 3000},
+  {"key": "Control+F5", "desc": "Windows 3.1 maximise key for the active window"},
+  {"wait": 10000},
+  {"shot": "83-after-ctrl-f5", "desc": "after Ctrl+F5"},
+  {"changed": ["82-cold-session", "83-after-ctrl-f5"], "min": 0.05},
+  {"key": "Alt+f", "desc": "open the atMenu File menu by mnemonic"},
+  {"wait": 6000},
+  {"shot": "85-file-menu-kb", "desc": "File menu via Alt+F"},
+  {"changed": ["83-after-ctrl-f5", "85-file-menu-kb"], "min": 0.02},
+  {"key": "Enter", "desc": "default item of the open menu"},
+  {"wait": 25000},
+  {"shot": "86-after-enter", "desc": "after Enter on the menu"}
+]

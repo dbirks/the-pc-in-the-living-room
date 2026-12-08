@@ -1,0 +1,83 @@
+[
+ {
+  "wait": 40000
+ },
+ {
+  "shot": "94-setup-welcome",
+  "desc": "first session after a fresh install: the vendor wizard (no filesystem save exists yet, so autoexec takes the d:\\setup branch)"
+ },
+ {
+  "click": [
+   132,
+   269
+  ],
+  "desc": "Continue"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "shot": "95-setup-choice",
+  "desc": "installation-choice page (Express / Custom + Install / Back / Exit)"
+ },
+ {
+  "click": [
+   200,
+   200
+  ],
+  "desc": "the Express radio button (read 95 first; this is a probe)"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "shot": "96-setup-express",
+  "desc": "Express selected"
+ },
+ {
+  "changed": [
+   "95-setup-choice",
+   "96-setup-express"
+  ],
+  "min": 0.01
+ },
+ {
+  "key": "Enter",
+  "desc": "default button = Install"
+ },
+ {
+  "wait": 45000
+ },
+ {
+  "shot": "97-setup-copying",
+  "desc": "copying / later page"
+ },
+ {
+  "click": [
+   128,
+   297
+  ],
+  "desc": "Yes on 'Okay to install new system software?' if it is up"
+ },
+ {
+  "wait": 25000
+ },
+ {
+  "shot": "98-setup-after-yes",
+  "desc": "after Yes"
+ },
+ {
+  "click": [
+   143,
+   270
+  ],
+  "desc": "Restart Windows on the Setup Complete page"
+ },
+ {
+  "wait": 60000
+ },
+ {
+  "shot": "99-after-restart",
+  "desc": "60 s after Restart Windows: Program Manager should carry the DK Multimedia group"
+ }
+]

@@ -1,0 +1,13 @@
+[
+  {"wait": 45000},
+  {"shot": "105-coldlaunch", "desc": "cold session, Keep going restored the filesystem save: the wizard is where Home left it (the install is NOT yet complete, so autoexec still takes the d:\\setup branch)"},
+  {"click": [132, 269], "desc": "Continue"},
+  {"wait": 15000},
+  {"shot": "106-choice", "desc": "Express/Custom choice page"},
+  {"click": [164, 270], "desc": "Install"},
+  {"wait": 30000},
+  {"shot": "107-copying", "desc": "30 s after Install"},
+  {"wait": 30000},
+  {"shot": "108-copying-later", "desc": "60 s after Install"},
+  {"changed": ["107-copying", "108-copying-later"], "min": 0.01}
+]

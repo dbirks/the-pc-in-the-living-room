@@ -1,0 +1,13 @@
+[
+  {"wait": 3000},
+  {"shot": "104-welcome", "desc": "state at session start: the setup welcome page, left here by run 94-103 (its Continue click advanced the wizard; the later clicks were dead-blue and Restart Windows' mnemonic closed it)"},
+  {"click": [132, 269], "desc": "Continue"},
+  {"wait": 15000},
+  {"shot": "105-choice", "desc": "the Express/Custom choice page"},
+  {"click": [164, 270], "desc": "Install (Express pre-selected)"},
+  {"wait": 20000},
+  {"shot": "106-after-install-click", "desc": "20 s after Install"},
+  {"wait": 25000},
+  {"shot": "107-after-install-click-later", "desc": "45 s after Install: copying progress or the Install System Software prompt"},
+  {"changed": ["106-after-install-click", "107-after-install-click-later"], "min": 0.01}
+]

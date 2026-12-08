@@ -1,0 +1,13 @@
+[
+  {"wait": 45000},
+  {"shot": "150-dk-welcome", "desc": "welcome page, aiming with the corrected letterbox (canvas 640x480 stretched to 1067x800, scale 1.667, y offset 84)"},
+  {"click": [194, 306], "desc": "Continue"},
+  {"wait": 15000},
+  {"shot": "151-dk-choice", "desc": "Express/Custom choice page"},
+  {"click": [275, 306], "desc": "Install"},
+  {"wait": 30000},
+  {"shot": "152-dk-after-install", "desc": "30 s after Install"},
+  {"wait": 30000},
+  {"shot": "153-dk-after-install-later", "desc": "60 s after Install"},
+  {"changed": ["152-dk-after-install", "153-dk-after-install-later"], "min": 0.02}
+]

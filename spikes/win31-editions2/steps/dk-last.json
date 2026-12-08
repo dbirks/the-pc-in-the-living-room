@@ -1,0 +1,11 @@
+[
+  {"wait": 45000},
+  {"shot": "167-dk-page", "desc": "the wizard page this session starts on"},
+  {"click": [194, 259], "desc": "the Continue button's visible centre, inverted as (page-107)/1.667 — the aim the mapping says is the button"},
+  {"wait": 15000},
+  {"shot": "168-dk-after-continue", "desc": "after the Continue aim"},
+  {"changed": ["167-dk-page", "168-dk-after-continue"], "min": 1.0},
+  {"click": [275, 259], "desc": "the Install button's visible centre, same inversion"},
+  {"wait": 30000},
+  {"shot": "169-dk-after-install", "desc": "30 s after Install"}
+]
