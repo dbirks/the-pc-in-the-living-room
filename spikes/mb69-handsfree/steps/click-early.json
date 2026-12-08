@@ -1,0 +1,18 @@
+[
+  {"wait": 30000},
+  {"shot": "360-skip-30", "desc": "30 s after the tile tap: the intro is moving"},
+  {"box": "360-skip-30"},
+  {"changed": ["351-space-25", "360-skip-30"]},
+  {"click": [320, 240], "desc": "skip the intro WHILE it plays (the c5-sweep chord), then hands off"},
+  {"wait": 40000},
+  {"shot": "361-skip-40", "desc": "40 s after the one click, nothing pressed since"},
+  {"changed": ["360-skip-30", "361-skip-40"]},
+  {"wait": 50000},
+  {"shot": "362-skip-90", "desc": "90 s after the one click"},
+  {"changed": ["361-skip-40", "362-skip-90"]},
+  {"wait": 50000},
+  {"shot": "363-skip-140", "desc": "140 s after the one click: the roster?"},
+  {"changed": ["362-skip-90", "363-skip-140"]},
+  {"wait": 40000},
+  {"shot": "364-skip-180", "desc": "180 s after the one click"}
+]

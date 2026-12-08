@@ -1,0 +1,15 @@
+[
+  {"wait": 92000},
+  {"shot": "390-D-92", "desc": "92 s after the tile tap: the intro is animating"},
+  {"box": "390-D-92"},
+  {"changed": ["380-C-25", "390-D-92"]},
+  {"click": [320, 240], "desc": "ONE click while the intro animates"},
+  {"wait": 30000},
+  {"shot": "391-D-click-30", "desc": "30 s after the one click"},
+  {"changed": ["390-D-92", "391-D-click-30"]},
+  {"wait": 40000},
+  {"shot": "392-D-click-70", "desc": "70 s after the one click"},
+  {"changed": ["391-D-click-30", "392-D-click-70"]},
+  {"wait": 40000},
+  {"shot": "393-D-click-110", "desc": "110 s after the one click"}
+]

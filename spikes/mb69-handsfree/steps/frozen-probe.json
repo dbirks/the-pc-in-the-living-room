@@ -1,0 +1,23 @@
+[
+  {"wait": 95000},
+  {"shot": "350-frozen-95", "desc": "95 s after the tile tap: the frame the intro stalls on"},
+  {"box": "350-frozen-95"},
+  {"key": "Space", "desc": "first try: one space"},
+  {"wait": 25000},
+  {"shot": "351-space-25", "desc": "25 s after Space"},
+  {"changed": ["350-frozen-95", "351-space-25"]},
+  {"key": "Enter", "desc": "second try: Enter"},
+  {"wait": 30000},
+  {"shot": "352-enter-30", "desc": "30 s after Enter"},
+  {"changed": ["351-space-25", "352-enter-30"]},
+  {"click": [320, 240], "desc": "third try: a click in the middle"},
+  {"wait": 30000},
+  {"shot": "353-click-30", "desc": "30 s after the click"},
+  {"changed": ["352-enter-30", "353-click-30"]},
+  {"click": [110, 430], "desc": "fourth try: bottom-left, where a CONTINUE box would sit"},
+  {"wait": 35000},
+  {"shot": "354-click2-35", "desc": "35 s after the second click"},
+  {"changed": ["353-click-30", "354-click2-35"]},
+  {"wait": 40000},
+  {"shot": "355-wait-75", "desc": "75 s on, no more input"}
+]

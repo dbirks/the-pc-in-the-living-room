@@ -1044,6 +1044,13 @@ export const recipes: Recipe[] = [
         // The corrected window/save configuration, every key the disc's own
         // MATH1\\MATHB16.INI has (read off the mirror byte for byte), with the
         // geometry and the two development paths changed and nothing else.
+        // The `[Math16] ;DefaultBap=` line stays commented exactly as the disc ships
+        // it, and so does the bare launch line above: both hands-free chords were
+        // DRIVEN through the app on 2026-12-08 and neither reaches the player list —
+        // the INI key leaves `atMenu` on screen unchanged (0.00 % over 150 s, 9,507 B
+        // shot) and the command-line app file opens the app but stalls it on the first
+        // intro frame (same 150,737 B picture for 210 s, idle 0 %, Space/Enter/two
+        // clicks 0.00-0.08 %). Spikes/mb69-handsfree/README.md has both records.
         {
           path: 'c/MATHCFG/MATHB16.INI',
           text:

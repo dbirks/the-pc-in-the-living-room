@@ -1,87 +1,68 @@
 {
   "game": "math-blaster-6-9",
   "phase": "play",
-  "at": "2026-12-08T14:19:32.768Z",
+  "at": "2026-12-08T15:58:09.217Z",
   "steps": [
-    "click 400,20 → page 760,52 (activate the atMenu frame)",
-    "key Alt+f",
-    "key Enter",
-    "click 336,167 → page 651,304 (the File Name edit field)",
-    "key Control+a",
-    "key Delete",
-    "type megamb.bap",
-    "key Enter",
-    "click 320,240 → page 624,429 (click the picture to leave the Cinepak intro)",
-    "click 99,177 → page 245,321 (New Player)",
-    "type ZOE",
-    "key Enter",
-    "changed 302-mb-roster→303-mb-zoe: 5.05%",
-    "key Enter"
+    "changed 380-C-25→390-D-92: 81.01%",
+    "click 320,240 → page 641,399 (ONE click while the intro animates)",
+    "changed 390-D-92→391-D-click-30: 0.01%",
+    "changed 391-D-click-30→392-D-click-70: 0%"
   ],
   "shots": [
     {
-      "name": "300-mb-atmenu",
-      "desc": "the Atlas launcher over the blue desktop",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/300-mb-atmenu.png",
-      "secs": 178,
-      "bytes": 9495,
-      "colors": 20,
-      "mean": 160.8,
-      "white": 2
+      "name": "390-D-92",
+      "desc": "92 s after the tile tap: the intro is animating",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/390-D-92.png",
+      "secs": 155,
+      "bytes": 150737,
+      "colors": 116,
+      "mean": 82.1,
+      "white": 5.4
     },
     {
-      "name": "301-mb-chooser",
-      "desc": "the File Chooser at c:\\math1",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/301-mb-chooser.png",
-      "secs": 198,
-      "bytes": 13004,
-      "colors": 21,
-      "mean": 168.6,
-      "white": 27.9
+      "name": "391-D-click-30",
+      "desc": "30 s after the one click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/391-D-click-30.png",
+      "secs": 186,
+      "bytes": 150710,
+      "colors": 116,
+      "mean": 82.1,
+      "white": 5.4
     },
     {
-      "name": "302-mb-roster",
-      "desc": "the player roster",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/302-mb-roster.png",
-      "secs": 282,
-      "bytes": 13905,
-      "colors": 16,
-      "mean": 53.1,
-      "white": 0
+      "name": "392-D-click-70",
+      "desc": "70 s after the one click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/392-D-click-70.png",
+      "secs": 226,
+      "bytes": 150710,
+      "colors": 116,
+      "mean": 82.1,
+      "white": 5.4
     },
     {
-      "name": "303-mb-zoe",
-      "desc": "the roster with ZOE in it",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/303-mb-zoe.png",
-      "secs": 313,
-      "bytes": 15319,
-      "colors": 18,
-      "mean": 52,
-      "white": 0
-    },
-    {
-      "name": "304-mb-menu",
-      "desc": "the game's own menu",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/304-mb-menu.png",
-      "secs": 343,
-      "bytes": 14927,
-      "colors": 18,
-      "mean": 30.8,
-      "white": 0
+      "name": "393-D-click-110",
+      "desc": "110 s after the one click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/393-D-click-110.png",
+      "secs": 266,
+      "bytes": 150710,
+      "colors": 116,
+      "mean": 82.1,
+      "white": 5.4
     }
   ],
   "errors": [],
   "pageerrors": [],
   "install": null,
   "notes": [
-    "ready overlay: none"
+    "ready overlay: none",
+    "picture box from 390-D-92: left=108 top=0 scale=1.664"
   ],
-  "failure": "TimeoutError: page.waitForFunction: Timeout 300000ms exceeded.",
+  "failure": "WATCHDOG: phase play made no progress for 5.333333333333333 min",
   "traps": 0,
-  "tapAt": "2026-12-08T14:19:34.779Z",
+  "tapAt": "2026-12-08T15:58:11.231Z",
   "counters": {
-    "keys": 7,
-    "clicks": 4,
+    "keys": 0,
+    "clicks": 1,
     "pauseCards": 0
   }
 }

@@ -1,0 +1,20 @@
+[
+  {"wait": 55000},
+  {"shot": "330-zero-55", "desc": "55 s after the tile tap, nothing pressed"},
+  {"wait": 30000},
+  {"shot": "331-zero-85", "desc": "85 s, nothing pressed"},
+  {"changed": ["330-zero-55", "331-zero-85"]},
+  {"wait": 35000},
+  {"shot": "332-zero-120", "desc": "120 s, nothing pressed"},
+  {"changed": ["331-zero-85", "332-zero-120"]},
+  {"wait": 40000},
+  {"shot": "333-zero-160", "desc": "160 s, nothing pressed"},
+  {"wait": 40000},
+  {"shot": "334-zero-200", "desc": "200 s, nothing pressed"},
+  {"changed": ["333-zero-160", "334-zero-200"]},
+  {"wait": 45000},
+  {"shot": "335-zero-245", "desc": "245 s, nothing pressed"},
+  {"wait": 45000},
+  {"shot": "336-zero-290", "desc": "290 s, nothing pressed"},
+  {"changed": ["335-zero-245", "336-zero-290"]}
+]

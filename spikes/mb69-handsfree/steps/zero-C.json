@@ -1,0 +1,19 @@
+[
+  {"wait": 25000},
+  {"shot": "380-C-25", "desc": "25 s after the tile tap: the arg + cd c:\\math1 chord, nothing pressed"},
+  {"wait": 30000},
+  {"shot": "381-C-55", "desc": "55 s, nothing pressed"},
+  {"changed": ["380-C-25", "381-C-55"]},
+  {"box": "381-C-55"},
+  {"wait": 35000},
+  {"shot": "382-C-90", "desc": "90 s, nothing pressed"},
+  {"changed": ["381-C-55", "382-C-90"]},
+  {"wait": 40000},
+  {"shot": "383-C-130", "desc": "130 s, nothing pressed: the roster?"},
+  {"changed": ["382-C-90", "383-C-130"]},
+  {"wait": 40000},
+  {"shot": "384-C-170", "desc": "170 s, nothing pressed"},
+  {"changed": ["383-C-130", "384-C-170"]},
+  {"wait": 40000},
+  {"shot": "385-C-210", "desc": "210 s, nothing pressed"}
+]

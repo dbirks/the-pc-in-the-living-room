@@ -1,0 +1,22 @@
+[
+  {"wait": 30000},
+  {"shot": "370-B-30", "desc": "30 s after the tile tap, DefaultBap INI key, nothing pressed"},
+  {"wait": 40000},
+  {"shot": "371-B-70", "desc": "70 s, nothing pressed"},
+  {"changed": ["370-B-30", "371-B-70"]},
+  {"box": "371-B-70"},
+  {"wait": 40000},
+  {"shot": "372-B-110", "desc": "110 s, nothing pressed"},
+  {"changed": ["371-B-70", "372-B-110"]},
+  {"wait": 40000},
+  {"shot": "373-B-150", "desc": "150 s, nothing pressed"},
+  {"changed": ["372-B-110", "373-B-150"]},
+  {"click": [320, 240], "desc": "tap 1: the app eats the session's first tap to wake the pointer"},
+  {"wait": 20000},
+  {"click": [320, 240], "desc": "tap 2: the real click past the intro"},
+  {"wait": 35000},
+  {"shot": "374-B-twotaps", "desc": "35 s after the second tap"},
+  {"changed": ["373-B-150", "374-B-twotaps"]},
+  {"wait": 40000},
+  {"shot": "375-B-plus75", "desc": "75 s after the second tap"}
+]

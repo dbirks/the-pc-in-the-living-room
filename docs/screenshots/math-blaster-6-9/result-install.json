@@ -1,7 +1,7 @@
 {
   "game": "math-blaster-6-9",
   "phase": "install",
-  "at": "2026-12-08T14:10:46.049Z",
+  "at": "2026-12-08T15:40:27.795Z",
   "steps": [],
   "shots": [],
   "errors": [],
@@ -10,7 +10,7 @@
     "retries": 0,
     "done": true,
     "card": "Ready!Show to kidsUntil you press this, the child’s shelf stays empty.Test playBack to library",
-    "seconds": 70
+    "seconds": 135
   },
   "notes": [
     "storage persist: {\"before\":false,\"granted\":false,\"after\":false}",
