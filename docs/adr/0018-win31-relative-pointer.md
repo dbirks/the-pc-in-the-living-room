@@ -1,6 +1,6 @@
 # 0018. Windows 3.1 guests are pointed with relative mickeys, not with pointer lock
 
-Status: Superseded by 0020 for Windows 3.1 guests (2026-12-08: the integration-driver route crossed
+Status: Superseded by 0020 for the Windows 3.1 route (the integration driver is the shipped pointer there); extended by 0023 — the same relative mickey wire, with a per-recipe ratio, is what a DOS guest (Busytown) needs too
 Human Body's wizard through the real app; this route stays documented as the fallback for a guest
 that cannot carry `dboxmpi.drv`, and it never superseded 0014 — 0014's absolute path stays the
 default and stays what every DOS guest is driven with).

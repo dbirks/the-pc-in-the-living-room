@@ -125,15 +125,29 @@ describe('busytown-1993 (Recommended)', () => {
     expect(curated.platform).toBe(search!.platform);
   });
 
-  it('copies Search\'s build so the builder\'s CD auto-detect still runs (d60fc87)', async () => {
+  it('copies Search\'s mounts and start so the builder\'s CD auto-detect still runs (d60fc87)', async () => {
     const search = await recipeFromArchiveItem(BUSYTOWN_ITEM, BUSYTOWN_META);
     // The whole point: one mount plus Archive's own `emulator_start`. The jsdos builder
     // reads `Busytown/IAFIX.BAT` inside the zip and resolves C: to `c/Busytown`, the disc
     // to `imgmount d c/Busytown/CD/BUSYTOWN.CUE -t cdrom` and the launcher to
     // `BUSYCD/BUSYCD.BAT` (tests/unit/jsdos-builder.test.ts). A curated spec with its own
     // mounts/iso/autoexec would be left alone — and would go stale.
-    expect(curated.build).toEqual(search!.build);
-    expect(curated.build).toEqual({ mounts: [{ drive: 'C', source: BUSYTOWN_ZIP }], start: 'Busytown/IAFIX.BAT' });
+    expect(curated.build.mounts).toEqual(search!.build.mounts);
+    expect(curated.build.start).toBe(search!.build.start);
+    expect({ mounts: curated.build.mounts, start: curated.build.start }).toEqual({
+      mounts: [{ drive: 'C', source: BUSYTOWN_ZIP }], start: 'Busytown/IAFIX.BAT',
+    });
+    // Everything else in this build block is the pointer wire of ADR 0023, which is
+    // exactly the four knobs that decide whether a tap opens a location; the Search
+    // recipe cannot know them, so it is the curated block that carries them.
+    expect(curated.build).toMatchObject({
+      backend: 'dosboxX',
+      pointerForward: 'relative',
+      pointerScale: 1,
+      pointerScaleY: 0.5,
+      pointerChunkMickeys: 120,
+      pointerFlushMs: 150,
+    });
   });
 
   it('is a curated id, not Search\'s, so the library row is stable', async () => {
@@ -142,11 +156,12 @@ describe('busytown-1993 (Recommended)', () => {
     expect(search!.id).toBe('ia-msdos-richard-scarrys-busytown-1993');
   });
 
-  it('is honest about where it stands: C3, boots, no clicks yet', () => {
-    expect(curated.compat.level).toBe('C3');
-    expect(curated.compat.saves).toBe('unknown'); // no save file exists in either image yet proven
-    expect(curated.compat.summary.toLowerCase()).toMatch(/starts/);
-    expect(curated.compat.summary.toLowerCase()).toMatch(/click/);
+  it('is honest about where it stands: C4 on the relative wire, and no save system', () => {
+    expect(curated.compat.level).toBe('C4');
+    // ADR 0023 measured that this title writes nothing to its own disc, so "Keep
+    // going" can only ever re-boot it to the town map.
+    expect(curated.compat.saves).toBe('none');
+    expect(curated.compat.summary.toLowerCase()).toMatch(/play/);
     expect(curated.year).toBe(1993); // the item's own title carries no year
   });
 });

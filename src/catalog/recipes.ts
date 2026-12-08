@@ -205,8 +205,8 @@ export const recipes: Recipe[] = [
     // "mounts the disc and runs BUSYCD.BAT for the generic Search recipe"). Writing the
     // resolved mounts into this recipe instead would duplicate the builder's job and go
     // stale; it is also what was measured to reach the town map (C3).
-    // compat copied from research/compatibility/busytown-1993.json: boots to the map, and
-    // every click probe at the town locations changed 0-1 % of the screen — no C4 yet.
+    // compat copied from research/compatibility/busytown-1993.json: C4 on the wire
+    // below, and C5 is unreachable because the title writes no save file.
     id: 'busytown-1993',
     title: 'Richard Scarry\'s Busytown',
     edition:
@@ -227,12 +227,25 @@ export const recipes: Recipe[] = [
     build: {
       mounts: [{ drive: 'C', source: 'Richard_Scarrys_Busytown_1993.zip' }],
       start: 'Busytown/IAFIX.BAT',
+      // ADR 0023: this title consumes motion-then-press. The shipped absolute tap
+      // measured 0.38 % of the picture and a button press with no motion before it
+      // 0.34 % (spikes/busytown-core runs 143, 144); the same relative walk on the
+      // plain `dosbox` core stays flat at 0.34 % because that core reports no mickey
+      // delta (run 145). On `dosboxX` it opens the doctor's surgery, 94.76-94.96 %
+      // against an idle of 0.49 % (runs 141, 142, 147, 148). The ratio is load-bearing:
+      // ADR 0018's default `pointerScale: 2` opens THE HARBOUR instead (run 146).
+      backend: 'dosboxX',
+      pointerForward: 'relative',
+      pointerScale: 1,
+      pointerScaleY: 0.5,
+      pointerChunkMickeys: 120,
+      pointerFlushMs: 150,
     },
     coverFrom: 'msdos_Richard_Scarrys_Busytown_1993',
     compat: {
-      level: 'C3',
-      saves: 'unknown',
-      summary: 'Starts; clicking not working yet',
+      level: 'C4',
+      saves: 'none',
+      summary: "Plays; a tap answers on the town map and the room's EXIT board brings it back; it writes no save, so \"Keep going\" is a re-boot",
     },
   },
   {

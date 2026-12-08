@@ -174,3 +174,34 @@ node spikes/busytown-core/run.mjs --port 8763 --phase abs   --bundle game --back
 node spikes/busytown-core/run.mjs --port 8763 --phase press --bundle game --backend dosboxX --shot 144
 node spikes/busytown-core/run.mjs --port 8763 --phase rel   --bundle game --backend dosbox  --px 640,480 --sx 1 --sy 0.5 --shot 145
 ```
+
+## 5. Shipped and measured through the app (busytown-ship, 2026-12-08) — §2's two open questions
+
+The four keys in §4 are on the recipe and were measured through the app (production build,
+`node server/serve.mjs --port 8765 --dir dist`, one fresh profile, trusted Playwright taps
+move → press → 450 ms → release through the runtime's own `attachPointerInput`, clip = the canvas box,
+brightest of four grabs, twelve row bands). The map settled through the app on the CD mount at
+mean 140.7 / warm 9.79 / green 14.12 / blue 34.46, idle 0.42-0.62 %; one tap at (0.5,0.5) opened the
+doctor's surgery at 94.91 % / 12 bands (screen 172); a tap inside it at (0.3,0.62) moved 12.04 % / 7
+bands; install to approved took 40.2 s. ADR 0023 carries the table. The two things §2 left open:
+
+* **The board is at picture (0.914, 0.820)**, measured off the guest's own 640×480 picture
+  (`141-after.png`: white sign box x 550-611, y 384-403) and re-measured off the app's canvas clip
+  (`172-round-place-0.5-0.5.png`: box x 1041-1122, y 640-672 of a 1066×800 canvas). §2's follow-up
+  taps (`--then 0.45:0.62;0.86:0.90`) and the compat file's "roughly (0.856,0.879)" both land on the
+  sign's post and the ground, 30-40 px left and below it. Through the app, tapping the measured centre
+  put the town map back: 97.28-97.29 % of the picture, 12/12 row bands, fingerprint
+  mean 140.9 / warm 9.79 / green 14.12 / blue 34.62 (`docs/screenshots/busytown-1993/190`, `192`).
+* **The scale is not the problem near the edges, and `/1Ah` is not the mickey law on our path.**
+  Busytown sets a `/1Ah` sensitivity of BX=CX=30 (`spikes/busytown-int33log`), and
+  `Mouse_SetSensitivity:723` makes that `(29²)/3600 + 1/3 = 0.5669`, which `Mouse_CursorMoved:579`
+  ought to multiply every relative delta by — which would make one mickey ~0.57 px and would predict
+  a right-edge tap stopping mid-picture. One boot, one session, the same anchor+walk+press wire:
+  `--sx 0.567 --sy 1.133` → **0.49 %** changed, nothing opened (idle 0.24 %); `--sx 1 --sy 0.5` in the
+  same session → **94.82 %**, the surgery. So §4's ratio is the calibration that ships (ADR 0023), and
+  the sensitivity scalar is not on the path `sendMouseRelativeMotion` drives.
+* **Why the app's first tap does nothing and this player's first tap opens a room**: the app's pointer
+  plumbing sends `wc-mouse-sync`, which re-arms `mickeySync()`, and `getRelMickey` then returns an
+  explicit *zero* mickey delta for the next three calls (L186-201). Measured: the first tap into a
+  fresh screen moved 1.41-4.42 % and a later tap at the same point moved 92.28-97.29 %. Whoever fixes
+  this fixes it in `src/runtime/jsdos.ts` (warm or double the first anchor+walk), not in the recipe.
