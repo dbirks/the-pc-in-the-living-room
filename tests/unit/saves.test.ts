@@ -142,6 +142,22 @@ async function installGame(id: string): Promise<void> {
 }
 
 describe('export / import', () => {
+  it('keeps a native marker as the newest generation but leaves it out of the export', async () => {
+    await installGame('msb3');
+    clock += 1_000;
+    await addSave('msb3', 'fs', blob('msb3 save one'));
+    clock += 1_000;
+    // js-dos' own copy holds the progress (too large to duplicate): an empty marker with a thumbnail.
+    await addSave('msb3', 'native', new Blob([]), blob('thumb-native'));
+    expect((await latestSave('msb3'))?.kind).toBe('native');
+
+    const archive = await exportAllSaves();
+    await deleteSaves('msb3');
+    const result = await importSaves(archive);
+    expect(result.imported).toBe(1);
+    expect((await listSaves('msb3')).map((save) => save.kind)).toEqual(['fs']);
+  });
+
   it('round-trips every generation into one blob', async () => {
     await installGame('msb3');
     await installGame('math-blaster');

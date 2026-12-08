@@ -52,9 +52,10 @@ const RELOAD_FLAG = 'retro-learning-sw-reload';
 const SAVE_DEADLINE_MS = 45_000;
 
 /**
- * Largest changes ZIP we copy into our own save table. js-dos keeps its native
- * copy either way, so "Keep going" still works; this only bounds what the
- * parent's export carries.
+ * Largest changes ZIP we copy into our own save table. Above it only a `native`
+ * marker generation is written (thumbnail, empty payload): js-dos keeps the real
+ * progress in its own OPFS copy, so "Keep going" still works, but the parent's
+ * export cannot carry that game's progress.
  */
 const SAVE_COPY_LIMIT = 16 * 1024 * 1024;
 
@@ -903,14 +904,16 @@ class JsdosGame implements RunningGame {
       deadline.cancel();
     }
     if (changes === null || changes.byteLength === 0) return null;
+    const thumb = await this.screenshot();
     if (changes.byteLength > SAVE_COPY_LIMIT) {
-      void logEvent('warn', 'js-dos: save is too large to copy into the save table', {
+      // js-dos keeps the progress natively either way; record a marker generation so
+      // the child still gets "Keep going" (math-blaster-6-9: a 78.6 MB diff).
+      void logEvent('info', 'js-dos: save kept in the game\'s own storage (too large to copy for backup)', {
         gameId: this.gameId,
         detail: `${(changes.byteLength / 1048576).toFixed(1)} MB (limit ${SAVE_COPY_LIMIT / 1048576} MB)`,
       });
-      return null;
+      return await addSave(this.gameId, 'native', new Blob([]), thumb ?? undefined);
     }
-    const thumb = await this.screenshot();
     const blob = new Blob([changes as unknown as ArrayBuffer], { type: 'application/zip' });
     return await addSave(this.gameId, 'fs', blob, thumb ?? undefined);
   }
@@ -981,7 +984,7 @@ async function start(options: StartOptions): Promise<RunningGame> {
   onProgress?.(0.15);
 
   // Only replay our own generation when js-dos has nothing of its own.
-  if (restore !== undefined && (await hasNativeChanges(url)) === false) {
+  if (restore !== undefined && restore.kind === 'fs' && (await hasNativeChanges(url)) === false) {
     try {
       const file = await readSave(restore);
       await putNativeChanges(url, new Uint8Array(await file.arrayBuffer()));

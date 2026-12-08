@@ -237,14 +237,14 @@ function GameSaves({
                   {formatDate(save.createdAt)}
                   {index === 0 ? <span className="admin__sub"> (current)</span> : null}
                 </td>
-                <td className="admin__sub">{save.kind}</td>
-                <td className="admin__num">{formatSize(sizes[save.createdAt])}</td>
+                <td className="admin__sub">{save.kind === 'native' ? 'kept by the game (too big for backups)' : save.kind}</td>
+                <td className="admin__num">{save.kind === 'native' ? '—' : formatSize(sizes[save.createdAt])}</td>
                 <td>
                   <button
                     type="button"
                     className="admin__button admin__button--sm"
                     data-testid={`saves-restore-${game.id}-${save.createdAt}`}
-                    disabled={busy || index === 0}
+                    disabled={busy || index === 0 || save.kind === 'native'}
                     onClick={() => void restore(save)}
                   >
                     Restore

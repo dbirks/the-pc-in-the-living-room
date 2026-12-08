@@ -221,6 +221,7 @@ export async function exportAllSaves(): Promise<Blob> {
   let cursor = 0;
 
   for (const row of rows) {
+    if (row.kind === 'native') continue; // a marker: the progress is in js-dos' own storage
     let bytes: ArrayBuffer;
     try {
       bytes = await (await opfs.readFile(row.opfsPath)).arrayBuffer();

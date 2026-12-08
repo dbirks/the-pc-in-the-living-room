@@ -19,7 +19,13 @@ export type InstallState =
   | 'error'
   | 'paused';
 
-export type SaveKind = 'fs' | 'snapshot';
+/**
+ * `fs` = a js-dos changes ZIP we copied; `snapshot` = an emulator state image;
+ * `native` = a marker only: the progress lives in js-dos' own OPFS copy because the
+ * changes ZIP was too large to duplicate (its payload is empty, it is never replayed
+ * and never exported). It exists so the child still gets "Keep going".
+ */
+export type SaveKind = 'fs' | 'snapshot' | 'native';
 
 export type LogLevel = 'info' | 'warn' | 'error';
 

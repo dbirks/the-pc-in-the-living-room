@@ -110,6 +110,24 @@ export interface PlayScreenProps {
   idleMenuMs?: number;
 }
 
+/**
+ * Back to the shelf in a *fresh document*. A second emulator session in the same
+ * page is what ADR 0014 fought ("Keep going" stays black): the wake/settle fix
+ * cut it down, but e2e/play-dos still measured a black second session in about
+ * one run of four (2026-12-08, reproduced on the commit before any of that day's
+ * changes). A full load of `/` costs nothing the child can see — the service
+ * worker serves the shell from its cache, online or off — and every game then
+ * starts in a page no earlier emulator has touched. Under jsdom (unit tests)
+ * there is no navigation, so the router is used there.
+ */
+function leaveToShelf(navigate: (to: string) => void): void {
+  if (typeof navigator !== 'undefined' && navigator.userAgent.includes('jsdom')) {
+    navigate('/');
+    return;
+  }
+  window.location.replace('/');
+}
+
 export default function PlayScreen({ idleMenuMs = IDLE_MENU_MS }: PlayScreenProps = {}) {
   const params = useParams<{ gameId: string }>();
   const gameId = params.gameId ?? '';
@@ -231,7 +249,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     clearLoadingTimers();
     await stopAndRelease();
     containerRef.current?.replaceChildren();
-    navigate('/');
+    leaveToShelf(navigate);
   }, [clearLoadingTimers, navigate, stopAndRelease]);
 
   /** Home from the menu: save, stop, release, leave. Never twice. */
@@ -250,7 +268,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
       }
     }
     await stopAndRelease();
-    navigate('/');
+    leaveToShelf(navigate);
   }, [clearLoadingTimers, gameId, goPhase, navigate, stopAndRelease]);
 
   const launch = useCallback(
@@ -647,7 +665,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   };
 
   if (phase === 'trouble') {
-    return <Trouble onHome={() => navigate('/')} />;
+    return <Trouble onHome={() => leaveToShelf(navigate)} />;
   }
 
   if (phase === 'choose' && game !== null && save !== null) {
