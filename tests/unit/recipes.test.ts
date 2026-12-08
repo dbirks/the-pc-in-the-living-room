@@ -110,6 +110,14 @@ describe('curated recipes: shape', () => {
   });
 });
 
+describe('the parent-facing summary', () => {
+  it('is one short plain sentence on every curated card (the detail lives in research/compatibility)', () => {
+    for (const recipe of recipes) {
+      expect(recipe.compat.summary.length, `${recipe.id} summary is ${recipe.compat.summary.length} chars`).toBeLessThanOrEqual(130);
+    }
+  });
+});
+
 describe('busytown-1993 (Recommended)', () => {
   const curated = recipe('busytown-1993');
 

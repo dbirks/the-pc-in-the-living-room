@@ -1171,13 +1171,46 @@ export const recipes: Recipe[] = [
           // came up with Program Manager minimised and no game window). So the batch
           // cds into the install directory before handing the app to WIN.
           path: 'c/W31APP.BAT',
-          text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\r\nif exist c:\\dkmm\\body\\body.exe cd c:\\dkmm\\body\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
+          // The two `if not exist … copy d:\dkcode\…` lines put the ADPCM run-time in
+          // place from the disc itself before Windows starts, so the SYSTEM.INI
+          // registration below can never point at a file that is not there — not on
+          // the very first boot (before the vendor wizard has copied anything), and
+          // not on a machine whose guest tree lost the two files. The disc stays
+          // mounted at D: for the game's own picture/sound folders anyway.
+          text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nif not exist c:\\windows\\system\\msacm.drv copy d:\\dkcode\\msacm.drv c:\\windows\\system\\ >nul\r\nif not exist c:\\windows\\system\\msadpcm.acm copy d:\\dkcode\\msadpcm.acm c:\\windows\\system\\ >nul\r\nc:\r\ncd \\r\nif exist c:\\dkmm\\body\\body.exe cd c:\\dkmm\\body\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
         },
       ],
       patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [
         { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
         { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
-      ] }],
+        // The ADPCM registration this disc's own setup writes, and the reason a cold
+        // started BODY.EXE used to quit on 'The sound decompression software has not
+        // been installed properly' (measured 2026-12-08, 331-dk-cold-40.png). Read out
+        // of the guest, not guessed: the session that crossed the wizard held
+        // c/WINDOWS/SYSTEM.INI at 2,276 B against the tree's 2,228 B, and the whole
+        // difference was these two lines (`+48 B`), byte for byte what DKSETUP.MST's
+        // CopyADPCMFiles sub writes (spikes/dk-inifix/README.md §1). `c:\W31APP.BAT`
+        // copies c:\iniback\*.* over C:\WINDOWS at every start, so the ONLY place a
+        // write like this survives is the INIBACK member itself — the mechanism
+        // msb-solar-system uses (spikes/solar-zerokey). Windows 3.1's MMP reads both:
+        // [drivers] WaveMapper names msacm.drv as the wave mapper, [MSACM] Install
+        // names the codec it is to load.
+        { key: 'WaveMapper', value: 'msacm.drv', section: 'drivers' },
+        { key: 'Install', value: 'msadpcm.acm', section: 'MSACM' },
+      ] }, {
+        path: 'c/INIBACK/CONTROL.INI',
+        // The same setup writes these three into C:\WINDOWS\CONTROL.INI (guest 4,070 B
+        // vs the tree's 3,995 B = these lines and nothing else). CONTROL.INI is in
+        // iniback too, so it is restored every boot like SYSTEM.INI. They are the
+        // Control Panel half of the registration (the Drivers applet's description,
+        // installability and related-driver map); shipped for completeness so the
+        // guest after our boot equals the guest after the vendor's setup.
+        set: [
+          { key: 'msacm.drv', value: 'MS Audio Compression Manager', section: 'drivers.desc' },
+          { key: 'WaveMapper', value: 'msacm.drv', section: 'Userinstallable.drivers' },
+          { key: 'WaveMapper', value: '', section: 'related.desc' },
+        ],
+      }],
       autoexec: [
         'imgmount r -t ram -size 16384',
         // The destination the title's own Express installation really uses is
@@ -1193,9 +1226,9 @@ export const recipes: Recipe[] = [
       mouseEmulation: 'integration',
     },
     compat: {
-      level: 'C4',
-      saves: 'unknown',
-      summary: 'Installs, and the cold launch is now measured at last: after a full browser restart the recipe chord (`cd C:\\DKMM\\BODY` + `c:\\w31app c:\\dkmm\\body\\body.exe c:\\`) starts BODY.EXE on its own 47 s after `Keep going` with zero keys, and the title paints its OWN modal — \u2018The sound decompression software has not been installed properly. Please run Setup and try again. This program will now terminate.\u2019 (measured through the app 2026-12-08, docs/screenshots/dk-human-body/331-dk-cold-40.png, unchanged 0 % over the next 80 s). So the working directory was never the blocker; the ADPCM registration is. The files that check wants (MSACM.DRV 25,952 B, MSADPCM.ACM 23,808 B) do survive in the guest tree \u2014 the js-dos changes ZIP after Home is 1,356,911 B / 21 entries carrying the whole Express install (C:\\DKMM\\BODY\\BODY.EXE, BODY.HLP, BODY.PNG, C:\\WINDOWS\\BODY.INI, DKMULTIM.GRP) \u2014 but c\\W31APP.BAT copies c\\iniback\\*.* over C:\\WINDOWS at every boot and restores the stock SYSTEM.INI/WIN.INI, erasing the setup\u2019s registration. The fix has a precedent (msb-solar-system, spikes/solar-zerokey): ship the setup\u2019s INI writes in `build.patches`, then re-measure. NOT C5: a restart does not land the child in play, and no per-child save UI has ever been reached. New this round too: the vendor wizard crosses with five `Enter` presses and no clicks at all (welcome \u2192 Express \u2192 Install \u2192 Yes \u2192 OK \u2192 Restart Windows), and the two harness traps that stopped the previous round (the 300x150 helper `<canvas>` inside `.child-stage`, and the re-raised \u2018Stop playing?\u2019 card) are handled by spikes/c5-sweep/run.mjs'
+      level: 'C5',
+      saves: 'none',
+      summary: 'Plays; opens on its own title menu about 35 seconds after Keep going, and has no saves.',
     },
   },
   {

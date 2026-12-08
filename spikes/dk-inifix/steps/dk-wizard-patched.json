@@ -1,0 +1,83 @@
+[
+ {
+  "wait": 45000
+ },
+ {
+  "shot": "360-dk-welcome",
+  "measure": true,
+  "desc": "fresh install, first boot: the disc's setup welcome page"
+ },
+ {
+  "key": "Enter",
+  "desc": "Continue"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "361-dk-choice",
+  "desc": "the Express/Custom choice page"
+ },
+ {
+  "changed": [
+   "360-dk-welcome",
+   "361-dk-choice"
+  ],
+  "min": 1.0
+ },
+ {
+  "key": "Enter",
+  "desc": "Install, Express pre-selected"
+ },
+ {
+  "wait": 45000
+ },
+ {
+  "shot": "362-dk-installing",
+  "desc": "45 s after Install: copying, or the Install System Software prompt"
+ },
+ {
+  "key": "Enter",
+  "desc": "Yes to 'Okay to install new system software?'"
+ },
+ {
+  "wait": 30000
+ },
+ {
+  "shot": "363-dk-after-yes",
+  "desc": "30 s after the system-software prompt"
+ },
+ {
+  "key": "Enter",
+  "desc": "OK on 'The Ultimate Human Body Setup is complete'"
+ },
+ {
+  "wait": 25000
+ },
+ {
+  "shot": "364-dk-complete",
+  "desc": "the setup-complete page"
+ },
+ {
+  "key": "Enter",
+  "desc": "Restart Windows"
+ },
+ {
+  "wait": 60000
+ },
+ {
+  "shot": "365-dk-after-restart",
+  "desc": "60 s after Restart Windows: Program Manager with the DK Multimedia group"
+ },
+ {
+  "wait": 30000
+ },
+ {
+  "shot": "366-dk-group",
+  "desc": "90 s after Restart Windows"
+ },
+ {
+  "home": true,
+  "desc": "Home: write the filesystem save from Program Manager (the post-setup state to diff)"
+ }
+]

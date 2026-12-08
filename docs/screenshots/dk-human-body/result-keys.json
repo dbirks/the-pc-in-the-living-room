@@ -1,0 +1,54 @@
+{
+  "game": "dk-human-body",
+  "phase": "keys",
+  "at": "2026-12-08T15:33:11.030Z",
+  "steps": [
+    "changed 390-dk-cold2-30→391-dk-cold2-50: 0%"
+  ],
+  "shots": [
+    {
+      "name": "390-dk-cold2-30",
+      "desc": "30 s after the SECOND cold Keep going, zero keys",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/390-dk-cold2-30.png",
+      "secs": 35,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
+    },
+    {
+      "name": "391-dk-cold2-50",
+      "desc": "50 s after the second cold Keep going",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/391-dk-cold2-50.png",
+      "secs": 56,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
+    },
+    {
+      "name": "keys-end",
+      "desc": "where the session ended",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/keys-end.png",
+      "secs": 56,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "ready overlay: keep-going",
+    "ready overlay: keep-going; keys pressed = 0; clicks = 0; pause cards = 0"
+  ],
+  "tapAt": "2026-12-08T15:33:13.007Z",
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

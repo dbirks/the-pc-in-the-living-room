@@ -1,0 +1,17 @@
+[
+  {"wait": 30000},
+  {"shot": "380-dk-cold-menu", "desc": "30 s after Keep going, zero keys: the title's own main menu"},
+  {"box": "380-dk-cold-menu"},
+  {"shot": "381-dk-idle-a", "desc": "idle control A"},
+  {"wait": 10000},
+  {"shot": "382-dk-idle-b", "desc": "idle control B, 10 s later, nothing pressed"},
+  {"changed": ["381-dk-idle-a", "382-dk-idle-b"]},
+  {"click": [507, 300], "desc": "BODY SYSTEMS panel, guest (507,300)"},
+  {"wait": 8000},
+  {"shot": "383-dk-page", "desc": "8 s after the click"},
+  {"changed": ["382-dk-idle-b", "383-dk-page"]},
+  {"wait": 12000},
+  {"shot": "384-dk-page-settled", "desc": "20 s after the click: a page, or an animation frame"},
+  {"changed": ["383-dk-page", "384-dk-page-settled"]},
+  {"home": true, "desc": "Home: write the filesystem save from inside the title"}
+]

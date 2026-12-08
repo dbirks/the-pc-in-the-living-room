@@ -1,0 +1,49 @@
+=== c/INIBACK/SYSTEM.INI (stock 2228 B) vs c/WINDOWS/SYSTEM.INI after the vendor wizard (2276 B)
+--- 
++++ 
+@@ -8,3 +8,3 @@
+ shell=progman.exe
+-mouse.drv=mouse.drv
++mouse.drv=dboxmpi.drv
+ network.drv=
+@@ -70,3 +70,3 @@
+ FileSysChange=off
+-PagingFile=D:\WINDOWS\WIN386.SWP
++PagingFile=R:\WIN386.SWP
+ MaxPagingFileSize=61440
+@@ -92,2 +92,3 @@
+ Mixer=sb16snd.drv
++WaveMapper=msacm.drv
+ 
+@@ -125 +126,4 @@
+ disablewarning=true
++
++[MSACM]
++Install=msadpcm.acm
+
+=== c/INIBACK/WIN.INI (stock 4004 B) vs c/WINDOWS/WIN.INI after the vendor wizard (4004 B)
+
+=== c/INIBACK/CONTROL.INI (stock 3995 B) vs c/WINDOWS/CONTROL.INI after the vendor wizard (4070 B)
+--- 
++++ 
+@@ -75,2 +75,3 @@
+ sb16snd.drv=Creative SB16 Wave/Aux/Mixer/MidiPort
++msacm.drv=MS Audio Compression Manager
+ 
+@@ -80,2 +81,3 @@
+ Wave=sb16snd.drv
++WaveMapper=msacm.drv
+ 
+@@ -85,2 +87,3 @@
+ Wave=
++WaveMapper=
+ 
+
+;;; freshly built bundle: ;;; games/dk-human-body/bundle/game.jsdos (285893390 B, 95 entries) :: c/iniback/SYSTEM.INI 2276 B
+    WaveMapper=msacm.drv
+    [MSACM]
+
+;;; freshly built bundle: ;;; games/dk-human-body/bundle/game.jsdos (285893390 B, 95 entries) :: c/iniback/CONTROL.INI 4070 B
+    msacm.drv=MS Audio Compression Manager
+    WaveMapper=msacm.drv
+    WaveMapper=

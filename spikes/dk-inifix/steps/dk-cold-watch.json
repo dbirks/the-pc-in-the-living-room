@@ -1,0 +1,15 @@
+[
+  {"wait": 25000},
+  {"shot": "370-dk-cold-25", "desc": "25 s after the Keep going click"},
+  {"wait": 20000},
+  {"shot": "371-dk-cold-45", "measure": true, "desc": "45 s after Keep going: where the last round got the termination modal"},
+  {"changed": ["370-dk-cold-25", "371-dk-cold-45"]},
+  {"wait": 20000},
+  {"shot": "372-dk-cold-65", "desc": "65 s after Keep going"},
+  {"changed": ["371-dk-cold-45", "372-dk-cold-65"]},
+  {"wait": 30000},
+  {"shot": "373-dk-cold-95", "desc": "95 s after Keep going: idle control A"},
+  {"wait": 15000},
+  {"shot": "374-dk-cold-110", "desc": "110 s after Keep going: idle control B, nothing pressed"},
+  {"changed": ["373-dk-cold-95", "374-dk-cold-110"]}
+]

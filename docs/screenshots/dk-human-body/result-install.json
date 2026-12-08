@@ -1,16 +1,18 @@
 {
   "game": "dk-human-body",
   "phase": "install",
-  "at": "2026-12-08T13:24:54.188Z",
+  "at": "2026-12-08T15:08:15.656Z",
   "steps": [],
   "shots": [],
-  "errors": [],
+  "errors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ],
   "pageerrors": [],
   "install": {
-    "retries": 0,
+    "retries": 2,
     "done": true,
     "card": "Ready!Show to kidsUntil you press this, the child’s shelf stays empty.Test playBack to library",
-    "seconds": 300
+    "seconds": 265
   },
   "notes": [
     "storage persist: {\"before\":false,\"granted\":false,\"after\":false}",

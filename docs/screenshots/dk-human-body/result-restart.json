@@ -1,63 +1,62 @@
 {
   "game": "dk-human-body",
   "phase": "restart",
-  "at": "2026-12-08T13:37:37.441Z",
+  "at": "2026-12-08T15:28:56.372Z",
   "steps": [
-    "changed 330-dk-cold-20→331-dk-cold-40: 0%",
-    "changed 331-dk-cold-40→332-dk-cold-60: 0%",
-    "changed 332-dk-cold-60→333-dk-cold-90: 0%",
-    "changed 333-dk-cold-90→334-dk-cold-120: 0%"
+    "changed 370-dk-cold-25→371-dk-cold-45: 0%",
+    "changed 371-dk-cold-45→372-dk-cold-65: 0%",
+    "changed 373-dk-cold-95→374-dk-cold-110: 0%"
   ],
   "shots": [
     {
-      "name": "330-dk-cold-20",
-      "desc": "20 s after the Keep going click",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/330-dk-cold-20.png",
-      "secs": 27,
-      "bytes": 12052,
-      "colors": 21,
-      "mean": 165.3,
-      "white": 14.9
+      "name": "370-dk-cold-25",
+      "desc": "25 s after the Keep going click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/370-dk-cold-25.png",
+      "secs": 31,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
     },
     {
-      "name": "331-dk-cold-40",
-      "desc": "40 s after the Keep going click",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/331-dk-cold-40.png",
-      "secs": 47,
-      "bytes": 12052,
-      "colors": 21,
-      "mean": 165.3,
-      "white": 14.9
+      "name": "371-dk-cold-45",
+      "desc": "45 s after Keep going: where the last round got the termination modal",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/371-dk-cold-45.png",
+      "secs": 51,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
     },
     {
-      "name": "332-dk-cold-60",
-      "desc": "60 s after the Keep going click",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/332-dk-cold-60.png",
-      "secs": 67,
-      "bytes": 12052,
-      "colors": 21,
-      "mean": 165.3,
-      "white": 14.9
+      "name": "372-dk-cold-65",
+      "desc": "65 s after Keep going",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/372-dk-cold-65.png",
+      "secs": 71,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
     },
     {
-      "name": "333-dk-cold-90",
-      "desc": "90 s after the Keep going click",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/333-dk-cold-90.png",
-      "secs": 97,
-      "bytes": 12052,
-      "colors": 21,
-      "mean": 165.3,
-      "white": 14.9
+      "name": "373-dk-cold-95",
+      "desc": "95 s after Keep going: idle control A",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/373-dk-cold-95.png",
+      "secs": 101,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
     },
     {
-      "name": "334-dk-cold-120",
-      "desc": "120 s after the Keep going click",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/334-dk-cold-120.png",
-      "secs": 127,
-      "bytes": 12052,
-      "colors": 21,
-      "mean": 165.3,
-      "white": 14.9
+      "name": "374-dk-cold-110",
+      "desc": "110 s after Keep going: idle control B, nothing pressed",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/374-dk-cold-110.png",
+      "secs": 116,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
     }
   ],
   "errors": [],
@@ -68,7 +67,7 @@
   ],
   "failure": "Error: 107-copying and 108-copying-later differ by only 0%",
   "traps": 0,
-  "tapAt": "2026-12-08T13:37:39.410Z",
+  "tapAt": "2026-12-08T15:28:58.387Z",
   "counters": {
     "keys": 0,
     "clicks": 0,

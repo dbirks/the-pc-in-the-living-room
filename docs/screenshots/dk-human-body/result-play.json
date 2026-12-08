@@ -1,99 +1,78 @@
 {
   "game": "dk-human-body",
   "phase": "play",
-  "at": "2026-12-08T13:30:28.865Z",
+  "at": "2026-12-08T15:31:49.002Z",
   "steps": [
-    "key Enter",
-    "changed 320-dk-welcome→321-dk-choice: 5.77%",
-    "key Enter",
-    "key Enter",
-    "key Enter",
-    "key Enter"
+    "changed 381-dk-idle-a→382-dk-idle-b: 0%",
+    "click 507,300 → page 951,499 (BODY SYSTEMS panel, guest (507,300))",
+    "changed 382-dk-idle-b→383-dk-page: 27.37%",
+    "changed 383-dk-page→384-dk-page-settled: 0%"
   ],
   "shots": [
     {
-      "name": "320-dk-welcome",
-      "desc": "fresh install, first boot: the disc's setup welcome page",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/320-dk-welcome.png",
-      "secs": 110,
-      "bytes": 27285,
-      "colors": 25,
-      "mean": 103.5,
-      "white": 22.8
+      "name": "380-dk-cold-menu",
+      "desc": "30 s after Keep going, zero keys: the title's own main menu",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/380-dk-cold-menu.png",
+      "secs": 35,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
     },
     {
-      "name": "321-dk-choice",
-      "desc": "the Express/Custom choice page",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/321-dk-choice.png",
-      "secs": 126,
-      "bytes": 27614,
-      "colors": 25,
-      "mean": 96.6,
-      "white": 18.7
+      "name": "381-dk-idle-a",
+      "desc": "idle control A",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/381-dk-idle-a.png",
+      "secs": 35,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
     },
     {
-      "name": "322-dk-installing",
-      "desc": "45 s after Install: copying, or the Install System Software prompt",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/322-dk-installing.png",
-      "secs": 171,
-      "bytes": 21210,
-      "colors": 20,
-      "mean": 95.6,
-      "white": 18.7
+      "name": "382-dk-idle-b",
+      "desc": "idle control B, 10 s later, nothing pressed",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/382-dk-idle-b.png",
+      "secs": 45,
+      "bytes": 159871,
+      "colors": 131,
+      "mean": 189,
+      "white": 55.6
     },
     {
-      "name": "323-dk-after-yes",
-      "desc": "30 s after the system-software prompt",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/323-dk-after-yes.png",
-      "secs": 201,
-      "bytes": 24165,
-      "colors": 20,
-      "mean": 95.7,
-      "white": 16.7
+      "name": "383-dk-page",
+      "desc": "8 s after the click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/383-dk-page.png",
+      "secs": 54,
+      "bytes": 137449,
+      "colors": 177,
+      "mean": 191.3,
+      "white": 62.8
     },
     {
-      "name": "324-dk-complete",
-      "desc": "the setup-complete page",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/324-dk-complete.png",
-      "secs": 226,
-      "bytes": 25659,
-      "colors": 18,
-      "mean": 141.9,
-      "white": 39.3
-    },
-    {
-      "name": "325-dk-after-restart",
-      "desc": "60 s after Restart Windows: Program Manager with the DK Multimedia group",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/325-dk-after-restart.png",
-      "secs": 286,
-      "bytes": 12201,
-      "colors": 22,
-      "mean": 184.1,
-      "white": 59.1
-    },
-    {
-      "name": "326-dk-group",
-      "desc": "90 s after Restart Windows",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/326-dk-group.png",
-      "secs": 316,
-      "bytes": 12201,
-      "colors": 22,
-      "mean": 184.1,
-      "white": 59.1
+      "name": "384-dk-page-settled",
+      "desc": "20 s after the click: a page, or an animation frame",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/dk-human-body/384-dk-page-settled.png",
+      "secs": 66,
+      "bytes": 137449,
+      "colors": 177,
+      "mean": 191.3,
+      "white": 62.8
     }
   ],
   "errors": [],
   "pageerrors": [],
   "install": null,
   "notes": [
-    "ready overlay: none"
+    "ready overlay: keep-going",
+    "picture box from 380-dk-cold-menu: left=110 top=2 scale=1.658"
   ],
-  "failure": "Error: 175-dk-after-install and 176-dk-after-install-later differ by only 0%",
+  "failure": "WATCHDOG: phase play made no progress for 6 min",
   "traps": 0,
-  "tapAt": "2026-12-08T13:30:30.858Z",
+  "tapAt": "2026-12-08T15:31:50.995Z",
   "counters": {
-    "keys": 5,
-    "clicks": 0,
+    "keys": 0,
+    "clicks": 1,
     "pauseCards": 0
   }
 }
