@@ -479,7 +479,35 @@ export const recipes: Recipe[] = [
     //
     // DATA-ONLY, AND THE TITLE USED TO REFUSE IT. The retail disc is mixed-mode:
     // TRACK 01 MODE1/2352 + seven Redbook AUDIO tracks (the cue was re-read). The
-    // first boot through the app answered with the disc's own "Error" dialog — "CD
+    // MIXED-MODE DUMP WAS TRIED IN FULL ON 2026-12-08 AND THE RECIPE IS BACK ON THIS
+    // ISO BECAUSE OF WHAT IT MEASURED (research/compatibility/msb-ocean.json, the
+    // `cd-audio` evidence entry): mounting `magic-school-bus-ocean/MSEO101__01.zip`
+    // (321,422,934 B, sha1 a47c60c5c7d40dcbd8ff67cf34770675c0759410, redump error
+    // count 0, its seven audio tracks live signal — track 2's first 300 k samples
+    // 69.6 % non-zero, peak 16,326 of 32,767) as a folder mount on E: plus
+    // `imgmount d e/MSEO101__01.cue -t cdrom` — no builder change needed, that line
+    // is what `mounts[].iso` already emits for a cue path — gave a 325,134,339 B
+    // bundle, a 253 s install, a Kids Setup that completed off the real disc into
+    // Program Manager, and ZERO `CD Audio Error 26` dialogs on six cold launches
+    // where every round since 2026-12-07 got one at ~36 s. The gate is closed. It is
+    // also worse: ~15-45 s after msbsea takes the screen (its own 720x400 mode, so it
+    // did start) the run dies inside the wasm VM — `RuntimeError: unreachable` in
+    // three runs, `null function` in two, canvas frozen black, no app error banner —
+    // reproduced with the unmodified driver, so not the instrumentation, and not a
+    // Video-for-Windows version regression either (the guest's changes ZIP still
+    // carries this recipe's own 2,349 B SYSTEM.INI / 4,018 B WIN.INI and no
+    // MSVIDEO.DLL, i.e. the disc's installer never replaced what we pack). A title
+    // that aborts the emulator is a worse promise to a family than one that shows a
+    // dialog a parent can click past, so this ISO stays. Retry coordinates, and the
+    // first experiment worth running: the same cue bundle with `[mixer]
+    // nosound=true`, which separates "this DOSBox-X build aborts on CD-DA playback"
+    // from "msbsea aborts on its own launch once the gate passes"; after that,
+    // `machine=svga_t8910` / `vga=6` for that 720x400 mode. Do NOT retry
+    // `mseo-101-01`'s single BIN+CUE: its cue starts TRACK 02 at LBA 131,377 while
+    // its own PVD declares 131,603 sectors of volume space, so that cue would cut
+    // 226 sectors off the data track.
+    //
+    // The first boot through the app answered with the disc's own "Error" dialog — "CD
     // Audio MCI driver not installed or there is no CD present in your CD-ROM
     // drive" — because the guest tree is wrong about itself: its SYSTEM.INI names
     // `CDAudio=mcicda.drv` and its WINDOWS\SYSTEM had no such file. This recipe now
@@ -572,7 +600,7 @@ export const recipes: Recipe[] = [
         // Which executable a completed Kids Setup leaves behind is read off the disc
         // (`MSBOCEAN/MSBSEA.EX_` 196,864 B = the v1.01 engine, `MSBOCEAN/MSBOCEAN.EX_`
         // 4,832 B = a stub, and KB Q147276 puts the media roots under
-        // `C:\MSKids\MSBOcean\System\`). A batch with labels is how that gets tried
+        // `C:\MSKids\MSBOcean\System`). A batch with labels is how that gets tried
         // in order without leaning on DOSBox's line-length or nested-`if` behaviour.
         {
           path: 'c/W31GO.BAT',
@@ -617,13 +645,16 @@ export const recipes: Recipe[] = [
       level: 'C4',
       saves: 'native-fs',
       summary:
-        'Plays with broken sound, and the cold-launch #300 is gone: the Video-for-Windows 1.1 runtime this title '
-        + 'probes at start-up (msvideo/avifile/mciavi + the msvc/cvid/mrle/iv32/yvu9 codecs, member-extracted from '
-        + 'the win31-bloat.zip the recipe already verifies, with the SYSTEM.INI/WIN.INI lines its own VFW\\SETUP.MST '
-        + 'writes) is now in C:\\WINDOWS\\SYSTEM, and after a full browser restart Keep going launches the game to '
-        + 'its "CD Audio Error 26" dialog instead of "Internal error #300 — Use Video for Windows 1.1 or greater" '
-        + '(measured 2026-12-08, docs/screenshots/msb-ocean/120). What still gates it is audio: the data-only ISO '
-        + 'has no Redbook track, and the disc\'s own KWAJ-compressed VfW installer still reports Setup Unexpectedly Failed',
+        'Plays with broken sound; the cold-launch #300 is gone. The Video-for-Windows 1.1 runtime this title probes '
+        + 'at start-up (msvideo/avifile/mciavi + the msvc/cvid/mrle/iv32/yvu9 codecs, member-extracted from the '
+        + 'win31-bloat.zip the recipe already verifies, with the SYSTEM.INI/WIN.INI lines its own VFW\\SETUP.MST writes) '
+        + 'is in C:\\WINDOWS\\SYSTEM, so after a full browser restart Keep going reaches its "CD Audio Error 26" dialog '
+        + 'instead of "Internal error #300" (measured 2026-12-08, shots 120). The data-only ISO has no Redbook track, '
+        + 'and the disc\'s own KWAJ-compressed VfW installer still reports Setup Unexpectedly Failed. The real '
+        + 'mixed-mode dump was mounted through the app the same day and does close that gate (zero Error-26 dialogs in '
+        + 'six cold launches) — but msbsea then aborts the wasm VM black-screened before any scene, so this ISO stays '
+        + 'and the numbers, the retry coordinates and the one experiment worth running next are in '
+        + 'research/compatibility/msb-ocean.json (`cd-audio`), shots 150-261.',
     },
   },
   {

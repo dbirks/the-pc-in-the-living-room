@@ -291,3 +291,67 @@ inconclusive), `empty-fat16-256m.qcow2` (1,080 B from `br.cdn.dos.zone/js-dos/sy
 Run: `cd ~/retro-media/_research/probe && python3 -m http.server 9331 --bind 127.0.0.1 &` then
 `node drive2.mjs "http://127.0.0.1:9331/probe7.html"`. js-dos assets load from jsDelivr, so the probe
 needs network; it is **not** committed and nothing here is app code.
+
+## Round 7 (2026-12-08, cd-audio): msb-ocean mounted off a real mixed-mode dump — the gate closes, the game does not survive it
+
+Task: the recipe's data-only ISO was the last thing standing between this title and CD
+audio, so find a verified cue/bin dump, switch the CD source, install through the app and
+listen. Done, measured through the production build (`node server/serve.mjs --port 8762
+--dir dist`, fresh profile under `~/.cache/rl-work/ocean-audio/`). Full record:
+`research/compatibility/msb-ocean.json`, the `cd-audio` evidence entry. The short version,
+because it is a negative result worth keeping whole:
+
+* **The dump.** `magic-school-bus-ocean/MSEO101__01.zip` (321,422,934 B, sha1
+  `a47c60c5c7d40dcbd8ff67cf34770675c0759410` local = the item's sha1). Its redump sheet
+  (`MSEO101__01 (Redump Standard, Windows).txt`, 1,694 B): error count 0, `TRACK 01
+  MODE1/2352` 131,956 sectors + seven AUDIO tracks, DATA START 150 / DATA END 131,602.
+  Track 1 inflated over HTTP Range carries volume `MSEO101__01`, 131,505 sectors of volume
+  space, root at LBA 20 — the same table as the shipped ISO, so the disc's own
+  `SETUP.EXE`/`MSBOCEAN`/`VFW` folder reads off it.
+* **Rejected: `mseo-101-01`, the single 425 MB BIN+CUE this file has listed since July.**
+  Self-contradictory: its cue starts TRACK 02 AUDIO at 29:13:52 = LBA 131,377 while its PVD
+  declares 131,603 sectors of volume space, so mounting that cue cuts 226 sectors off the
+  data track. Bad dump, not bad reader. (The recipe ships that item's `MSEO.IMG` — the
+  2,048 B/sec, 131,603-sector image, self-consistent — but never its cue.)
+* **The mount needs no builder change.** A cue needs its sibling BINs, so: folder-mount the
+  zip (`mount e e`) and imgmount the cue out of that tree on D: (`imgmount d
+  e/MSEO101__01.cue -t cdrom`) — the Busytown shape, and `mounts[].iso` already emits it for
+  a `.cue` path. Read back out of the bundle the app built: those exact lines, 325,134,339 B,
+  119 entries, the nine disc members verbatim (method 8, so the deflate streams were copied
+  rather than re-framed) and MCICDA.DRV + the fourteen VfW members still at donor sizes.
+  Install 253 s. `pnpm typecheck`/`lint`/`vitest` (462) green before and after.
+* **Setup completed off the real disc** (shots 150→177): Kids Setup → copy → the disc's
+  Video-For-Windows notice → its bundled VfW Setup still dies at Welcome→Continue → and Kids
+  Setup finishes into Program Manager anyway, Microsoft Kids group open.
+* **`CD Audio Error 26` is dead.** Zero appearances across six cold launches, where every
+  round since 2026-12-07 got the dialog at ~36 s. msbsea now switches to its own 720x400
+  mode, i.e. it accepted the disc.
+* **And then the run dies inside the wasm VM.** 15-45 s after the game takes the screen:
+  `RuntimeError: unreachable` (3 runs) / `RuntimeError: null function` (2), canvas frozen
+  black (7 colours, mean 0.6) at 720x400, never repainting for the next 120 s, with **no
+  `play-status` banner and no fatal overlay** — the family sees a black canvas and no
+  explanation. Reproduced with the untouched `spikes/win31/app-play.mjs`, so it is not the
+  instrumentation; and it is not a VfW version regression: the guest's changes ZIP still
+  holds this recipe's patched SYSTEM.INI 2,349 B / WIN.INI 4,018 B and no MSVIDEO.DLL, so
+  the disc's installer never replaced the 1.40 runtime we pack.
+* **Sound was measured, and it proves nothing yet.** `app-play.mjs` has no audio tap, so the
+  run used a scratch copy with ScummVM's `prelude.js` installed as an init script (its
+  master-output AnalyserNode behind a zeroed gain; the new step kinds are `{"audio":label}`
+  and `{"audioMax":true}`). First two post-install cold launches: **peak 0.0908 / rms 0.0160**
+  at 45 s and peak 0.0433 / rms 0.0115 at 60 s — the first audio this title has produced in
+  the app. But the tap cannot separate the CD-DA channel from the Sound Blaster, and 45 s
+  after a cold boot is also when Windows' own startup chord plays. After the trap, 0.0
+  throughout. No CD-audio claim in either direction.
+* **So the shipped source went back to the ISO**, spec byte-identical to HEAD (verified by
+  re-diffing the block and re-installing: 201 s, boots to Kids Setup, no trap). A disc that
+  aborts the emulator is a worse promise to a five-year-old than a dialog a parent can click
+  past. Level stays C4; no licence screen, no player named, no Band.ini SAVE this round, so
+  nothing here supersedes round 5's in-session play.
+* **Next experiment, in order:** (1) the same cue bundle with `[mixer] nosound=true` — that
+  one line separates "this DOSBox-X build aborts on CD-DA playback" from "msbsea aborts on
+  its own launch once the gate passes", and it is cheap; (2) `machine=svga_t8910` / `vga=6` /
+  `output=texture` for the 720x400 mode; (3) whichever source survives, the beach → licence →
+  SAVE → Home → cold Keep going drive that has now been deferred three rounds.
+* Scratch (drivers, steps, the tap, this round's `bundle-conf.txt`) lives in
+  `~/.cache/rl-work/ocean-audio/`; the disc is kept at `~/retro-media/msb-ocean/`
+  (316 MB) with the probe logs in its `cue-probe/`.

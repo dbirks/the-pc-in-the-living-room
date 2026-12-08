@@ -1,0 +1,15 @@
+{
+  "game": "msb-ocean",
+  "phase": "install",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "install": {
+    "done": true,
+    "card": "Ready!Show to kidsUntil you press this, the child’s shelf stays empty.Test playBack to library",
+    "seconds": 253
+  },
+  "notes": [
+    "approved: true"
+  ]
+}

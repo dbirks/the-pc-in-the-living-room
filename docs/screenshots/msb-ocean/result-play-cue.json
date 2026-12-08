@@ -1,0 +1,118 @@
+{
+  "game": "msb-ocean",
+  "phase": "play",
+  "steps": [
+    "{\"wait\":35000}",
+    "{\"shot\":\"170-page1\",\"desc\":\"Kids Setup page 1\"}",
+    "click 446,379 → page 850,632 (Continue)",
+    "{\"click\":[446,379],\"desc\":\"Continue\"}",
+    "{\"wait\":8000}",
+    "{\"shot\":\"171-page2\",\"desc\":\"page 2\"}",
+    "click 446,379 → page 850,632 (Continue)",
+    "{\"click\":[446,379],\"desc\":\"Continue\"}",
+    "{\"wait\":20000}",
+    "{\"shot\":\"172-copying\",\"desc\":\"copy in progress\"}",
+    "{\"wait\":40000}",
+    "{\"shot\":\"173-vfw-notice\",\"desc\":\"the disc's Video For Windows notice\"}",
+    "key Enter",
+    "{\"key\":\"Enter\",\"desc\":\"OK (default button)\"}",
+    "{\"wait\":15000}",
+    "{\"shot\":\"174-vfw-setup\",\"desc\":\"bundled VfW Setup Welcome\"}",
+    "key Enter",
+    "{\"key\":\"Enter\",\"desc\":\"Welcome -> Continue\"}",
+    "{\"wait\":20000}",
+    "{\"shot\":\"175-vfw-fail\",\"desc\":\"the known Setup Failure page\"}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":20000}",
+    "{\"shot\":\"176-after-fail\",\"desc\":\"Kids Setup after the failure\"}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":25000}",
+    "{\"shot\":\"177-endstate\",\"desc\":\"end of the sequence\"}",
+    "audio @177: out peak 0 rms 0 contexts 2 createCalls 0 taps 5",
+    "{\"audio\":\"177\"}",
+    "{\"audioMax\":true}",
+    "{\"home\":true,\"desc\":\"persist the installed tree\"}"
+  ],
+  "shots": [
+    {
+      "name": "170-page1",
+      "desc": "Kids Setup page 1",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/170-page1.png",
+      "bytes": 100459,
+      "colors": 113,
+      "mean": 156.7,
+      "white": 2
+    },
+    {
+      "name": "171-page2",
+      "desc": "page 2",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/171-page2.png",
+      "bytes": 100325,
+      "colors": 113,
+      "mean": 156.3,
+      "white": 2
+    },
+    {
+      "name": "172-copying",
+      "desc": "copy in progress",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/172-copying.png",
+      "bytes": 153361,
+      "colors": 92,
+      "mean": 137.9,
+      "white": 1.9
+    },
+    {
+      "name": "173-vfw-notice",
+      "desc": "the disc's Video For Windows notice",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/173-vfw-notice.png",
+      "bytes": 109638,
+      "colors": 85,
+      "mean": 154.1,
+      "white": 14
+    },
+    {
+      "name": "174-vfw-setup",
+      "desc": "bundled VfW Setup Welcome",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/174-vfw-setup.png",
+      "bytes": 14187,
+      "colors": 14,
+      "mean": 108.3,
+      "white": 22.3
+    },
+    {
+      "name": "175-vfw-fail",
+      "desc": "the known Setup Failure page",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/175-vfw-fail.png",
+      "bytes": 12357,
+      "colors": 14,
+      "mean": 94.6,
+      "white": 15.9
+    },
+    {
+      "name": "176-after-fail",
+      "desc": "Kids Setup after the failure",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/176-after-fail.png",
+      "bytes": 5345,
+      "colors": 8,
+      "mean": 194.4,
+      "white": 0.2
+    },
+    {
+      "name": "177-endstate",
+      "desc": "end of the sequence",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-ocean/177-endstate.png",
+      "bytes": 10052,
+      "colors": 12,
+      "mean": 223.5,
+      "white": 70.9
+    }
+  ],
+  "errors": [],
+  "install": null,
+  "notes": [
+    "audioMax {\"peak\":0,\"rms\":0,\"samples\":1,\"contexts\":2,\"createCalls\":0,\"taps\":5}"
+  ],
+  "failure": "Error: 20-error and 21-after-click differ by only 0.07%"
+}
