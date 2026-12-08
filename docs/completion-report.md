@@ -1,6 +1,6 @@
 # Completion report: Retro Learning
 
-Branch `feat/retro-learning-app`, 103 commits ahead of `main`. Nothing deployed, and no media committed.
+Branch `feat/retro-learning-app`, 106 commits ahead of `main`. Nothing deployed, and no media committed.
 Dated 2026-12-08. Written to the format in `docs/retro-learning/05-coding-agent-runbook.md`.
 
 ## What was built
@@ -41,7 +41,7 @@ Archive.org, and a 7–8-year-old plays them from a shelf of big cover tiles.
 
 ## Commands run and their exit codes
 
-Final run, 2026-12-08, on commit `332f03e`:
+Final run, 2026-12-08, on commit `719fc68`:
 
 | Command | Exit | Result |
 |---|---|---|
@@ -83,8 +83,7 @@ The log is in `~/.cache/rl-work/final-checks.log`, a local file outside the repo
 ## Compatibility of each edition
 
 Every title was downloaded through the app, installed, launched and played past its title screen into real gameplay.
-Saving and a full browser restart were tried on each. Seven reach **C5**. Ocean is **C4**: it plays, but its own Save
-does nothing (blocker below). Evidence is in `research/compatibility/<id>.json` and `docs/screenshots/<id>/`.
+Saving and a full browser restart were tried on each. All eight reach **C5**. Evidence is in `research/compatibility/<id>.json` and `docs/screenshots/<id>/`.
 
 C5 means "save/restart verified". For a title with no save feature of its own (Busytown, Solar System, DK), it means the
 installed game comes back after a full browser restart and the child lands back in play.
@@ -98,18 +97,14 @@ installed game comes back after a full browser restart and the child lands back 
 | Magic School Bus: Solar System | Win 3.1 + REGEDIT (ADR 0024) | **C5** | One tap reaches the classroom in about 84 s, with no keys. The game has no saves. |
 | Busytown v1.3 (1993) | DOS / js-dos, relative pointer on dosboxX (ADR 0023) | **C5** | One tap opens a place; the first tap lands about 16 s later because the game ignores input until its screen settles. The exit sign leads back. The game has no saves. |
 | DK The Ultimate Human Body v1.0 (1994) | Win 3.1 | **C5** | Opens on its own main menu about 31 s after Keep going, with no keys; pages answer clicks. The game has no saves. |
-| Magic School Bus: Ocean | Win 3.1 + VfW + MCICDA | **C4** | Plays after Enter twice past a CD-audio message: the beach, the bus, the diver's licence. Its own Save keeps nothing. |
+| Magic School Bus: Ocean | Win 3.1 + VfW + MCICDA | **C5** | Plays after two or three Enters past a CD-audio message: the beach, the bus, the diver's licence. The licence saves once it is committed (name, Tab, age, Enter → Save → a box), and after a restart LOAD brings the diver back (screens 888–906). |
 
 ## Remaining blockers and next steps
 
-- **Ocean (C4 → C5):** "CD Audio Error 26" doesn't stop play, but it disables the game's own Save. A real-hardware report
-  says the same. The shipped disc is a data-only ISO with no audio tracks. What was tried:
-  - `band.ini syscaps=0` was proven applied in the guest, and Error 26 still appears.
-  - With no CD-audio device at all, the disc's installer refuses.
-  - The real mixed-mode cue/bin dump clears Error 26, but the wasm emulator aborts during boot (sound ruled out).
-
-  Next step: capture that abort under a debug wdosbox build. Records are in spikes/ocean-c5, spikes/ocean-syscaps and
-  research/compatibility/msb-ocean.json.
+- **Ocean:** a grown-up has to press Enter two or three times past the "CD Audio Error 26" message on each launch,
+  and the licence form only saves after Tab and Enter, which a child will need shown once. Error 26 turned out not to
+  gate saving (spikes/ocean-cue-save, spikes/ocean-progress-save). Next step: script those Enters with `launchSteps`
+  (ADR 0025), as for Math Blaster 6–9.
 - **Busytown:** the first tap on a screen that has only just changed still waits about 16 s; that is the game's own
   delay. Only the session's first tap is replayed, so later screen changes can still want a second tap (spikes/busytown-core §7).
 - **Math Blaster 6–9:** the scripted launch takes about 3.5 minutes behind the loading screen. A faster start needs the
