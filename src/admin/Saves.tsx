@@ -16,7 +16,7 @@ import { db } from '../lib/db';
 import { addSave, deleteSaves, exportAllSaves, importSaves, listSaves, readSave } from '../lib/saves';
 import type { ImportResult } from '../lib/saves';
 import { logEvent } from '../lib/log';
-import type { GameRecord, SaveRecord } from '../lib/types';
+import type { GameRecord, SaveKind, SaveRecord } from '../lib/types';
 import './admin.css';
 
 function formatDate(ms: number): string {
@@ -37,6 +37,14 @@ function stamp(date: Date = new Date()): string {
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+
+/** What each save kind is called in front of a parent: no internal words. */
+const KIND_LABEL: Record<SaveKind, string> = {
+  fs: 'game files',
+  snapshot: 'whole machine',
+  native: 'kept by the game (too big for backups)',
+};
 
 export default function Saves() {
   const games = useLiveQuery(async () => (await db.games.toArray()).sort((a, b) => a.title.localeCompare(b.title)), []);
@@ -237,7 +245,7 @@ function GameSaves({
                   {formatDate(save.createdAt)}
                   {index === 0 ? <span className="admin__sub"> (current)</span> : null}
                 </td>
-                <td className="admin__sub">{save.kind === 'native' ? 'kept by the game (too big for backups)' : save.kind}</td>
+                <td className="admin__sub">{KIND_LABEL[save.kind]}</td>
                 <td className="admin__num">{save.kind === 'native' ? '—' : formatSize(sizes[save.createdAt])}</td>
                 <td>
                   <button

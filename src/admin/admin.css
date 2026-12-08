@@ -181,8 +181,12 @@
   font-weight: 600;
 }
 
-.admin .admin__button--primary:hover,
-.setup .admin__button--primary:hover {
+/* Outranks the generic `button:hover:not(:disabled)` above (0,3,1), which had
+ * turned every primary <button> pale under white text on hover. */
+.admin .admin__button--primary:hover:not(:disabled),
+.setup .admin__button--primary:hover:not(:disabled),
+.admin button.admin__button--primary:hover:not(:disabled),
+.setup button.admin__button--primary:hover:not(:disabled) {
   background: #24598f;
 }
 
