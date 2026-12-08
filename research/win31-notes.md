@@ -355,3 +355,71 @@ because it is a negative result worth keeping whole:
 * Scratch (drivers, steps, the tap, this round's `bundle-conf.txt`) lives in
   `~/.cache/rl-work/ocean-audio/`; the disc is kept at `~/retro-media/msb-ocean/`
   (316 MB) with the probe logs in its `cue-probe/`.
+
+## Round 8 (2026-12-08, ocean-nosound): the `[mixer] nosound=true` discriminator — the sound path is exonerated, and the cue disc does paint gameplay
+
+Task: tell round 7's mid-game wasm abort apart — this DOSBox-X build's CD-DA/sound
+path, or msbsea aborting on its own once the Error-26 gate passes? Two configs, three
+cold launches each, one production build (`node server/serve.mjs --port 8762 --dir
+dist`, profiles under `~/.cache/rl-work/ocean-nosound/`). Full record:
+`research/compatibility/msb-ocean.json`, the `nosound-and-cue` evidence entry.
+
+* **`[mixer] nosound=true` is not expressible in a recipe today.** `dosboxConf()`
+  (`src/runtime/jsdos-builder.ts:536`) hardcodes `nosound=false`; there is no conf
+  escape hatch in `JsdosBuildSpec`, and `src/runtime/**` was off-limits to this task.
+  DOSBox-X's own `CONFIG` shell command cannot stand in: the fork this wasm is cut
+  from sets `enable_config_as_shell_commands = false` (`src/shell/shell_cmds.cpp:265`,
+  dispatch at `:344`). So the same internal state was produced from the host instead:
+  `AudioContext` / `webkitAudioContext` / `OfflineAudioContext` deleted in the page
+  *and* in every js-dos worker (`Worker.evaluate` on the `worker` event). The wasm's
+  SDL shim (`2156741` in `public/vendor/js-dos/emulators/wdosbox-x.js`) then leaves
+  `SDL2.audioContext` undefined and returns −1, and `MIXER_Init` takes its own nosound
+  branch (`src/hardware/mixer.cpp:1183-1195`) — the same state the conf key selects,
+  mixing still on the timer tick, no audio device. Delete, don't throw: a throwing
+  constructor traps the wasm and would be counted as an abort. Proof it took: the app's
+  own console logged `error creating audio port TypeError: AudioContext is not a
+  constructor` (`emulators.js:1:35784`) and the page's Web Audio tap reported **0
+  contexts / 0 samples** in the blocked runs against **2 contexts / taps 5** in the
+  unblocked ones.
+* **Table (aborts / 3 × survival).** Cue disc + audio device removed: **2/3 aborted**,
+  at 17 s and 14 s; the survivor painted the game's opening animation, 123 colours /
+  mean 90.3 (`306-blocked-game-opening.png`). Cue disc + audio on, same bundle, same
+  profile, driver minus the block: **1/3 aborted**, at 14 s; both survivors painted the
+  *same* opening animation with real output, peak 0.09419 / rms 0.019514 and peak
+  0.08989 / rms 0.020175 (`308`, `309`). Shipped-ISO control: **not run** — a third
+  install (270 MB + Kids Setup) did not fit the two hours after the incident below;
+  round 7's ISO re-install (201 s, boots to Kids Setup, no trap) stands.
+* **Verdict: not the sound path.** Blocking the audio device did not stop the abort
+  (2/3 blocked vs 1/3 unblocked — the wrong direction for the theory, and n=3 is
+  noise). And the aborts land 14-17 s after the Keep-going click, i.e. in the DOS
+  banner / Windows boot, several seconds *before* my steps ever touched the game icon:
+  that is the boot-flake family rounds 5-7 already record for this box, not a CD-DA
+  death. Level stays C4, the shipped disc stays the ISO.
+* **What round 8 kills is round 7's phrasing.** "Aborts the emulator before painting a
+  pixel" is dead: with the redump cue mounted, four launches across the two arms got
+  through Kids Setup (`300`-`304`, no Error-26 dialog anywhere — the gate is shut,
+  reproducing round 7) and three of them reached **gameplay art** — the bus lifting off
+  over the school, in both arms, with and without an audio device. Nobody has yet been
+  watched past the opening into the beach, a diver's licence or a Band.ini SAVE, which
+  is the one thing that would move this title.
+* **INCIDENT, and the honest reason the control arm is missing.** The first cue install
+  (`p-cue`, 289 s, Kids Setup completed, tree persisted by Home) had its **entire OPFS
+  evicted** between two cold launches: profile 1.3 GB → 100 MB,
+  `navigator.storage.getDirectory()` empty, `/opfs/games/msb-ocean/bundle/game.jsdos`
+  → 404. Six launches then "aborted" at 2 s — which was not the emulator at all: the
+  app correctly handed the child to Trouble (`310-trouble-after-opfs-eviction.png`)
+  instead of the black canvas, and I nearly scored that as the crash. Measured cause:
+  `navigator.storage.persist()` returns **false** in this profile and the app only asks
+  for persistence from the parent's Storage screen (`src/admin/Storage.tsx:101`), never
+  during an install — so a 325 MB bundle lives in evictable storage on a box at 92 %
+  disk. Follow-up belongs in `src/lib/installer.ts` (out of this task's files).
+  Re-installed (`p-cue2`, 223 s, 1.08 GB of OPFS in use) before the table above.
+* **Also measured:** the disc's Kids Setup completes off the real mixed-mode disc with
+  the audio device gone (300-304) — the setup path needs no sound; and the aborted
+  runs' death screen is now the app's Trouble card (`311-boot-abort-trouble.png`), the
+  `play-status` banner still absent, so a parent still gets no sentence about *why*.
+* **Next, in order:** (1) one surviving cue launch watched for 3-5 minutes with clicks
+  into the beach → licence → SAVE, and Home → cold Keep going on it; (2) a builder key
+  for `[mixer]`/`[sdl]` (e.g. `conf` or a `nosound` flag) so the state tested here is a
+  recipe option rather than a Playwright trick; (3) request persistent storage at
+  install time, which is the difference between "installed" and "gone next week".

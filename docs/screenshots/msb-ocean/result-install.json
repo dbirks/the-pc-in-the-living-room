@@ -7,9 +7,11 @@
   "install": {
     "done": true,
     "card": "Ready!Show to kidsUntil you press this, the child’s shelf stays empty.Test playBack to library",
-    "seconds": 249
+    "seconds": 223
   },
   "notes": [
+    "storage.persist()=false quota=10.74GB usage=0.00GB",
     "approved: true"
-  ]
+  ],
+  "blockAudio": false
 }

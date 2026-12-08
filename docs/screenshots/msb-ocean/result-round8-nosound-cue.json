@@ -1,0 +1,147 @@
+{
+  "gameId": "msb-ocean",
+  "round": "8 (ocean-nosound, 2026-12-08)",
+  "runs": [
+    {
+      "run": "N1",
+      "config": "cue + emulator audio device removed",
+      "blockAudio": true,
+      "notes": [
+        "storage.persist()=false quota=11.82GB usage=1.08GB",
+        "openGame: canvas after 5s",
+        "audioMax {\"peak\":0,\"rms\":0,\"samples\":3,\"contexts\":0,\"createCalls\":0,\"taps\":0}",
+        "audioMax {\"peak\":0,\"rms\":0,\"samples\":3,\"contexts\":0,\"createCalls\":0,\"taps\":0}",
+        "blocked workers: 0"
+      ],
+      "errors": [],
+      "shots": [
+        {
+          "name": "N1-boot-45s",
+          "colors": 13,
+          "mean": 194.1,
+          "bytes": 6152
+        },
+        {
+          "name": "N1-game-20s",
+          "colors": 2,
+          "mean": 0.1,
+          "bytes": 4470
+        },
+        {
+          "name": "N1-game-40s",
+          "colors": 123,
+          "mean": 90.3,
+          "bytes": 359514
+        }
+      ]
+    },
+    {
+      "run": "N2",
+      "config": "cue + emulator audio device removed",
+      "blockAudio": true,
+      "notes": [
+        "storage.persist()=false quota=11.82GB usage=1.09GB",
+        "openGame: canvas after 7s",
+        "ABORT 17s after the launch (null)",
+        "blocked workers: 0"
+      ],
+      "errors": [
+        "RuntimeError: unreachable"
+      ],
+      "shots": []
+    },
+    {
+      "run": "N3",
+      "config": "cue + emulator audio device removed",
+      "blockAudio": true,
+      "notes": [
+        "storage.persist()=false quota=11.82GB usage=1.09GB",
+        "openGame: canvas after 5s",
+        "ABORT 14s after the launch (null)",
+        "blocked workers: 0"
+      ],
+      "errors": [
+        "RuntimeError: null function"
+      ],
+      "shots": []
+    },
+    {
+      "run": "K1",
+      "config": "cue + audio on (round 7 config)",
+      "blockAudio": false,
+      "notes": [
+        "storage.persist()=false quota=11.82GB usage=1.09GB",
+        "openGame: canvas after 4s",
+        "ABORT 14s after the launch (null)"
+      ],
+      "errors": [
+        "RuntimeError: null function"
+      ],
+      "shots": []
+    },
+    {
+      "run": "K2",
+      "config": "cue + audio on (round 7 config)",
+      "blockAudio": false,
+      "notes": [
+        "storage.persist()=false quota=11.82GB usage=1.09GB",
+        "openGame: canvas after 4s",
+        "audioMax {\"peak\":0.09419,\"rms\":0.019514,\"samples\":3,\"contexts\":2,\"createCalls\":0,\"taps\":5}",
+        "audioMax {\"peak\":0.09419,\"rms\":0.019514,\"samples\":3,\"contexts\":2,\"createCalls\":0,\"taps\":5}"
+      ],
+      "errors": [],
+      "shots": [
+        {
+          "name": "K2-boot-45s",
+          "colors": 13,
+          "mean": 194.1,
+          "bytes": 6152
+        },
+        {
+          "name": "K2-game-20s",
+          "colors": 2,
+          "mean": 0.1,
+          "bytes": 4470
+        },
+        {
+          "name": "K2-game-40s",
+          "colors": 120,
+          "mean": 90.6,
+          "bytes": 360716
+        }
+      ]
+    },
+    {
+      "run": "K3",
+      "config": "cue + audio on (round 7 config)",
+      "blockAudio": false,
+      "notes": [
+        "storage.persist()=false quota=11.82GB usage=1.09GB",
+        "openGame: canvas after 4s",
+        "audioMax {\"peak\":0.08989,\"rms\":0.020175,\"samples\":3,\"contexts\":2,\"createCalls\":0,\"taps\":5}",
+        "audioMax {\"peak\":0.08989,\"rms\":0.020175,\"samples\":3,\"contexts\":2,\"createCalls\":0,\"taps\":5}"
+      ],
+      "errors": [],
+      "shots": [
+        {
+          "name": "K3-boot-45s",
+          "colors": 13,
+          "mean": 194.1,
+          "bytes": 6152
+        },
+        {
+          "name": "K3-game-20s",
+          "colors": 2,
+          "mean": 0.1,
+          "bytes": 4470
+        },
+        {
+          "name": "K3-game-40s",
+          "colors": 119,
+          "mean": 90.8,
+          "bytes": 360746
+        }
+      ]
+    }
+  ]
+}
