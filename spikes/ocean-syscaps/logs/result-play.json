@@ -1,0 +1,45 @@
+{
+  "game": "msb-ocean",
+  "phase": "play",
+  "at": "2026-12-08T18:15:23.285Z",
+  "steps": [
+    "page-click 893,631",
+    "changed 540-oc-setup1→541-oc-setup2: 0.07%"
+  ],
+  "shots": [
+    {
+      "name": "540-oc-setup1",
+      "desc": "first boot of the fresh syscaps=0 install: Microsoft Kids Setup page 1",
+      "file": "/home/david/dev/the-pc-in-the-living-room/spikes/ocean-syscaps/shots/540-oc-setup1.png",
+      "secs": 110,
+      "bytes": 14018,
+      "colors": 21,
+      "mean": 164.5,
+      "white": 18.6
+    },
+    {
+      "name": "541-oc-setup2",
+      "desc": "after Continue 1",
+      "file": "/home/david/dev/the-pc-in-the-living-room/spikes/ocean-syscaps/shots/541-oc-setup2.png",
+      "secs": 125,
+      "bytes": 13973,
+      "colors": 21,
+      "mean": 164.6,
+      "white": 18.6
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "ready overlay: none"
+  ],
+  "tapAt": "2026-12-08T18:15:25.354Z",
+  "failure": "Error: 540-oc-setup1 and 541-oc-setup2 differ by only 0.07%",
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 1,
+    "pauseCards": 0
+  }
+}

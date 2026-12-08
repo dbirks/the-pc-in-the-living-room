@@ -1,0 +1,26 @@
+{
+  "game": "msb-ocean",
+  "phase": "install",
+  "at": "2026-12-08T18:14:37.190Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": {
+    "retries": 0,
+    "done": true,
+    "card": "Ready!✓ On the kids’ shelfHideThe game is on the shelf. Hide takes it off again.Test playBack to library",
+    "seconds": 30
+  },
+  "notes": [
+    "storage persist: {\"before\":false,\"granted\":false,\"after\":false}",
+    "approved: true"
+  ],
+  "failure": "WATCHDOG: phase install made no progress for 5.916666666666667 min",
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

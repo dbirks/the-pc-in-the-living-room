@@ -1,0 +1,19 @@
+{
+  "game": "msb-ocean",
+  "phase": "changes",
+  "at": "2026-12-08T18:17:52.118Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "saves rows: {\"saves\":[],\"games\":[\"msb-ocean:ready\"]}"
+  ],
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

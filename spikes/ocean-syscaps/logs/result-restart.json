@@ -1,0 +1,102 @@
+{
+  "game": "msb-ocean",
+  "phase": "restart",
+  "at": "2026-12-08T17:58:10.107Z",
+  "steps": [
+    "key Enter",
+    "changed 530-oc-cold→531-oc-e1: 82.04%",
+    "key Enter",
+    "changed 531-oc-e1→532-oc-hub: 50.72%",
+    "click 269,225 → page 555,375 (the bus on the dunes, guest (269,225) -> the diver's licence)",
+    "changed 532-oc-hub→533-oc-licence: 82.99%",
+    "click 416,163 → page 800,272 (the NAME field)",
+    "key Backspace",
+    "key Backspace",
+    "key Backspace",
+    "key Backspace",
+    "key Backspace",
+    "key Backspace",
+    "type zoe",
+    "key Tab",
+    "type 8",
+    "changed 533-oc-licence→534-oc-name: 2.31%",
+    "click 436,370 → page 833,617 (the game's own SAVE button)",
+    "changed 534-oc-name→535-oc-saved: 0.07%"
+  ],
+  "shots": [
+    {
+      "name": "530-oc-cold",
+      "desc": "105 s after Keep going: the cold launch of the syscaps=0/minimize=0 tree",
+      "file": "/home/david/dev/the-pc-in-the-living-room/spikes/ocean-syscaps/shots/530-oc-cold.png",
+      "secs": 111,
+      "bytes": 173536,
+      "colors": 130,
+      "mean": 80.5,
+      "white": 11.5
+    },
+    {
+      "name": "531-oc-e1",
+      "desc": "25 s after Enter 1",
+      "file": "/home/david/dev/the-pc-in-the-living-room/spikes/ocean-syscaps/shots/531-oc-e1.png",
+      "secs": 136,
+      "bytes": 225410,
+      "colors": 155,
+      "mean": 145.4,
+      "white": 0.8
+    },
+    {
+      "name": "532-oc-hub",
+      "desc": "40 s after Enter 2",
+      "file": "/home/david/dev/the-pc-in-the-living-room/spikes/ocean-syscaps/shots/532-oc-hub.png",
+      "secs": 177,
+      "bytes": 262921,
+      "colors": 185,
+      "mean": 141.3,
+      "white": 0.8
+    },
+    {
+      "name": "533-oc-licence",
+      "desc": "25 s after the bus click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/spikes/ocean-syscaps/shots/533-oc-licence.png",
+      "secs": 202,
+      "bytes": 136668,
+      "colors": 126,
+      "mean": 76.8,
+      "white": 0.1
+    },
+    {
+      "name": "534-oc-name",
+      "desc": "NAME zoe, AGE 8",
+      "file": "/home/david/dev/the-pc-in-the-living-room/spikes/ocean-syscaps/shots/534-oc-name.png",
+      "secs": 219,
+      "bytes": 136899,
+      "colors": 127,
+      "mean": 80.6,
+      "white": 2.2
+    },
+    {
+      "name": "535-oc-saved",
+      "desc": "25 s after SAVE — does the LOAD padlock lift?",
+      "file": "/home/david/dev/the-pc-in-the-living-room/spikes/ocean-syscaps/shots/535-oc-saved.png",
+      "secs": 244,
+      "bytes": 136914,
+      "colors": 127,
+      "mean": 80.6,
+      "white": 2.2
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "ready overlay: keep-going"
+  ],
+  "tapAt": "2026-12-08T17:58:12.036Z",
+  "failure": "Error: no game canvas on screen",
+  "traps": 0,
+  "counters": {
+    "keys": 9,
+    "clicks": 3,
+    "pauseCards": 0
+  }
+}

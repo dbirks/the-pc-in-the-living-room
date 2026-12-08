@@ -759,13 +759,26 @@ export const recipes: Recipe[] = [
     // the changes ZIP gains no `bd#####.PAG` and leaves the six disc-shipped
     // `BD323xx` files at 500 B + 10 B — i.e. the C9 real-hardware report reproduced in
     // the emulator: a diver can be created, never placed. So: C4, no save, nothing
-    // shipped by that round. NEXT, in order, and the first one costs no bytes: ship
-    // `syscaps=0` (and `minimize=0`) for the game's own band.ini as a `writes` template
-    // with a `copy /y` line in c\W31GO.BAT before msbsea starts — `syscaps=2` is the
-    // DISC's value (the guest's BAND.INI differs from `MSBOCEAN/BAND.IN_` only in the
-    // pid SETUP rewrote), so it is a promise the installer never probed; then blank the
-    // guest's `[mci] CDAudio=` line and see whether msbsea takes its silent `No CD
-    // Audio device found.` branch instead of Error 26.
+    // shipped by that round. Both of the cheap next tests it named were then RUN on
+    // 2026-12-08 (ocean-syscaps, spikes/ocean-syscaps/README.md) and neither produced a
+    // save, so the shipped line is unchanged: (1) band.ini `syscaps=0 minimize=0` as a
+    // `writes` template `copy /y`-ed over the installed file in c\W31GO.BAT — the
+    // mechanism works (the guest read the new bytes back out of its own changes ZIP) and
+    // `minimize=0` really does leave the game on its own art instead of iconised, so the
+    // cold launch drops from two Enters to one; but Error 26 still fires and the licence
+    // SAVE still writes no `bd#####.PAG`, so `syscaps` is not the switch — and a template
+    // can never be byte-faithful anyway, because SETUP.EXE writes a DIFFERENT `pid=` into
+    // every install (36506-442-0025052 · 36506-442-0433747 in two rounds of this file);
+    // (2) blank `[mci] CDAudio=`, so no CD-audio device exists — that does not reach the
+    // game at all: the disc's own stub answers 'Error — CD Audio MCI driver not installed
+    // or there is no CD present in your CD-ROM drive', Continue does nothing, and the
+    // changes ZIP comes back with ZERO entries, i.e. Setup copied not one byte and there
+    // is no install to launch (docs/screenshots/msb-ocean/540-oc-setup1.png). The [mci]
+    // line therefore has to stay ON with its driver packed. What is left is the disc
+    // itself: the gate round 7 closed with the redump cue/bin (321 MB, seven live
+    // Redbook tracks, zero Error-26 dialogs on six cold launches) is the only measured
+    // way to make the audio promise true here — and that disc then dies inside the wasm
+    // 14-17 s into the boot, which is the blocker to attack, not band.ini.
     id: 'msb-ocean',
     title: 'Magic School Bus: Ocean',
     edition:
@@ -868,6 +881,11 @@ export const recipes: Recipe[] = [
         // The stock tree already declares this line; the patch makes the
         // promise self-contained — applyIniPatches rewrites it in place, and
         // would add it back to [mci] if a future tree ever dropped it.
+        // ocean-syscaps measured why it must stay ON: blanking the value (no CD-audio
+        // device declared at all) puts the DISC'S OWN STUB back to 'Error — CD Audio
+        // MCI driver not installed or there is no CD present in your CD-ROM drive',
+        // Setup copies nothing, and there is no install to launch (docs/screenshots/
+        // msb-ocean/540-oc-setup1.png, changes ZIP empty).
         { key: 'CDAudio', value: 'mcicda.drv', section: 'mci' },
         { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
         // The Video-for-Windows registrations KB Q108362 says a run-time install

@@ -1,0 +1,19 @@
+{
+  "game": "msb-ocean",
+  "phase": "bundle-member",
+  "at": "2026-12-08T17:41:24.805Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "games/msb-ocean/bundle/game.jsdos :: c/BAND.TPL 176 B (bundle 273789754 B, 112 entries)"
+  ],
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}
