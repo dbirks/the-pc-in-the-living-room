@@ -922,7 +922,12 @@ class JsdosGame implements RunningGame {
     this.detachProgress();
     disarmAudioContext();
     try {
-      await this.props.stop();
+      // A crashed emulator thread may never answer `stop`; the child must still
+      // reach Trouble or the shelf, so the wait is capped.
+      await Promise.race([
+        this.props.stop(),
+        new Promise<void>((resolve) => window.setTimeout(resolve, STOP_TIMEOUT_MS)),
+      ]);
     } finally {
       this.host.replaceChildren();
       this.host.remove();
@@ -955,6 +960,10 @@ class JsdosGame implements RunningGame {
     }
   }
 }
+
+
+/** How long `stop()` waits for js-dos before tearing the surface down anyway. */
+const STOP_TIMEOUT_MS = 10_000;
 
 async function start(options: StartOptions): Promise<RunningGame> {
   const { game, container, restore, onProgress, onTrouble } = options;
@@ -1009,6 +1018,7 @@ async function start(options: StartOptions): Promise<RunningGame> {
     rejectReady(new Error(`the game did not start within ${Math.round(BOOT_TIMEOUT_MS / 1000)} s`));
   }, BOOT_TIMEOUT_MS);
 
+  watchWorkerErrors();
   const props = Dos(host, {
     url,
     pathPrefix: `${VENDOR_BASE}/emulators/`,
@@ -1115,6 +1125,21 @@ async function start(options: StartOptions): Promise<RunningGame> {
       detail: 'still black after 2 min of waking',
     });
   });
+  // The emulator thread can die mid-game (a wasm trap: `RuntimeError: unreachable`,
+  // `null function`), measured on msb-ocean and math-blaster-6-9 under load. js-dos
+  // only freezes the canvas then: no exit, no overlay. Hand the child the Trouble
+  // screen instead of a black picture with no way to tell what happened. (Not via
+  // `events().onMessage`: js-dos replays its queued early messages to the *first*
+  // subscriber only, and taking them broke the second session in the same page.)
+  const onWorkerError = (event: Event): void => {
+    window.removeEventListener(WORKER_ERROR_EVENT, onWorkerError);
+    // A stopped or replaced session only unhooks itself (one listener per session).
+    if (running.halted || !host.isConnected) return;
+    const text = (event as CustomEvent<string>).detail ?? '';
+    void logEvent('error', 'js-dos: the emulator crashed', { gameId: game.id, detail: text.slice(0, 500) });
+    onTrouble?.(new Error('the game stopped working'));
+  };
+  window.addEventListener(WORKER_ERROR_EVENT, onWorkerError);
   command.events().onExit?.(() => {
     // The guest program ended (the counter fixture exits on ESC). After a picture,
     // PlayScreen still owns the session, so Home saves and stops as usual. Before
@@ -1127,6 +1152,30 @@ async function start(options: StartOptions): Promise<RunningGame> {
   });
   onProgress?.(1);
   return running;
+}
+
+/** Window event carrying an emulator worker's uncaught error (see `watchWorkerErrors`). */
+export const WORKER_ERROR_EVENT = 'rl-emulator-worker-error';
+
+/**
+ * js-dos runs DOSBox in a dedicated Worker it builds itself, and a wasm trap in it
+ * surfaces only as that Worker's `error` event. Wrap the constructor once so every
+ * worker also reports its uncaught errors as a window event the runtime can watch.
+ * The wrapper only adds a listener: construction and messaging are untouched.
+ */
+export function watchWorkerErrors(target: { Worker?: typeof Worker } & EventTarget = window): void {
+  const Native = target.Worker;
+  if (Native === undefined || (Native as unknown as { __rlWatched?: boolean }).__rlWatched === true) return;
+  class WatchedWorker extends Native {
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options);
+      this.addEventListener('error', (event: ErrorEvent) => {
+        target.dispatchEvent(new CustomEvent<string>(WORKER_ERROR_EVENT, { detail: String(event.message ?? 'worker error') }));
+      });
+    }
+  }
+  (WatchedWorker as unknown as { __rlWatched: boolean }).__rlWatched = true;
+  target.Worker = WatchedWorker;
 }
 
 /** Throw at once when the bundle cannot be fetched (a HEAD our service worker answers). */
