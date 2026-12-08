@@ -67,6 +67,13 @@ The log is in `~/.cache/rl-work/final-checks.log`, a local file outside the repo
   - **smoke**
 - **Fixtures:** `fixtures/dos-counter` and `fixtures/dos-mouse` are 0BSD programs we wrote. The DOS demo is freely redistributable.
 - **Manual:** I played every P0 title (below) and walked every screen of the production build with `@playwright/cli`. The before/after shots are in `docs/screenshots/walk/{before,after}/` (pairs 01–28; the final re-walk of every remaining screen is shots 29–37).
+  A last re-walk on 2026-12-08 against the build of `719fc68` (shots 38–45, fresh profile): first run → password →
+  install the Counter Test fixture → *Show to kids* → shelf → play. Space moved 84–85 % of the picture (counter 1→4).
+  Keys mashed while loading, Escape included, opened *Stop playing?* with *Keep playing* as the big default, and never
+  reached the game (after *Keep playing*, Space still counts). *Keep going* shows the saved picture. The gate answers a
+  wrong password and a burst of Enters with "That's not it. Try again." and a big Home. One unexplained stall (the
+  counter stopped answering once, in the first session) did not come back in three tries. The white strip under the
+  test game is the fixture's own "save succeeded" bar, not an app bug.
 
 **Known flakes, honestly stated:**
 
