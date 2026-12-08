@@ -1,0 +1,8 @@
+# built DOS binaries, object files and everything downloaded or packed here
+*.com
+*.o
+work/
+out/
+shots/
+*.log
+*.jsdos
