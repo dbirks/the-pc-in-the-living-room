@@ -15,6 +15,18 @@
  * rather than queue behind it, because a child should never watch a spinner
  * that is waiting for a game they cannot see.
  *
+ * One loading spell can have two halves. A recipe whose launcher the app presses
+ * for the child (docs/adr/0025) stays behind the loading screen until the last
+ * step has run — the *cover*, `holdCover` below — because minutes of a Windows
+ * launcher being driven is not a game a seven-year-old can watch, and a tap that
+ * cancelled the script used to leave them stranded on it.
+ *
+ * One loading spell can have two halves. A recipe whose launcher the app presses
+ * for the child (docs/adr/0025) stays behind the loading screen until the last
+ * step has run — the *cover*, `holdCover` below — because three-and-a-half minutes
+ * of a Windows launcher being driven is not a game a seven-year-old can watch, and
+ * a tap that cancels the script mid-flight leaves them stranded on it.
+ *
  * Docs relied on:
  *   https://developer.mozilla.org/en-US/docs/Web/API/LockManager/request
  *   https://developer.mozilla.org/en-US/docs/Web/API/LockOptions/ifAvailable
@@ -26,7 +38,7 @@ import { latestSave } from '../lib/saves';
 import { logEvent } from '../lib/log';
 import { fileUrl } from '../lib/opfs';
 import type { GameRecord, SaveRecord } from '../lib/types';
-import { getRuntime, type RunningGame } from '../runtime';
+import { getRuntime, type RunningGame, type RunningLaunchScript } from '../runtime';
 import { HomeButton, ProgressBar, Twinkle, say, useCancelSpeechOnRouteChange } from '../ui';
 import DoneOverlay from './DoneOverlay';
 import GetReady from './GetReady';
@@ -38,6 +50,34 @@ type Phase = 'choose' | 'loading' | 'playing' | 'menu' | 'saving' | 'trouble';
 
 /** After this many ms of loading we add a calm second line (docs/design.md). */
 const SLOW_MS = 20_000;
+
+/**
+ * The launcher cover (docs/adr/0025 and its 2026-12-08 update; docs/design.md
+ * "Get Ready"): while the app is pressing a recipe's launcher for the child the
+ * child is *loading*, so the loading screen stays over the stage — the same star,
+ * the same words, the same round Home button, and a bar that walks one step per
+ * script step. Their keys are swallowed and their taps land on the cover, so
+ * neither reaches the guest, and the script is told the input is covered so it
+ * does not stand down. A seven-year-old fidgeting cannot strand themselves.
+ *
+ * This is a state of the loading screen rather than a phase of its own, so that
+ * everything the loading phase already gets right — Home as the way out, the calm
+ * "Almost there!" line, no idle pause, no Escape, no "My saved game" button over a
+ * picture nobody can see yet — carries over instead of being reinvented. What it
+ * adds is the swallow, an opaque background, and a bar that counts steps.
+ */
+const COVER_STEP = 'Pressing the launcher';
+
+/**
+ * The cover's own bar: one notch per step, and never empty — the first step of
+ * the Math Blaster script is a 60 s wait, and a bar sitting at nought for a
+ * minute is the frozen loading screen the design rules are written against. The
+ * `+1` on both sides lands the last step on 1.0.
+ */
+export function coverFraction(ran: number, of: number): number {
+  if (of <= 0) return 0.5;
+  return Math.min(1, (ran + 1) / (of + 1));
+}
 
 /**
  * Loading watchdog (docs/design.md "Get Ready"): a start that has not resolved
@@ -149,6 +189,13 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   const [thumbUrl, setThumbUrl] = useState<string | undefined>(undefined);
   const [launchNonce, setLaunchNonce] = useState(0);
   const [resumeHint, setResumeHint] = useState(false);
+  /**
+   * Non-null while the launcher cover is up: how far the script has got, and how
+   * many steps it has. `coverRef` is the same thing read by the keydown swallow,
+   * which is attached once for the session and must not be rebuilt per step.
+   */
+  const [cover, setCover] = useState<{ ran: number; of: number } | null>(null);
+  const coverRef = useRef<{ ran: number; of: number } | null>(null);
 
   /** 'idle' = not evaluated yet, 'armed' = waiting out the 4 s, 'shown', 'gone' = never again. */
   const hintStateRef = useRef<'idle' | 'armed' | 'shown' | 'gone'>('idle');
@@ -271,6 +318,37 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     leaveToShelf(navigate);
   }, [clearLoadingTimers, gameId, goPhase, navigate, stopAndRelease]);
 
+  /**
+   * Keep the child's loading screen over the stage for the whole of a recipe's
+   * launcher script (docs/adr/0025, the cover update). Resolves when the script
+   * ends, however it ends; the caller then decides what the child sees, so the
+   * cover can never be the thing that strands them.
+   */
+  const holdCover = useCallback((script: RunningLaunchScript): Promise<void> => {
+    // Before anything else: while the cover is up the child's input belongs to
+    // the loading screen, and the script must not read a tap on it as a takeover.
+    script.setCovered(true);
+    const paint = (ran: number): void => {
+      const next = { ran, of: script.of };
+      coverRef.current = next;
+      if (mountedRef.current) setCover(next);
+    };
+    paint(script.ran());
+    const unsubscribe = script.onStep(paint);
+    const down = (): void => {
+      unsubscribe();
+      coverRef.current = null;
+      // The cover is down, so from here a key or a tap is the child's again. Every
+      // way the script ends has already stood itself down; this is the sentence
+      // that keeps the promise rather than an unused flag.
+      script.setCovered(false);
+      if (mountedRef.current) setCover(null);
+    };
+    // The watch never rejects; should a runtime ever break that promise the child
+    // still gets their game rather than a screen with nothing on it.
+    return script.done.then(down, down);
+  }, []);
+
   const launch = useCallback(
     async (container: HTMLElement, row: GameRecord, restore: SaveRecord | undefined): Promise<void> => {
       const release = await acquireRuntimeLock();
@@ -364,10 +442,25 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
           return;
         }
         runningRef.current = running;
+        // A scripted launch is part of loading (docs/adr/0025's cover update): the
+        // child keeps the loading screen — the star, the words, the round Home
+        // button, and a bar that walks one step per step — until the app has
+        // finished pressing the launcher. Everything the loading screen already
+        // means still holds, so `goPhase('playing')` waits for the script.
+        const script = running.launchScript;
+        if (script !== undefined) {
+          await holdCover(script);
+          // Home, Trouble or an unmount during the script: the continuation that
+          // owns the child's screen is elsewhere, and pushing them back into a
+          // game they already left is exactly what this function must not do.
+          if (!mountedRef.current || goingHomeRef.current || failedRef.current) return;
+        }
         goPhase('playing');
         // The loading screen covered the game until now; the child's next key
         // must reach the guest, not die on a document that has no focus target
-        // (docs/design.md "Playing": the game gets the keyboard).
+        // (docs/design.md "Playing": the game gets the keyboard). With a script
+        // there was a cover on top of the loading screen for minutes, and during
+        // it the guest had no keyboard at all — this is when it gets one.
         focusGame();
         void markPlayed(row.id).catch((err: unknown) => {
           void logEvent('warn', 'Play: could not record when this game was last played', { gameId, detail: describe(err) });
@@ -377,7 +470,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
         await failToStart('The game could not start', err);
       }
     },
-    [clearLoadingTimers, failToStart, focusGame, gameId, goPhase],
+    [clearLoadingTimers, failToStart, focusGame, gameId, goPhase, holdCover],
   );
 
   // -------------------------------------------------------------------------
@@ -528,6 +621,37 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     window.addEventListener('focus', focusGame);
     return () => window.removeEventListener('focus', focusGame);
   }, [focusGame]);
+
+  // -------------------------------------------------------------------------
+  // the launcher cover: while it is up, keys belong to nobody
+  // -------------------------------------------------------------------------
+
+  /**
+   * Swallow keystrokes while the launcher cover is up (docs/adr/0025's cover
+   * update: "Child keys/taps do not reach the guest and do NOT cancel the script
+   * while the cover is up").
+   *
+   * Registered once for the whole session, at mount — which is *before* js-dos
+   * attaches its own keyboard listeners, and before the script's cancellation
+   * watcher, both of which also live on `window`. Capture phase on `window` is the
+   * first thing any keystroke meets, and `stopImmediatePropagation` ends the event
+   * there, so neither the emulator's forwarder nor the script's watcher sees it.
+   * `pointerdown` is not swallowed: the cover is over the stage, so a tap aimed at
+   * the guest dies on the cover anyway, and the round Home button — which is *on*
+   * the cover, and is the child's way out — has to keep receiving its taps.
+   *
+   * No `preventDefault()`: Enter and Space are how a keyboard child presses the
+   * Home button, and stopping propagation does not stop that default click.
+   */
+  useEffect(() => {
+    const swallow = (event: KeyboardEvent): void => {
+      if (coverRef.current === null) return; // not covered: the guest's keys are the guest's
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', swallow, true);
+    return () => window.removeEventListener('keydown', swallow, true);
+  }, []);
 
   // Attached once for the whole session; phaseRef decides what Esc means, so a
   // test (or a child) that presses it the moment the button appears is never
@@ -689,15 +813,26 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
       {game !== null ? <div className="child-stage" ref={containerRef} /> : null}
 
       {phase === 'loading' ? (
-        <div className="child-loading" data-testid="play-loading">
+        <div
+          className={cover === null ? 'child-loading' : 'child-loading child-loading--cover'}
+          data-testid="play-loading"
+          data-launch-cover={cover === null ? undefined : 'true'}
+          data-launch-step={cover === null ? undefined : `${cover.ran}/${cover.of}`}
+        >
           {/* A loading screen with no way out is the bug this button exists for
-              (docs/design.md principle 3, `walk/before/02-loading-stuck-no-home.png`). */}
+              (docs/design.md principle 3, `walk/before/02-loading-stuck-no-home.png`).
+              Under the launcher cover it is the only way out, and it works: Home
+              stops the session, which stops the script with it. */}
           <HomeButton testId="loading-home" onPress={() => void leaveLoading()} />
           {coverUrl ? <img className="child-loading__cover" src={coverUrl} alt="" draggable={false} /> : null}
           <div className="child-loading__panel">
             <Twinkle size={160} bounce />
             <p className="child-loading__text">Getting your game ready…</p>
-            <ProgressBar value={progress} label="Getting your game ready" className="child-loading__bar" />
+            <ProgressBar
+              value={cover === null ? progress : coverFraction(cover.ran, cover.of)}
+              label={cover === null ? 'Getting your game ready' : COVER_STEP}
+              className="child-loading__bar"
+            />
             {slow ? <p className="child-loading__slow">Almost there!</p> : null}
           </div>
         </div>

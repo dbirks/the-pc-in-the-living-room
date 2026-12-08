@@ -37,7 +37,7 @@ import { addSave, readSave } from '../lib/saves';
 import { logEvent } from '../lib/log';
 import { launchStepKeys, parseLaunchSteps, type JsdosLaunchStep } from './jsdos-builder';
 import { registerRuntime } from './index';
-import type { RunningGame, Runtime, StartOptions } from './types';
+import type { LaunchScriptOutcome, RunningGame, RunningLaunchScript, Runtime, StartOptions } from './types';
 
 const VENDOR_BASE = '/vendor/js-dos';
 const BUNDLE_PREFIX = '/opfs/';
@@ -1049,6 +1049,15 @@ export interface LaunchStepOptions {
   inputTarget?: EventTarget | null;
   /** True while the session is paused or stopped — i.e. the Stop-playing card. */
   halted?: () => boolean;
+  /**
+   * True = the child's screen has the picture covered (docs/adr/0025's cover
+   * update): a trusted key or tap is then a tap on a *loading screen*, which is
+   * neither the child taking over the guest nor a reason to strand them on the
+   * launcher, so it stands nothing down. Read once per event.
+   */
+  ignoreInput?: () => boolean;
+  /** A step was carried out in full: how far the script got, and how long it is. */
+  onStep?: (ran: number, of: number) => void;
   timings?: typeof LAUNCH_STEP;
 }
 
@@ -1080,7 +1089,17 @@ export function runLaunchSteps(
 
   const detachInput = options.inputTarget === undefined || options.inputTarget === null
     ? (): void => undefined
-    : watchTrustedInput(options.inputTarget, () => finish('child-input'));
+    : watchTrustedInput(options.inputTarget, () => {
+      // Covered by the child's loading screen: their tap is not them taking over
+      // the guest, so the script presses on (docs/adr/0025, the cover update).
+      if (options.ignoreInput?.() === true) return;
+      finish('child-input');
+    });
+
+  /** One step carried out in full — the cover's progress bar hangs on this. */
+  function advance(count: number): void {
+    options.onStep?.(count, steps.length);
+  }
 
   function finish(aborted: LaunchStepAbort): void {
     if (finished) return;
@@ -1132,7 +1151,10 @@ export function runLaunchSteps(
         return;
       }
       apply(op);
-      if (op.last) ran = op.step + 1;
+      if (op.last) {
+        ran = op.step + 1;
+        advance(ran);
+      }
     }
   }
 
@@ -1160,7 +1182,10 @@ export function runLaunchSteps(
       armWait();
       return;
     }
-    if (waiting?.last) ran = waiting.step + 1;
+    if (waiting?.last) {
+      ran = waiting.step + 1;
+      advance(ran);
+    }
     waiting = null;
     pump();
   }
@@ -1199,6 +1224,75 @@ export function readLaunchSteps(value: unknown): JsdosLaunchStep[] | null {
   }
 }
 
+/**
+ * The launcher script of one session, as the child's screen sees it
+ * (docs/adr/0025 and the cover update in that file).
+ *
+ * It exists from the moment `start()` knows there is a script to press — which is
+ * *before* the script runs, because a script waits for the first painted frame and
+ * on Math Blaster 6-9 that is two minutes of copy-install. That gap is precisely
+ * what the child must not be left looking at, so the watch is handed out with the
+ * running game and the cover goes up at once.
+ *
+ * Two rules keep the cover honest:
+ *  * `done` settles whatever happens — the script finishing, the session stopping,
+ *    or a first frame that never arrives — because a cover that cannot come down
+ *    is the dead end this whole change exists to avoid;
+ *  * `setCovered(false)` puts ADR 0025's original rule back: not covered, so a
+ *    child's key is a child taking over, and the script stands down.
+ */
+export class LaunchScriptWatch implements RunningLaunchScript {
+  readonly of: number;
+  private ranValue = 0;
+  private coveredValue = true;
+  private ended = false;
+  private readonly listeners = new Set<(ran: number, of: number) => void>();
+  private settle!: (outcome: LaunchScriptOutcome) => void;
+  readonly done: Promise<LaunchScriptOutcome>;
+
+  constructor(of: number) {
+    this.of = of;
+    this.done = new Promise<LaunchScriptOutcome>((resolve) => {
+      this.settle = resolve;
+    });
+  }
+
+  ran(): number {
+    return this.ranValue;
+  }
+
+  /** True while the child's screen has the picture covered. */
+  get covered(): boolean {
+    return this.coveredValue;
+  }
+
+  setCovered(covered: boolean): void {
+    this.coveredValue = covered;
+  }
+
+  onStep(listener: (ran: number, of: number) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /** The runner carried out step `ran`; only ever moves forwards. */
+  step(ran: number): void {
+    if (this.ended || ran <= this.ranValue) return;
+    this.ranValue = ran;
+    for (const listener of [...this.listeners]) listener(ran, this.of);
+  }
+
+  /** The script is over, however it got there. The first one to say so wins. */
+  end(outcome: LaunchScriptOutcome): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.ranValue = outcome.ran;
+    this.settle(outcome);
+  }
+}
+
 class JsdosGame implements RunningGame {
   private stopped = false;
   private paused = false;
@@ -1211,7 +1305,16 @@ class JsdosGame implements RunningGame {
     private readonly url: string,
     private readonly detachProgress: () => void,
     private readonly detachPointer: () => void,
+    private readonly launchWatch: LaunchScriptWatch | null = null,
   ) {}
+
+  /**
+   * The launcher script this session is playing for the child, or nothing for the
+   * great majority of games, which declare no script (docs/adr/0025).
+   */
+  get launchScript(): RunningLaunchScript | undefined {
+    return this.launchWatch ?? undefined;
+  }
 
   /** Stopped, or paused behind the "Stop playing?" card: the boot wake must leave it alone. */
   get halted(): boolean {
@@ -1292,6 +1395,9 @@ class JsdosGame implements RunningGame {
   async stop(): Promise<void> {
     if (this.stopped) return;
     this.stopped = true;
+    // The child left. A script that had not started yet has no other way to say
+    // so, and the cover is waiting on that sentence (docs/adr/0025, cover update).
+    this.launchWatch?.end({ ran: this.launchWatch.ran(), of: this.launchWatch.of, aborted: 'stopped' });
     this.detachPointer();
     this.detachProgress();
     disarmAudioContext();
@@ -1422,10 +1528,27 @@ async function start(options: StartOptions): Promise<RunningGame> {
   // from `[sdl] autolock=true` in the bundle, so ask for it through the recipe.
   props.setMouseCapture?.(launch['mouseCapture'] === true);
 
+  // ADR 0025, cover update: the script is read *here*, before the emulator
+  // answers, because a session that has one is still loading until the last step
+  // has run — and a loading screen over a picture of somebody else's launcher is
+  // not a loading screen. `launchWatch` is null for every game that declares no
+  // script, which is all but one, and for those the session behaves exactly as it
+  // did before this key existed.
+  const launchSteps = readLaunchSteps(launch['launchSteps']);
+  const launchWatch = launchSteps === null || restore?.kind === 'snapshot'
+    ? null
+    : new LaunchScriptWatch(launchSteps.length);
+  /** Take the picture out of the dark; the cover is what it was under. */
+  const revealPicture = (): void => {
+    host.style.visibility = '';
+  };
+
   let command: CommandInterfaceLike;
   try {
     command = await ciReady;
-    host.style.visibility = '';
+    // A session with a script to press stays in the dark until the script is
+    // over; everything else is revealed as soon as the emulator is up, as before.
+    if (launchWatch === null) revealPicture();
   } catch (err) {
     navigator.serviceWorker.removeEventListener('message', forwardProgress);
     try {
@@ -1473,7 +1596,6 @@ async function start(options: StartOptions): Promise<RunningGame> {
   // back out of the launch config, so it went through `parseLaunchSteps` at build
   // time; `launchRun` stays null for the great majority of games, which declare no
   // script at all.
-  const launchSteps = readLaunchSteps(launch['launchSteps']);
   let launchRun: LaunchStepRun | null = null;
 
   const running = new JsdosGame(props, command, host, game.id, url, () => {
@@ -1484,7 +1606,7 @@ async function start(options: StartOptions): Promise<RunningGame> {
     // had reached.
     launchRun?.cancel();
     launchRun = null;
-  });
+  }, launchWatch);
   running.focus();
   // A second session in the same document is the case this guards (ADR 0014):
   // without it the child taps "Keep going" and the screen stays black. One wake is
@@ -1528,8 +1650,20 @@ async function start(options: StartOptions): Promise<RunningGame> {
     launchRun = runLaunchSteps(launchSteps, command, {
       inputTarget: window,
       halted: () => running.halted,
+      // ADR 0025's cover update: behind the cover the child's input is a tap on a
+      // loading screen, so it stands the script down nowhere. Take the gate away
+      // (`setCovered(false)`) and the ADR's original rule is exactly what happens.
+      ignoreInput: () => launchWatch?.covered === true,
+      onStep: (ran) => launchWatch?.step(ran),
     });
     void launchRun.done.then((outcome) => {
+      // The cover is watching this too: it is what tells the child's screen the
+      // launcher is done being pressed and the game is theirs. The picture comes
+      // out of the dark at the same moment, whichever way the script ended — the
+      // screen has its own answer for a guest that died, and a black cover is not
+      // an improvement on a black game.
+      launchWatch?.end(outcome);
+      revealPicture();
       if (outcome.aborted === null) return;
       // A script the child cut short needs no log line — they were here. One that
       // stopped because the guest froze does.
@@ -1544,7 +1678,16 @@ async function start(options: StartOptions): Promise<RunningGame> {
   let painted = false;
   void wakeUntilPainted(wake, command).then((lit) => {
     painted = lit;
-    if (lit) startLaunchSteps();
+    if (lit) {
+      startLaunchSteps();
+    } else if (launchWatch !== null) {
+      // The script never started, because the guest never got a picture to press
+      // at. The cover cannot stay up for a game that is not there: say so, in the
+      // one language the screen listens for, and let the child see what they have
+      // (the warning below is the grown-up half of the same sentence).
+      launchWatch.end({ ran: 0, of: launchWatch.of, aborted: 'never-painted' });
+      revealPicture();
+    }
     if (lit || running.halted) return;
     void logEvent('warn', 'js-dos: the picture was still black after the wake', {
       gameId: game.id,

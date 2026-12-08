@@ -1,0 +1,71 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "home",
+  "at": "2026-12-08T19:12:01.109Z",
+  "base": "http://127.0.0.1:8775",
+  "profile": "/home/david/.cache/rl-work/launchsteps-cover/p1",
+  "steps": [],
+  "shots": [
+    {
+      "name": "602-cov-home-before",
+      "desc": "the cover, 2 s after the tap; the round Home button is the way out",
+      "file": "docs/screenshots/math-blaster-6-9/602-cov-home-before.png",
+      "secs": 3,
+      "bytes": 25149,
+      "colors": 87,
+      "mean": 46.7,
+      "white": 1,
+      "cover": true,
+      "step": "0/12"
+    },
+    {
+      "name": "620-cov-home-shelf",
+      "desc": "back on the shelf 21 s after the tap, mid-script",
+      "file": "docs/screenshots/math-blaster-6-9/620-cov-home-shelf.png",
+      "secs": 21,
+      "bytes": 65474,
+      "colors": 133,
+      "mean": 234,
+      "white": 2.5,
+      "cover": false,
+      "step": null
+    },
+    {
+      "name": "621-cov-home-again",
+      "desc": "a fresh session on the same profile, covered again from the first moment",
+      "file": "docs/screenshots/math-blaster-6-9/621-cov-home-again.png",
+      "secs": 24,
+      "bytes": 26607,
+      "colors": 93,
+      "mean": 46.7,
+      "white": 1,
+      "cover": true,
+      "step": "0/12"
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "notes": [
+    "Home mid-script → shelf in 21 s; a second session comes back covered=true"
+  ],
+  "counters": {
+    "keys": 0,
+    "clicks": 1
+  },
+  "cover": {
+    "seenAt": [],
+    "lostAt": null,
+    "wholeScript": null,
+    "barWalked": false,
+    "barSamples": []
+  },
+  "roster": null,
+  "secondsToRoster": null,
+  "home": {
+    "leftForShelf": true,
+    "atSeconds": 21,
+    "secondSessionCovered": true
+  },
+  "install": null,
+  "mash": null
+}

@@ -30,4 +30,10 @@ export function clearRuntimes(): void {
   registry.clear();
 }
 
-export type { Runtime, RunningGame, StartOptions } from './types';
+export type {
+  LaunchScriptOutcome,
+  RunningGame,
+  RunningLaunchScript,
+  Runtime,
+  StartOptions,
+} from './types';

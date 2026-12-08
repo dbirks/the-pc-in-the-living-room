@@ -1,0 +1,49 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "install",
+  "at": "2026-12-08T19:03:19.085Z",
+  "base": "http://127.0.0.1:8775",
+  "profile": "/home/david/.cache/rl-work/launchsteps-cover/p1",
+  "steps": [
+    "unlock=setup",
+    "approved=true"
+  ],
+  "shots": [
+    {
+      "name": "600-cov-installed",
+      "desc": "the library, with the game built and approved",
+      "file": "docs/screenshots/math-blaster-6-9/600-cov-installed.png",
+      "secs": null,
+      "bytes": 39045,
+      "colors": 111,
+      "mean": 253.6,
+      "white": 97.8,
+      "cover": false,
+      "step": null
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "notes": [],
+  "counters": {
+    "keys": 0,
+    "clicks": 0
+  },
+  "cover": {
+    "seenAt": [],
+    "lostAt": null,
+    "wholeScript": null,
+    "barWalked": false,
+    "barSamples": []
+  },
+  "roster": null,
+  "secondsToRoster": null,
+  "home": null,
+  "install": {
+    "retries": 0,
+    "done": true,
+    "seconds": 30,
+    "approved": true
+  },
+  "mash": null
+}

@@ -1,0 +1,415 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "play",
+  "at": "2026-12-08T19:06:24.777Z",
+  "base": "http://127.0.0.1:8775",
+  "profile": "/home/david/.cache/rl-work/launchsteps-cover/p1",
+  "steps": [
+    "tapped",
+    "cover up at the tap"
+  ],
+  "shots": [
+    {
+      "name": "601-cov-up",
+      "desc": "the loading screen, one moment after the tap on the tile",
+      "file": "docs/screenshots/math-blaster-6-9/601-cov-up.png",
+      "secs": 4,
+      "bytes": 26490,
+      "colors": 90,
+      "mean": 47,
+      "white": 1,
+      "cover": true,
+      "step": "0/12"
+    },
+    {
+      "name": "6015-cov",
+      "desc": "the cover 15 s after the tap, script at 0/12",
+      "file": "docs/screenshots/math-blaster-6-9/6015-cov.png",
+      "secs": 15,
+      "bytes": 26374,
+      "colors": 84,
+      "mean": 47,
+      "white": 1,
+      "cover": true,
+      "step": "0/12"
+    },
+    {
+      "name": "6040-cov",
+      "desc": "the cover 40 s after the tap, script at 0/12",
+      "file": "docs/screenshots/math-blaster-6-9/6040-cov.png",
+      "secs": 40,
+      "bytes": 30159,
+      "colors": 105,
+      "mean": 47.7,
+      "white": 1,
+      "cover": true,
+      "step": "0/12"
+    },
+    {
+      "name": "6055-cov",
+      "desc": "the cover 55 s after the tap, script at 0/12",
+      "file": "docs/screenshots/math-blaster-6-9/6055-cov.png",
+      "secs": 55,
+      "bytes": 30189,
+      "colors": 107,
+      "mean": 47.7,
+      "white": 1,
+      "cover": true,
+      "step": "0/12"
+    },
+    {
+      "name": "650-cov-after-mash",
+      "desc": "immediately after 10 random keys and 10 random taps on the cover",
+      "file": "docs/screenshots/math-blaster-6-9/650-cov-after-mash.png",
+      "secs": 58,
+      "bytes": 30091,
+      "colors": 107,
+      "mean": 47.7,
+      "white": 1,
+      "cover": true,
+      "step": "0/12"
+    },
+    {
+      "name": "6070-cov",
+      "desc": "the cover 70 s after the tap, script at 1/12",
+      "file": "docs/screenshots/math-blaster-6-9/6070-cov.png",
+      "secs": 70,
+      "bytes": 29818,
+      "colors": 106,
+      "mean": 47.6,
+      "white": 1,
+      "cover": true,
+      "step": "1/12"
+    },
+    {
+      "name": "6100-cov",
+      "desc": "the cover 100 s after the tap, script at 1/12",
+      "file": "docs/screenshots/math-blaster-6-9/6100-cov.png",
+      "secs": 100,
+      "bytes": 30232,
+      "colors": 111,
+      "mean": 47.6,
+      "white": 1,
+      "cover": true,
+      "step": "1/12"
+    },
+    {
+      "name": "6110-cov",
+      "desc": "the cover 110 s after the tap, script at 1/12",
+      "file": "docs/screenshots/math-blaster-6-9/6110-cov.png",
+      "secs": 110,
+      "bytes": 30048,
+      "colors": 108,
+      "mean": 47.6,
+      "white": 1,
+      "cover": true,
+      "step": "1/12"
+    },
+    {
+      "name": "6116-cov",
+      "desc": "the cover 116 s after the tap, script at 1/12",
+      "file": "docs/screenshots/math-blaster-6-9/6116-cov.png",
+      "secs": 116,
+      "bytes": 30189,
+      "colors": 107,
+      "mean": 47.6,
+      "white": 1,
+      "cover": true,
+      "step": "1/12"
+    },
+    {
+      "name": "6125-cov",
+      "desc": "the cover 125 s after the tap, script at 3/12",
+      "file": "docs/screenshots/math-blaster-6-9/6125-cov.png",
+      "secs": 125,
+      "bytes": 30250,
+      "colors": 107,
+      "mean": 47.4,
+      "white": 1,
+      "cover": true,
+      "step": "3/12"
+    },
+    {
+      "name": "6140-cov",
+      "desc": "the cover 140 s after the tap, script at 5/12",
+      "file": "docs/screenshots/math-blaster-6-9/6140-cov.png",
+      "secs": 140,
+      "bytes": 30050,
+      "colors": 108,
+      "mean": 47.2,
+      "white": 1,
+      "cover": true,
+      "step": "5/12"
+    },
+    {
+      "name": "6160-cov",
+      "desc": "the cover 160 s after the tap, script at 10/12",
+      "file": "docs/screenshots/math-blaster-6-9/6160-cov.png",
+      "secs": 160,
+      "bytes": 30450,
+      "colors": 109,
+      "mean": 46.7,
+      "white": 1,
+      "cover": true,
+      "step": "10/12"
+    },
+    {
+      "name": "6180-cov",
+      "desc": "the cover 180 s after the tap, script at 10/12",
+      "file": "docs/screenshots/math-blaster-6-9/6180-cov.png",
+      "secs": 180,
+      "bytes": 30050,
+      "colors": 105,
+      "mean": 46.7,
+      "white": 1,
+      "cover": true,
+      "step": "10/12"
+    },
+    {
+      "name": "6200-cov",
+      "desc": "the cover 200 s after the tap, script at 10/12",
+      "file": "docs/screenshots/math-blaster-6-9/6200-cov.png",
+      "secs": 200,
+      "bytes": 28928,
+      "colors": 104,
+      "mean": 46.7,
+      "white": 1,
+      "cover": true,
+      "step": "10/12"
+    },
+    {
+      "name": "6215-cov",
+      "desc": "the cover 215 s after the tap, script at 11/12",
+      "file": "docs/screenshots/math-blaster-6-9/6215-cov.png",
+      "secs": 215,
+      "bytes": 30517,
+      "colors": 108,
+      "mean": 46.6,
+      "white": 1,
+      "cover": true,
+      "step": "11/12"
+    },
+    {
+      "name": "6225-cov",
+      "desc": "the cover 225 s after the tap, script at 11/12",
+      "file": "docs/screenshots/math-blaster-6-9/6225-cov.png",
+      "secs": 225,
+      "bytes": 30054,
+      "colors": 104,
+      "mean": 46.6,
+      "white": 1,
+      "cover": true,
+      "step": "11/12"
+    },
+    {
+      "name": "6235-cov-down",
+      "desc": "the cover came down at 235 s",
+      "file": "docs/screenshots/math-blaster-6-9/6235-cov-down.png",
+      "secs": 235,
+      "bytes": 13906,
+      "colors": 16,
+      "mean": 53.1,
+      "white": 0,
+      "cover": false,
+      "step": null
+    },
+    {
+      "name": "690-cov-roster",
+      "desc": "the player roster, cover down, 235 s after the tap, after the mash",
+      "file": "docs/screenshots/math-blaster-6-9/690-cov-roster.png",
+      "secs": 235,
+      "bytes": 13906,
+      "colors": 16,
+      "mean": 53.1,
+      "white": 0,
+      "cover": false,
+      "step": null
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "notes": [
+    "after the mash at 58 s: cover=true step=0/12 pauseCard=false trouble=false",
+    "cover seen at 14 samples, came down at 235, bar walked=true",
+    "driver input total: 10 keys, 10 clicks (the mash, the tile, and any Keep going card)"
+  ],
+  "counters": {
+    "keys": 10,
+    "clicks": 10
+  },
+  "cover": {
+    "seenAt": [
+      15,
+      40,
+      55,
+      70,
+      100,
+      110,
+      116,
+      125,
+      140,
+      160,
+      180,
+      200,
+      215,
+      225
+    ],
+    "lostAt": 235,
+    "wholeScript": true,
+    "barWalked": true,
+    "barSamples": [
+      {
+        "at": 15,
+        "step": "0/12",
+        "bar": "0.08"
+      },
+      {
+        "at": 40,
+        "step": "0/12",
+        "bar": "0.08"
+      },
+      {
+        "at": 55,
+        "step": "0/12",
+        "bar": "0.08"
+      },
+      {
+        "at": 70,
+        "step": "1/12",
+        "bar": "0.15"
+      },
+      {
+        "at": 100,
+        "step": "1/12",
+        "bar": "0.15"
+      },
+      {
+        "at": 110,
+        "step": "1/12",
+        "bar": "0.15"
+      },
+      {
+        "at": 116,
+        "step": "1/12",
+        "bar": "0.15"
+      },
+      {
+        "at": 125,
+        "step": "3/12",
+        "bar": "0.31"
+      },
+      {
+        "at": 140,
+        "step": "5/12",
+        "bar": "0.46"
+      },
+      {
+        "at": 160,
+        "step": "10/12",
+        "bar": "0.85"
+      },
+      {
+        "at": 180,
+        "step": "10/12",
+        "bar": "0.85"
+      },
+      {
+        "at": 200,
+        "step": "10/12",
+        "bar": "0.85"
+      },
+      {
+        "at": 215,
+        "step": "11/12",
+        "bar": "0.92"
+      },
+      {
+        "at": 225,
+        "step": "11/12",
+        "bar": "0.92"
+      },
+      {
+        "at": 235,
+        "step": null,
+        "bar": null
+      }
+    ]
+  },
+  "roster": {
+    "name": "6235-cov-down",
+    "secs": 235,
+    "colors": 16,
+    "mean": 53.1,
+    "white": 0
+  },
+  "secondsToRoster": 235,
+  "home": null,
+  "install": null,
+  "mash": {
+    "keys": [
+      "f",
+      "ArrowLeft",
+      "k",
+      "Backspace",
+      "j",
+      "a",
+      "j",
+      "Escape",
+      "s",
+      "d"
+    ],
+    "taps": [
+      [
+        604,
+        463
+      ],
+      [
+        573,
+        525
+      ],
+      [
+        732,
+        628
+      ],
+      [
+        663,
+        496
+      ],
+      [
+        451,
+        592
+      ],
+      [
+        723,
+        665
+      ],
+      [
+        1041,
+        442
+      ],
+      [
+        1017,
+        441
+      ],
+      [
+        663,
+        481
+      ],
+      [
+        466,
+        652
+      ]
+    ],
+    "atSeconds": 58,
+    "state": {
+      "loading": true,
+      "covered": true,
+      "step": "0/12",
+      "bar": "0.08",
+      "playHome": false,
+      "pauseCard": false,
+      "trouble": false,
+      "shelf": false
+    }
+  }
+}

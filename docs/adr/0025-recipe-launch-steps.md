@@ -1,6 +1,7 @@
 # 0025. A recipe may ask the app to press its launcher once, so the child lands on the game
 
-Status: Accepted (adds an opt-in key; changes no decision in 0014, 0018, 0019 or 0020)
+Status: Accepted (adds an opt-in key; changes no decision in 0014, 0018, 0019 or 0020) —
+the *Cancellation* rule below is amended by the dated Update at the end of this file
 Date: 2026-12-08
 Supersedes: —
 
@@ -200,3 +201,77 @@ and the script ends on a screen rather than on a key press).
 * Next: `msb-ocean` and `dk-human-body` both stop behind a click-through wizard rather than a
   launcher; if a second recipe wants this key, it needs its own measurement and its own
   evidence entry, and the catalog test will notice it arriving.
+
+## Update (2026-12-08, same day): a scripted launch is part of LOADING
+
+The review of the commit above found the child-facing hole in it. The key works — five cold legs,
+215 s from the tap to the player roster with zero child input, `spikes/mb69-launchsteps` — but for
+those three and a half minutes *the child is watching a grown-up's launcher being driven*, and the
+rule "the child's own key wins", which is right in principle, is a trap in practice: one tap out of
+boredom cancels the script for good and leaves a seven-year-old on an Atlas File Chooser with no
+idea what any of it says. The picture they were promised arrives only after the routine, so the
+routine is loading. It should look like loading.
+
+So the child's loading screen now stays over the stage for the whole script — the **cover**. What
+changed, and what did not:
+
+* **Unchanged**: the recipe key, its bounds, the builder's validation, the step order, the waits,
+  the once-per-session rule, the first-painted-frame start, and the measured 215 s. The script is
+  the same script; the commit that superseded nothing is still the evidence for it.
+* **Amended — Cancellation**: while the cover is up, the child's input does **not** cancel the
+  script, because it is a tap on a loading screen and not a child taking over the guest. The gate
+  is honest and one-way: `runLaunchSteps(..., { ignoreInput })` is consulted per event, and
+  PlayScreen calls `setCovered(false)` when the cover comes down, so *uncovered* the rule above is
+  exactly what still happens. The one thing a covered child can press is the round Home button,
+  and it does what it has always done on a loading screen: stops the session — which stops the
+  script with it, `aborted: 'stopped'` — and goes straight back to the shelf, with nothing to save
+  because nothing was played.
+* **Amended — what the guest hears**: nothing. `PlayScreen` swallows `keydown` on `window` in the
+  capture phase while the cover is up (before js-dos' own window listener, which is why it is
+  attached at mount and not when the cover appears), and the cover is the element under the child's
+  finger, so a tap never reaches the pointer forwarder either. The guest is not given the keyboard
+  until the cover comes down — `focusGame()` runs after it, not before.
+* **Amended — the picture stays behind the cover**: a session that has a script to press keeps
+  `host.style.visibility` hidden until the script ends, which is the same rule the adapter already
+  applied between mounting and `ci-ready`. The loading screen's own background goes opaque for the
+  duration, so the promise holds twice over.
+* **New — the bar walks per step**: `RunningGame.launchScript` exposes `of`, `ran()`, `onStep()` and
+  `done`; the cover's bar is `(ran + 1) / (of + 1)`, so it is never empty and the last step lands it
+  on full. It measures the launcher now, which is why it restarts when the bytes finish.
+* **New — the cover cannot be a dead end**: `done` settles for every way the script can end —
+  finished, `stopped`, `halted`, `child-input`, and a new `never-painted` for a guest that never got
+  a frame to press at. If the emulator died, `onTrouble` has already landed the child on Trouble, as
+  everywhere else; otherwise the cover comes down and the child plays. Home always worked, and a
+  screen with a way out and no game behind it is the bug, not the cover.
+
+Code: `src/runtime/jsdos.ts` (the watch, the two new runner options, the hidden host),
+`src/runtime/types.ts` (`RunningLaunchScript`, one optional member on `RunningGame`),
+`src/child/PlayScreen.tsx` (+ `child-loading--cover`). Tests:
+`tests/unit/launchsteps-cover.test.tsx` — the screen holds the cover for the whole script and hands
+over after it, ten keys and an Escape die at the cover and travel normally once it is down, Home
+during the cover leaves with one `stop()` and no `save()`, three early ends all reach the game, a
+game with no script is untouched, and the runner's `onStep`/`ignoreInput` pair both ways.
+
+Measured 2026-12-08 through the app (`spikes/launchsteps-cover`, results and screens in
+`docs/screenshots/math-blaster-6-9/result-*-launchsteps-cover.json` / `6NN-cov*.png`, production
+build served by `node server/serve.mjs --port 8775 --dir dist`, fresh profile): one clean cold leg,
+cover present 4 s after the tap and at **every one of 14** samples on the recipe's own timeline
+(15 … 225 s), the bar walking `0.08 → 0.92` as the steps landed `0/12 → 11/12`; 10 random keys
+(`f ArrowLeft k Backspace j a j Escape s d`, Escape among them) and 10 random taps thrown at it at
+58 s and the script pressed on regardless and
+reached the roster — cover down at **235 s**, picture colours 16 / mean 53.1 / 13,906 B, `spikes/c5-sweep`'s
+signature for that screen, zero pageerrors — and the cover's own shots holding at mean 46.6–47.7
+the whole way while the guest under it crossed `atMenu` (mean 160.8) and the white chooser (white
+28 %), which is what an opaque cover looks like; a second leg, Home pressed 21 s into the script, back on
+the shelf in the same second, nothing saved, and the next session covered from its first moment. 235 s
+against this file's own 215 s is the same open-loop script on a busier box: the boot was slower, not
+the cover. The first leg of the set never counted — the emulator trapped at 10 s (`RuntimeError:
+unreachable`, the documented crash for this title under load) and the child's screen went to Trouble,
+(the screen 9 s later read mean 234 against the Trouble screen's 239, not a dead loading screen),
+which is the recovery this section promises; the leg was voided and rerun clean.
+
+Consequences of the amendment, said plainly: a launch script is no longer interruptible by the
+child it is written for, so its bounds are the only thing between a tap on a tile and the game, and
+`LAUNCH_STEP_MAX` × `LAUNCH_STEP_WAIT_MAX_MS` is now also the longest a child can be asked to wait
+for one. It is bounded, it is recipe data, it is watched by the Diagnostics log when it goes wrong,
+and the child has a house in the corner that has never once failed to work.

@@ -18,6 +18,53 @@ export interface StartOptions {
   onTrouble?(err: Error): void;
 }
 
+/** Where a session's launcher script got to when it stopped (docs/adr/0025). */
+export interface LaunchScriptOutcome {
+  /** steps carried out in full */
+  ran: number;
+  /** steps in the script */
+  of: number;
+  /**
+   * Why it ended: `null` = the whole script ran; `'stopped'` = the session went
+   * away (the round Home button, an unmount); `'halted'` = the guest froze or
+   * was paused; `'never-painted'` = the first frame never came, so the script
+   * never started.
+   */
+  aborted: 'child-input' | 'halted' | 'stopped' | 'never-painted' | null;
+}
+
+/**
+ * The launcher script a session is pressing for the child, when its recipe
+ * carries `build.launchSteps` (docs/adr/0025-recipe-launch-steps.md and the
+ * cover update in that file). Optional on {@link RunningGame}: a game with no
+ * script — the great majority — never grows one, and PlayScreen only ever shows
+ * its loading cover for a session that has this.
+ *
+ * The script does not start when `start()` resolves; it starts at the first
+ * painted frame, which on Math Blaster 6-9 is two minutes later (the copy-install
+ * runs between them). The watch therefore exists from `start()` onwards, sits at
+ * `ran: 0` through that gap, and the cover stays up the whole time.
+ */
+export interface RunningLaunchScript {
+  /** steps in the script, so a progress bar can count them */
+  readonly of: number;
+  /** steps carried out in full so far */
+  ran(): number;
+  /** resolves once the script ends, however it ends; never rejects */
+  readonly done: Promise<LaunchScriptOutcome>;
+  /** called on every step; returns the unsubscribe */
+  onStep(listener: (ran: number, of: number) => void): () => void;
+  /**
+   * Tell the script whether the picture is covered. It starts out **covered** —
+   * the script only exists because the app is pressing a launcher on the child's
+   * behalf, and while it does the child belongs behind a loading screen — so a
+   * key or a tap reaches neither the guest nor the script. `setCovered(false)` is
+   * how the screen gives ADR 0025's original rule back the moment the cover comes
+   * down: uncovered, any real input *is* the child taking over, and it cancels.
+   */
+  setCovered(covered: boolean): void;
+}
+
 export interface RunningGame {
   pause(): void;
   resume(): void;
@@ -40,6 +87,11 @@ export interface RunningGame {
    * appears when this is really there.
    */
   openLoadScreen?(): void;
+  /**
+   * The launcher script this session is playing for the child, or nothing when
+   * the game declares none ({@link RunningLaunchScript}, docs/adr/0025).
+   */
+  launchScript?: RunningLaunchScript;
 }
 
 export interface Runtime {

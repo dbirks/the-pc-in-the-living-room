@@ -186,6 +186,19 @@
 }
 
 /*
+  The launcher cover (docs/adr/0025's 2026-12-08 update, docs/design.md "Get
+  Ready"): the same loading screen, held over the stage while the app presses the
+  game's launcher for the child — minutes on Math Blaster 6-9. The ordinary
+  loading screen is 86 % opaque because behind it there is nothing yet but a
+  fetching bundle; here there is a live Windows 3.1 desktop, and 14 % of a File
+  Chooser showing through a "Getting your game ready…" screen is the exact thing
+  this change is to stop a child seeing. Solid, in the same slate.
+*/
+.child-loading--cover {
+  background: #1f2933;
+}
+
+/*
   Home on the loading screen and on Get Ready (docs/design.md principle 3).
   In-game the button is semi-transparent until the mouse comes near, because
   there the game picture is the thing to look at. Here it is the only way out of

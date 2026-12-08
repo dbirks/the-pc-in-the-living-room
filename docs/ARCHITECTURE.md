@@ -73,11 +73,18 @@ export interface RunningGame {
   screenshot(): Promise<Blob | null>;
   stop(): Promise<void>;               // release audio, pointer lock, workers; idempotent
   focus?(): void;                      // give the game the keyboard (optional per runtime)
+  launchScript?: RunningLaunchScript;  // the launcher script this session is pressing for the
+                                       // child (ADR 0025 + its cover update): of, ran(), done,
+                                       // onStep(), setCovered(). Absent = no script, no cover.
 }
 export interface Runtime { kind: string; start(o: StartOptions): Promise<RunningGame>; }
 ```
 
 Only one game runs at a time (Web Locks `navigator.locks.request('runtime', ...)`).
+
+- `/play` keeps the child's loading screen over the stage while the runtime presses a recipe's launcher for
+  them (`RunningGame.launchScript`, ADR 0025 and its cover update): keys swallowed, taps landing on the cover,
+  the bar walking one step per step, Home as the way out, the game revealed only once the script is over.
 
 ## Routes
 `/` Shelf · `/play/:gameId` PlayScreen · `/setup` · `/admin/login` · `/admin/{library,add,install/:gameId,saves,storage,diagnostics,settings}`.

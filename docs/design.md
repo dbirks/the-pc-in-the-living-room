@@ -68,6 +68,14 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
   fully opaque here — on these two screens it is the only way out, not a thing that must not distract from a game
   picture). A choice screen or a loading screen with no way out is the same bug.
 - If loading is slow (> 20 s), add a calm line: "Almost there!" Never a spinner alone.
+- **The launcher cover**: a recipe whose launcher the app presses for the child (`launchSteps`,
+  ADR 0025) stays behind this same loading screen — opaque, with the round Home button — until the
+  last step has run (≈3½ min on Math Blaster 6-9): pressing a launcher *is* loading. The bar walks
+  one notch per step; the child's keys are swallowed and their taps land on the cover, so neither
+  reaches the guest nor cancels the script; Home works and leaves as it does anywhere on this screen.
+  When the script ends the cover comes down and the game gets the keyboard — and if it ends early
+  for any reason short of Home, the cover still comes down, because a loading screen with no game
+  behind it is a dead end. See ADR 0025's update.
 - **Home while loading** asks nothing and shows no overlay: nothing has been played, so there is nothing to save.
   It stops the start — an in-flight `start()` is stopped the moment it resolves, and the half-booted engine's own
   surface is torn out of the DOM so no orphaned iframe/worker survives — and goes straight back to the shelf. Ten
