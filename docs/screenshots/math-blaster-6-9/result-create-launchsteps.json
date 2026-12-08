@@ -1,0 +1,267 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "create",
+  "at": "2026-12-08T18:01:09.859Z",
+  "base": "http://127.0.0.1:8773",
+  "profile": "/home/david/.cache/rl-work/mb69-launchsteps/p1",
+  "steps": [],
+  "shots": [
+    {
+      "name": "4016-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4016-ls.png",
+      "secs": 16,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4026-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4026-ls.png",
+      "secs": 26,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4036-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4036-ls.png",
+      "secs": 36,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4046-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4046-ls.png",
+      "secs": 46,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4056-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4056-ls.png",
+      "secs": 57,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4067-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4067-ls.png",
+      "secs": 67,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4077-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4077-ls.png",
+      "secs": 77,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4087-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4087-ls.png",
+      "secs": 87,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4097-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4097-ls.png",
+      "secs": 97,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4107-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4107-ls.png",
+      "secs": 107,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4117-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4117-ls.png",
+      "secs": 117,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "4127-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4127-ls.png",
+      "secs": 127,
+      "bytes": 9472,
+      "colors": 20,
+      "mean": 160.9,
+      "white": 2
+    },
+    {
+      "name": "4137-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4137-ls.png",
+      "secs": 137,
+      "bytes": 13013,
+      "colors": 21,
+      "mean": 168.6,
+      "white": 27.9
+    },
+    {
+      "name": "4147-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4147-ls.png",
+      "secs": 147,
+      "bytes": 13008,
+      "colors": 21,
+      "mean": 168.6,
+      "white": 27.9
+    },
+    {
+      "name": "4157-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4157-ls.png",
+      "secs": 157,
+      "bytes": 7834,
+      "colors": 14,
+      "mean": 0.8,
+      "white": 0
+    },
+    {
+      "name": "4167-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4167-ls.png",
+      "secs": 167,
+      "bytes": 174743,
+      "colors": 147,
+      "mean": 106.1,
+      "white": 1.5
+    },
+    {
+      "name": "4177-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4177-ls.png",
+      "secs": 177,
+      "bytes": 97108,
+      "colors": 93,
+      "mean": 152.6,
+      "white": 22.6
+    },
+    {
+      "name": "4187-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4187-ls.png",
+      "secs": 187,
+      "bytes": 200343,
+      "colors": 145,
+      "mean": 72,
+      "white": 1.1
+    },
+    {
+      "name": "4197-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4197-ls.png",
+      "secs": 198,
+      "bytes": 156694,
+      "colors": 137,
+      "mean": 107.2,
+      "white": 9.9
+    },
+    {
+      "name": "4208-ls",
+      "desc": "waiting for the roster before naming a player",
+      "file": "docs/screenshots/math-blaster-6-9/4208-ls.png",
+      "secs": 208,
+      "bytes": 13906,
+      "colors": 16,
+      "mean": 53.1,
+      "white": 0
+    },
+    {
+      "name": "409-ls-before-name",
+      "desc": "the roster, before the name",
+      "file": "docs/screenshots/math-blaster-6-9/409-ls-before-name.png",
+      "secs": 208,
+      "bytes": 13906,
+      "colors": 16,
+      "mean": 53.1,
+      "white": 0
+    },
+    {
+      "name": "410-ls-new-player",
+      "desc": "the New Player name box",
+      "file": "docs/screenshots/math-blaster-6-9/410-ls-new-player.png",
+      "secs": 212,
+      "bytes": 32128,
+      "colors": 106,
+      "mean": 114.4,
+      "white": 33
+    },
+    {
+      "name": "411-ls-typed",
+      "desc": "ZOE typed into the name box",
+      "file": "docs/screenshots/math-blaster-6-9/411-ls-typed.png",
+      "secs": 214,
+      "bytes": 33975,
+      "colors": 122,
+      "mean": 114,
+      "white": 32.6
+    },
+    {
+      "name": "412-ls-created",
+      "desc": "the roster with the new player on it",
+      "file": "docs/screenshots/math-blaster-6-9/412-ls-created.png",
+      "secs": 226,
+      "bytes": 33975,
+      "colors": 122,
+      "mean": 114,
+      "white": 32.6
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "notes": [],
+  "counters": {
+    "keys": 4,
+    "clicks": 1
+  },
+  "roster": {
+    "name": "4208-ls",
+    "secs": 208,
+    "colors": 16,
+    "mean": 53.1,
+    "white": 0
+  },
+  "secondsToRoster": 208,
+  "rosterHeld": null,
+  "install": null
+}

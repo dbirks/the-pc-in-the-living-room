@@ -106,3 +106,12 @@ verification (state downloading/verifying, bytesDone updated ≤ 4/s) → cover 
 → `getBuilder(runtime).build()` (state building) → games.status ready, launch + sizeBytes set, installs.state done.
 Any error → installs.state error + error message, games.status broken, logEvent. A Web Lock `install:<id>` prevents
 two tabs installing the same game. Recipes and builders: src/catalog/types.ts.
+
+### Opt-in js-dos `build` keys
+
+`backend`, `mouseEmulation`, `bootMbrFrom`, `layout` (win95/win98, `forceShell`, `autoquit`, `copySizeMb`),
+`isoFrom`, `needs`, `win31MouseNoAccel`, `pointerForward`, `pointerScale`, `pointerScaleY`, `pointerFlushMs`,
+`pointerChunkMickeys`, `pointerFirstTapRetryMs`, and **`launchSteps`** (ADR 0025, `docs/adr/0025-recipe-launch-steps.md`):
+a bounded script of `{waitMs, key?, click?}` steps the *app* presses for the child once per session, after the first
+painted frame, cancelled at once by the child's own key or tap. Today only `math-blaster-6-9` declares it; every
+other game's bundle and launch config is byte-identical to what it was without the key.

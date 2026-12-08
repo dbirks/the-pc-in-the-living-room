@@ -22,6 +22,12 @@
  *    `open-key`, `fullscreen-change`), so the fraction comes from our service
  *    worker streaming the bundle (`opfs-progress` postMessage) plus a coarse
  *    bump when the emulator is ready.
+ *  * **The app playing a launcher.** A recipe may carry `launchSteps`, a short
+ *    script pressed for the child once per session (ADR 0025, `runLaunchSteps`
+ *    below). Keys go in on `sendKeyEvent` directly rather than through the child's
+ *    keydown path, because a synthesized keystroke has no user focus to be refused
+ *    by js-dos's `shouldHandleKeyEvent` — and because the script must not depend on
+ *    the canvas having focus, which is exactly what a two-minute boot is bad at.
  *
  * Verified against js-dos 8.5.4 (source maps in dist, plus
  * https://js-dos.com/player-api.html and the spike in spikes/jsdos/).
@@ -29,6 +35,7 @@
 import type { LaunchConfig, SaveRecord } from '../lib/types';
 import { addSave, readSave } from '../lib/saves';
 import { logEvent } from '../lib/log';
+import { launchStepKeys, parseLaunchSteps, type JsdosLaunchStep } from './jsdos-builder';
 import { registerRuntime } from './index';
 import type { RunningGame, Runtime, StartOptions } from './types';
 
@@ -94,6 +101,16 @@ interface CommandInterfaceLike {
   sendMouseMotion?(x: number, y: number): void;
   sendMouseRelativeMotion?(x: number, y: number): void;
   sendMouseButton?(button: number, pressed: boolean): void;
+  /**
+   * The key wire. js-dos' own DOM keydown handler funnels into exactly this
+   * method (`public/vendor/js-dos/js-dos.js`: `sendKeyEvent(e.keyCode, ...)`) and
+   * the soft keyboard's combinations use `simulateKeyPress(...codes)` — every code
+   * pressed at one instant and released 16 ms later, which lifts the modifier
+   * *before* the base key. A menu accelerator needs the other order (hold Alt, tap
+   * the letter, lift Alt), so the `launchSteps` runner drives `sendKeyEvent`
+   * itself rather than borrowing that one. ADR 0025.
+   */
+  sendKeyEvent?(code: number, pressed: boolean): void;
   events(): { onExit?(consumer: () => void): void };
 }
 
@@ -916,6 +933,272 @@ export function attachPointerInput(
   };
 }
 
+/**
+ * How long a synthesized key press is held, and what follows it. A held key the
+ * guest cannot see is worse than no key at all: DOSBox-X delivers INT 9 by poll,
+ * so a press released inside one tick can vanish. 120 ms is above the 16 ms the
+ * vendored soft keyboard gives itself and below the 250 ms at which a held
+ * keyboard repeat starts typing `ffffff`; the same figure after a tap covers its
+ * release. Not measured on this title — the measured cold run below reached the
+ * roster with them (`spikes/mb69-launchsteps`).
+ */
+export const LAUNCH_STEP = {
+  keyHoldMs: 120,
+  keyGapMs: 120,
+  tapHoldMs: 120,
+  /**
+   * How often a long wait asks again whether the session is still there. A child's
+   * own key or tap is seen instantly (the listeners below); this is the other half —
+   * the Stop-playing card can arrive without any input at all, from the five-minute
+   * idle timer, and a key held for 250 ms into a paused emulator is a key the guest
+   * may deliver when the child comes back.
+   */
+  checkMs: 250,
+} as const;
+
+/**
+ * One thing the `launchSteps` runner does. A step expands into a short run of
+ * these so a wait can be interrupted the moment the child touches something,
+ * instead of only at the next step.
+ */
+export type LaunchStepOp =
+  | { step: number; last: boolean; kind: 'wait'; ms: number }
+  | { step: number; last: boolean; kind: 'down'; codes: number[] }
+  | { step: number; last: boolean; kind: 'up'; codes: number[] }
+  | { step: number; last: boolean; kind: 'move'; x: number; y: number }
+  | { step: number; last: boolean; kind: 'button'; pressed: boolean };
+
+/**
+ * Flatten validated steps into the ops to perform, in order (exported for
+ * `tests/unit/jsdos-launch-steps.test.ts`). A `click` is sent in the same shape a
+ * child's own tap takes on the absolute wire — motion, press, motion, hold, motion,
+ * release — because that is the one measured to move a Win 3.1 guest
+ * (docs/adr/0019-win31-int33-pointer.md), and a chord is modifiers first, base key
+ * last, released in reverse so the modifier is never lifted under the letter.
+ */
+export function launchStepOps(
+  steps: readonly JsdosLaunchStep[],
+  timings: typeof LAUNCH_STEP = LAUNCH_STEP,
+): LaunchStepOp[] {
+  const ops: LaunchStepOp[] = [];
+  const wait = (step: number, ms: number): LaunchStepOp => ({ step, last: false, kind: 'wait', ms });
+  steps.forEach((entry, index) => {
+    if (entry.waitMs > 0) ops.push(wait(index, entry.waitMs));
+    const action: LaunchStepOp[] = [];
+    if (entry.key !== undefined) {
+      // Validated by the builder, so `null` here means stored data went strange.
+      for (const codes of launchStepKeys(entry.key) ?? []) {
+        action.push({ step: index, last: false, kind: 'down', codes });
+        action.push(wait(index, timings.keyHoldMs));
+        action.push({ step: index, last: false, kind: 'up', codes: [...codes].reverse() });
+      }
+    } else if (entry.click !== undefined) {
+      const { x, y } = entry.click;
+      action.push({ step: index, last: false, kind: 'move', x, y });
+      action.push({ step: index, last: false, kind: 'button', pressed: true });
+      action.push({ step: index, last: false, kind: 'move', x, y });
+      action.push(wait(index, timings.tapHoldMs));
+      action.push({ step: index, last: false, kind: 'move', x, y });
+      action.push({ step: index, last: false, kind: 'button', pressed: false });
+    }
+    if (action.length === 0) {
+      // A step with no action is a pure wait: how a boot longer than one allowed
+      // wait is crossed. Its wait is the only op it owns, and is the last one.
+      const owned = ops[ops.length - 1];
+      if (owned !== undefined && owned.step === index) ops[ops.length - 1] = { ...owned, last: true };
+    } else {
+      action.push(wait(index, timings.keyGapMs));
+      action[action.length - 1] = { ...action[action.length - 1]!, last: true };
+      ops.push(...action);
+    }
+  });
+  return ops;
+}
+
+/** What the runner needs of the guest: the three wires a child's input uses. */
+export interface LaunchStepIo {
+  sendKeyEvent?(code: number, pressed: boolean): void;
+  sendMouseMotion?(x: number, y: number): void;
+  sendMouseButton?(button: number, pressed: boolean): void;
+}
+
+/** Why a `launchSteps` script stopped early; `null` means it finished. */
+export type LaunchStepAbort = 'child-input' | 'halted' | 'stopped' | null;
+
+export interface LaunchStepOutcome {
+  /** Steps carried out in full. */
+  ran: number;
+  of: number;
+  aborted: LaunchStepAbort;
+}
+
+export interface LaunchStepRun {
+  readonly done: Promise<LaunchStepOutcome>;
+  /** Stand the script down: the session went away. */
+  cancel(): void;
+}
+
+export interface LaunchStepOptions {
+  /**
+   * Watched for a trusted `keydown` / `pointerdown`. Any real input means the
+   * child took over, and the script stops at once — a tap on the round Home
+   * button counts, which is the point: the card is on its way. Pass `window`.
+   * Not trusted events do not count, so neither does the runtime's own synthetic
+   * audio wake (`wake()` below dispatches one on `document`).
+   */
+  inputTarget?: EventTarget | null;
+  /** True while the session is paused or stopped — i.e. the Stop-playing card. */
+  halted?: () => boolean;
+  timings?: typeof LAUNCH_STEP;
+}
+
+/**
+ * Play a recipe's `launchSteps` script to the guest once (docs/adr/0025-recipe-launch-steps.md).
+ *
+ * Timers are one wait at a time, never one per step, so cancelling lands during a
+ * two-minute boot rather than at its end; `vi.useFakeTimers()` drives it in tests.
+ * The caller owns when this starts (after the first painted frame) and why it may
+ * not (`restore.kind === 'snapshot'`).
+ */
+export function runLaunchSteps(
+  steps: readonly JsdosLaunchStep[],
+  io: LaunchStepIo,
+  options: LaunchStepOptions = {},
+): LaunchStepRun {
+  const timings = options.timings ?? LAUNCH_STEP;
+  const ops = launchStepOps(steps, timings);
+  let settle: (value: LaunchStepOutcome) => void = () => undefined;
+  const done = new Promise<LaunchStepOutcome>((resolve) => {
+    settle = resolve;
+  });
+  let cursor = 0;
+  let ran = 0;
+  let timer: number | null = null;
+  let finished = false;
+  let waiting: LaunchStepOp | null = null;
+  let waitLeft = 0;
+
+  const detachInput = options.inputTarget === undefined || options.inputTarget === null
+    ? (): void => undefined
+    : watchTrustedInput(options.inputTarget, () => finish('child-input'));
+
+  function finish(aborted: LaunchStepAbort): void {
+    if (finished) return;
+    finished = true;
+    if (timer !== null) window.clearTimeout(timer);
+    timer = null;
+    detachInput();
+    settle({ ran, of: steps.length, aborted });
+  }
+
+  function apply(op: LaunchStepOp): void {
+    switch (op.kind) {
+      case 'wait':
+        return;
+      case 'down':
+        for (const code of op.codes) io.sendKeyEvent?.(code, true);
+        return;
+      case 'up':
+        for (const code of op.codes) io.sendKeyEvent?.(code, false);
+        return;
+      case 'move':
+        io.sendMouseMotion?.(op.x, op.y);
+        return;
+      case 'button':
+        io.sendMouseButton?.(0, op.pressed);
+        return;
+    }
+  }
+
+  /** Run ops until the next wait; a wait is sliced and re-enters through the timer. */
+  function pump(): void {
+    timer = null;
+    if (finished) return;
+    if (options.halted?.() === true) {
+      finish('halted');
+      return;
+    }
+    for (;;) {
+      const op = ops[cursor];
+      if (op === undefined) {
+        finish(null);
+        return;
+      }
+      cursor += 1;
+      if (op.kind === 'wait') {
+        waiting = op;
+        waitLeft = op.ms;
+        armWait();
+        return;
+      }
+      apply(op);
+      if (op.last) ran = op.step + 1;
+    }
+  }
+
+  /**
+   * A wait is never one timer: `LAUNCH_STEP.checkMs` at a time, so a boot wait of a
+   * minute and a half can stop on the first tap the child sends into it instead of
+   * at its end.
+   */
+  function armWait(): void {
+    timer = window.setTimeout(onWait, Math.min(waitLeft, timings.checkMs));
+  }
+
+  function onWait(): void {
+    timer = null;
+    if (finished) return;
+    if (options.halted?.() === true) {
+      // The Stop-playing card is up (or the session has stopped): nothing more is
+      // ever sent, and the script is not resumed when the child says "Keep playing"
+      // — the pause was them, whatever started it.
+      finish('halted');
+      return;
+    }
+    waitLeft -= timings.checkMs;
+    if (waitLeft > 0) {
+      armWait();
+      return;
+    }
+    if (waiting?.last) ran = waiting.step + 1;
+    waiting = null;
+    pump();
+  }
+
+  pump();
+  return { done, cancel: () => finish('stopped') };
+}
+
+/** Watch `target` for input that came from the child themself; returns the detach. */
+function watchTrustedInput(target: EventTarget, onInput: () => void): () => void {
+  const note = (event: Event): void => {
+    if (event.isTrusted) onInput();
+  };
+  const capture = { capture: true } as const;
+  target.addEventListener('keydown', note, capture);
+  target.addEventListener('pointerdown', note, capture);
+  return () => {
+    target.removeEventListener('keydown', note, capture);
+    target.removeEventListener('pointerdown', note, capture);
+  };
+}
+
+/**
+ * `launch.launchSteps` back into steps, or `null` when there is no script or the
+ * stored one no longer passes the builder's bounds. A launch config is data on
+ * disk written by whichever version installed the game, so it is re-validated
+ * here rather than trusted — and a script with one bad step is not run at all
+ * rather than run half way. Exported for `tests/unit/jsdos-launch-steps.test.ts`.
+ */
+export function readLaunchSteps(value: unknown): JsdosLaunchStep[] | null {
+  if (!Array.isArray(value)) return null;
+  try {
+    return parseLaunchSteps(value);
+  } catch {
+    return null;
+  }
+}
+
 class JsdosGame implements RunningGame {
   private stopped = false;
   private paused = false;
@@ -1186,9 +1469,22 @@ async function start(options: StartOptions): Promise<RunningGame> {
     })
     : () => undefined;
 
+  // ADR 0025: a recipe may ask the app to play its launcher once. Recipe data read
+  // back out of the launch config, so it went through `parseLaunchSteps` at build
+  // time; `launchRun` stays null for the great majority of games, which declare no
+  // script at all.
+  const launchSteps = readLaunchSteps(launch['launchSteps']);
+  let launchRun: LaunchStepRun | null = null;
+
   const running = new JsdosGame(props, command, host, game.id, url, () => {
     navigator.serviceWorker.removeEventListener('message', forwardProgress);
-  }, detachPointer);
+  }, () => {
+    detachPointer?.();
+    // ADR 0025: stopping the session stops the script with it, whatever step it
+    // had reached.
+    launchRun?.cancel();
+    launchRun = null;
+  });
   running.focus();
   // A second session in the same document is the case this guards (ADR 0014):
   // without it the child taps "Keep going" and the screen stays black. One wake is
@@ -1216,9 +1512,39 @@ async function start(options: StartOptions): Promise<RunningGame> {
   // In the background: start() must not hold the loading screen for a title that
   // opens on a deliberate black fade, and the wake goes quiet once the game is
   // paused or stopped (see `wake` above).
+  //
+  // The launcher script waits for the same moment the wake stops: the first
+  // painted frame. Before that the guest has no screen to press keys at (ADR 0025:
+  // "Timing: run ONCE per session after the first painted frame").
+  const startLaunchSteps = (): void => {
+    if (launchSteps === null || launchRun !== null) return;
+    // Both a fresh session and a resumed one boot the guest from its own autoexec,
+    // so both are standing at the launcher when the first frame lands — that is the
+    // rule ADR 0025 states, and a snapshot-style restore is the one case it does
+    // not hold: that would land wherever the child left the game, mid-level, and
+    // typing into it. js-dos has no such state today; the check is the rule written
+    // down rather than assumed away.
+    if (restore?.kind === 'snapshot') return;
+    launchRun = runLaunchSteps(launchSteps, command, {
+      inputTarget: window,
+      halted: () => running.halted,
+    });
+    void launchRun.done.then((outcome) => {
+      if (outcome.aborted === null) return;
+      // A script the child cut short needs no log line — they were here. One that
+      // stopped because the guest froze does.
+      if (outcome.aborted !== 'child-input') {
+        void logEvent('info', 'js-dos: the launcher script stopped early', {
+          gameId: game.id,
+          detail: `${outcome.aborted} after ${outcome.ran}/${outcome.of} steps`,
+        });
+      }
+    });
+  };
   let painted = false;
   void wakeUntilPainted(wake, command).then((lit) => {
     painted = lit;
+    if (lit) startLaunchSteps();
     if (lit || running.halted) return;
     void logEvent('warn', 'js-dos: the picture was still black after the wake', {
       gameId: game.id,

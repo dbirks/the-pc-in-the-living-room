@@ -1,0 +1,29 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "install",
+  "at": "2026-12-08T17:46:12.622Z",
+  "base": "http://127.0.0.1:8773",
+  "profile": "/home/david/.cache/rl-work/mb69-launchsteps/p2",
+  "steps": [
+    "unlock=setup",
+    "approved=true"
+  ],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "notes": [],
+  "counters": {
+    "keys": 0,
+    "clicks": 0
+  },
+  "roster": null,
+  "secondsToRoster": null,
+  "rosterHeld": null,
+  "install": {
+    "retries": 0,
+    "done": true,
+    "card": "Ready!Show to kidsUntil you press this, the child’s shelf stays empty.Test playBack to library",
+    "seconds": 32,
+    "approved": true
+  }
+}

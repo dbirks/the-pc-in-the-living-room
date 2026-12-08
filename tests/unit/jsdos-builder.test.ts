@@ -1079,6 +1079,30 @@ describe('the launch config the runtime reads (ADR 0014)', () => {
     expect(conf).toContain('autolock=true');
     expect(conf).toContain('mouse_emulation=ps2');
   });
+
+  it("carries a recipe's launcher script into the launch config, and gives it to nobody else (ADR 0025)", async () => {
+    await stageSource('unit-game', 'hello.zip', com);
+    const steps = [{ waitMs: 60_000 }, { waitMs: 4_000, click: { x: 0.625, y: 0.0417 } }, { waitMs: 3_000, key: 'Alt+F' }];
+    const built = await jsdosBuilder.build(
+      'unit-game',
+      recipeFor({ mounts: [{ drive: 'C', source: 'hello.zip' }], start: 'HELLO.COM', launchSteps: steps }, { 'hello.zip': com.length }),
+    );
+    // The same steps, in the same order, as authored — the runtime re-checks them
+    // against these bounds rather than trusting the file on disk, and this is the
+    // only road from `launchSteps:` in a recipe to a key press in a guest.
+    expect(built.launch['launchSteps']).toEqual(steps);
+
+    // A game that declares nothing must not gain a script, and the byte-for-byte
+    // rule of ADR 0025 ("every other game byte-identical") is about its launch
+    // config as much as about its bundle.
+    await stageSource('other-game', 'hello.zip', com);
+    const plain = await jsdosBuilder.build(
+      'other-game',
+      recipeFor({ mounts: [{ drive: 'C', source: 'hello.zip' }], start: 'HELLO.COM' }, { 'hello.zip': com.length }),
+    );
+    expect('launchSteps' in plain.launch).toBe(false);
+    expect(JSON.stringify(plain.launch)).not.toMatch(/launchSteps|waitMs/);
+  });
 });
 
 describe('jsdosBuilder.build with the Win 3.1 builder keys', () => {

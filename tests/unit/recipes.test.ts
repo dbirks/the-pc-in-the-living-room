@@ -177,3 +177,77 @@ describe('busytown-1993 (Recommended)', () => {
     expect(curated.year).toBe(1993); // the item's own title carries no year
   });
 });
+
+/**
+ * `launchSteps` (docs/adr/0025-recipe-launch-steps.md): the key that lets a recipe
+ * ask the app to press its launcher once per session. It is opt-in, so the promise
+ * here is mostly about the recipes that *do* carry it — and about nobody else picking
+ * it up by accident, because a script that fires on a title that does not need one
+ * presses keys into whatever the child was already doing.
+ */
+describe('build.launchSteps across the catalog (ADR 0025)', () => {
+  const withSteps = recipes.filter((recipe) => Array.isArray(recipe.build['launchSteps']));
+
+  it('is carried by exactly one recipe today: math-blaster-6-9', () => {
+    // Every other title reaches its own front door unaided, or is not a Win 3.1 game
+    // with a File Chooser in front of it. A second recipe that needs this will show
+    // up here and is welcome to it.
+    expect(withSteps.map((recipe) => recipe.id)).toEqual(['math-blaster-6-9']);
+  });
+
+  it('keeps every declared script inside the bounds the builder would enforce', () => {
+    for (const recipe of withSteps) {
+      const steps = recipe.build['launchSteps'] as {
+        waitMs: number; key?: string; click?: { x: number; y: number };
+      }[];
+      expect(steps.length, recipe.id).toBeGreaterThan(0);
+      expect(steps.length, `${recipe.id} script`).toBeLessThanOrEqual(20);
+      for (const step of steps) {
+        expect(step.waitMs, `${recipe.id} wait`).toBeGreaterThanOrEqual(0);
+        expect(step.waitMs, `${recipe.id} wait`).toBeLessThanOrEqual(60_000);
+        expect(step.key === undefined || step.click === undefined, `${recipe.id} one action`).toBe(true);
+        if (step.click === undefined) continue;
+        // Guest-relative, not guest pixels: a recipe that says (336, 167) would be
+        // aimed at the bottom-right corner of everything.
+        expect(step.click.x, `${recipe.id} click x`).toBeGreaterThanOrEqual(0);
+        expect(step.click.x, `${recipe.id} click x`).toBeLessThanOrEqual(1);
+        expect(step.click.y, `${recipe.id} click y`).toBeGreaterThanOrEqual(0);
+        expect(step.click.y, `${recipe.id} click y`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('ends on the screen the child wanted rather than on a key press', () => {
+    // The script's job is to *arrive*. The last thing it does must not be to choose,
+    // buy or confirm something in the child's name.
+    for (const recipe of withSteps) {
+      const steps = recipe.build['launchSteps'] as { key?: string; click?: unknown }[];
+      const last = steps[steps.length - 1]!;
+      expect(last.key, `${recipe.id} ends on a key`).toBeUndefined();
+      expect(last.click, `${recipe.id} ends on a click`).toBeUndefined();
+    }
+  });
+
+  it('math-blaster-6-9 scripts the measured six presses, in the measured order', () => {
+    // spikes/c5-sweep/steps/mb69-restart.json: the atMenu title bar, `Alt+F`,
+    // `Enter`, the Atlas File Chooser's File Name field, select-all, delete,
+    // `megamb.bap`, `Enter`, and one click to leave the Cinepak intro.
+    const steps = recipe('math-blaster-6-9').build['launchSteps'] as { key?: string }[];
+    expect(steps.filter((step) => step.key !== undefined).map((step) => step.key)).toEqual([
+      'Alt+F', 'Enter', 'Ctrl+A', 'Delete', 'megamb.bap', 'Enter',
+    ]);
+    // The card's promise has to stay true: a grown-up is no longer needed to start it.
+    expect(recipe('math-blaster-6-9').compat.summary.toLowerCase()).not.toMatch(/grown-up|key/);
+  });
+
+  it('does not put a launcher script on a title that is not on the absolute wire', () => {
+    // `parseJsdosBuild` refuses the combination; asserted here too so a recipe cannot
+    // drift into it by editing the two keys in separate commits.
+    for (const recipe of withSteps) {
+      const forward = recipe.build['pointerForward'];
+      if (forward === undefined || forward === 'absolute') continue;
+      const steps = recipe.build['launchSteps'] as { click?: unknown }[];
+      expect(steps.some((step) => step.click !== undefined), recipe.id).toBe(false);
+    }
+  });
+});

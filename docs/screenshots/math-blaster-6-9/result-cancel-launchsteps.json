@@ -1,0 +1,69 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "cancel",
+  "at": "2026-12-08T18:20:56.001Z",
+  "base": "http://127.0.0.1:8773",
+  "profile": "/home/david/.cache/rl-work/mb69-launchsteps/p1",
+  "steps": [],
+  "shots": [
+    {
+      "name": "600-ls-cancelled",
+      "desc": "immediately after the child pressed a key",
+      "file": "docs/screenshots/math-blaster-6-9/600-ls-cancelled.png",
+      "secs": 25,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "6090-ls",
+      "desc": "90 s after the tap, with the script cancelled at 25 s",
+      "file": "docs/screenshots/math-blaster-6-9/6090-ls.png",
+      "secs": 90,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "6150-ls",
+      "desc": "150 s after the tap, with the script cancelled at 25 s",
+      "file": "docs/screenshots/math-blaster-6-9/6150-ls.png",
+      "secs": 150,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "6215-ls",
+      "desc": "215 s after the tap, with the script cancelled at 25 s",
+      "file": "docs/screenshots/math-blaster-6-9/6215-ls.png",
+      "secs": 215,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "notes": [
+    "cancelled at 25 s; the screen at the end was colours=20 mean=160.8 (the shot after the key read colours=20 mean=160.8)"
+  ],
+  "counters": {
+    "keys": 1,
+    "clicks": 0
+  },
+  "roster": null,
+  "secondsToRoster": null,
+  "rosterHeld": null,
+  "install": null,
+  "cancelled": {
+    "interruptSeconds": 25,
+    "reachedRoster": false,
+    "driverKeys": 1,
+    "driverClicks": 0
+  }
+}

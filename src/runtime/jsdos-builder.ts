@@ -118,6 +118,20 @@ export interface JsdosMount {
   isoFrom?: string;
 }
 
+/**
+ * One step of a `launchSteps` script (docs/adr/0025-recipe-launch-steps.md).
+ * Exactly one of `key` / `click` may be present; a step with neither is a pure
+ * wait, which is how a long boot is split across the ≤ 60 s bound.
+ */
+export interface JsdosLaunchStep {
+  /** ms to let the guest run before this step's action. */
+  waitMs: number;
+  /** A key name (`Enter`), a chord (`Alt+F`, `Ctrl+A`) or plain text to type. */
+  key?: string;
+  /** A tap at guest-relative coordinates: 0..1 on both axes. */
+  click?: { x: number; y: number };
+}
+
 export interface JsdosBuildSpec {
   mounts: JsdosMount[];
   /** What to run, Archive `emulator_start` style: `"Busytown/IAFIX.BAT"`, `"d:\\runapp SETUP.exe"`. */
@@ -193,6 +207,23 @@ export interface JsdosBuildSpec {
    * accelerated defaults apply). Default on for `pointerForward: 'relative'`.
    */
   win31MouseNoAccel?: boolean;
+  /**
+   * `launchSteps`: a short script the **runtime plays for the child** once per
+   * session, after the first painted frame (docs/adr/0025-recipe-launch-steps.md).
+   * It exists for one thing: a Windows title that boots into its own launcher and
+   * will not show its player list until somebody walks it (Math Blaster 6–9:
+   * `Alt+F`, `Enter`, the File Name field, `megamb.bap`, `Enter` — 6 keys and 6
+   * clicks, measured 2026-12-08 by `spikes/c5-sweep` and re-measured for ADR 0025
+   * by `spikes/mb69-launchsteps`). Each step is `{ waitMs, key?, click? }`: wait
+   * `waitMs`, then press `key` (a named key, a modifier chord like `Alt+F`, or
+   * plain text to type) or tap `click` at guest-relative 0..1 coordinates — the
+   * same shape a child's own tap is given to DOSBox-X. Bounded on purpose:
+   * `LAUNCH_STEPS_MAX` steps, `LAUNCH_STEP_WAIT_MAX_MS` per wait,
+   * `LAUNCH_TEXT_MAX` typed characters.
+   * Carried into the launch config; the abort lives in the runtime (any real
+   * child input cancels it — their input wins).
+   */
+  launchSteps?: JsdosLaunchStep[];
   /** Extra `[autoexec]` lines, appended after the generated ones. */
   autoexec?: string[];
   /**
@@ -359,6 +390,8 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
     else spec.pointerScale = value;
   }
   if (typeof build['win31MouseNoAccel'] === 'boolean') spec.win31MouseNoAccel = build['win31MouseNoAccel'];
+  const launchSteps = build['launchSteps'];
+  if (launchSteps !== undefined) spec.launchSteps = parseLaunchSteps(launchSteps);
   const autoexec = build['autoexec'];
   if (Array.isArray(autoexec) && autoexec.every((line) => typeof line === 'string')) {
     spec.autoexec = autoexec as string[];
@@ -421,7 +454,212 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
   } else if (patches !== undefined) {
     throw new JsdosBuildError('jsdos build.patches must be an array');
   }
+  if (spec.launchSteps?.some((step) => step.click !== undefined)
+    && spec.pointerForward !== undefined && spec.pointerForward !== 'absolute') {
+    throw new JsdosBuildError('jsdos build.launchSteps clicks need the absolute pointer wire (drop pointerForward)');
+  }
   return spec;
+}
+
+// ---------------------------------------------------------------------------
+// launchSteps: what a recipe may script the app to press (docs/adr/0025)
+// ---------------------------------------------------------------------------
+
+/** The largest `launchSteps` script a recipe may ship. */
+export const LAUNCH_STEP_MAX = 20;
+/** One wait inside a `launchSteps` script never runs longer than this. */
+export const LAUNCH_STEP_WAIT_MAX_MS = 60_000;
+/** The longest plain text a `launchSteps` step may type. */
+export const LAUNCH_TEXT_MAX = 32;
+
+/**
+ * The DOSBox-X key codes js-dos expects on `sendKeyEvent`, for the modifier keys
+ * a `launchSteps` chord may name. Read off the vendored player, not from memory:
+ * `public/vendor/js-dos/js-dos.js` names them `KBD_leftshift/rightshift`,
+ * `KBD_leftctrl/rightctrl`, `KBD_leftalt/rightalt` and the DOM-keyCode table
+ * `va`/`_a` maps 16/17/18 to 340/341/342 — the *left* keys, which is what a
+ * synthesized chord should hold. `KBD_leftalt` is 342 and `KBD_rightalt` 346 in
+ * that same table.
+ */
+export const LAUNCH_MODIFIER_CODES: Record<string, number> = {
+  SHIFT: 340,
+  CTRL: 341,
+  ALT: 342,
+};
+
+/**
+ * The named keys a `launchSteps` step may press. Same source as
+ * {@link LAUNCH_MODIFIER_CODES}: the `KBD_*` table in the vendored player
+ * (`KBD_esc:256`, `KBD_enter:257`, `KBD_tab:258`, `KBD_backspace:259`,
+ * `KBD_insert:260`, `KBD_delete:261`, `KBD_left:263`, `KBD_right:262`,
+ * `KBD_down:264`, `KBD_up:265`, `KBD_home:268`, `KBD_end:269`,
+ * `KBD_pageup:266`, `KBD_pagedown:267`, `KBD_f1:290 … KBD_f12:301`).
+ */
+export const LAUNCH_KEY_CODES: Record<string, number> = {
+  ESC: 256,
+  ESCAPE: 256,
+  ENTER: 257,
+  TAB: 258,
+  BACKSPACE: 259,
+  INSERT: 260,
+  DELETE: 261,
+  HOME: 268,
+  END: 269,
+  PAGEUP: 266,
+  PAGEDOWN: 267,
+  UP: 265,
+  DOWN: 264,
+  LEFT: 263,
+  RIGHT: 262,
+  F1: 290,
+  F2: 291,
+  F3: 292,
+  F4: 293,
+  F5: 294,
+  F6: 295,
+  F7: 296,
+  F8: 297,
+  F9: 298,
+  F10: 299,
+  F11: 300,
+  F12: 301,
+};
+
+/**
+ * Plain text a step may type, beyond letters, digits and space. The code of each
+ * of these *is* its ASCII code in the vendored `KBD_*` table (`KBD_period:46`,
+ * `KBD_comma:44`, `KBD_minus:45`, `KBD_equals:61`, `KBD_semicolon:59`,
+ * `KBD_quote:39`, `KBD_slash:47`, `KBD_backslash:92`, `KBD_leftbracket:91`,
+ * `KBD_rightbracket:93`, `KBD_grave:96`), which is why letters and digits need no
+ * entry here at all. Note what is *not* here: `+`, because a `+` in a step means a
+ * chord, and `:` `"` `(` `)`, because typing them would need a held Shift on a
+ * punctuation key — a recipe that needs those is past what this key should do.
+ */
+export const LAUNCH_TEXT_CODES: Record<string, number> = {
+  ' ': 32,
+  '.': 46,
+  ',': 44,
+  '-': 45,
+  '=': 61,
+  ';': 59,
+  '\'': 39,
+  '/': 47,
+  '\\': 92,
+  '[': 91,
+  ']': 93,
+  '`': 96,
+};
+
+/**
+ * The one press of one key: the codes to hold, modifier(s) first, released in
+ * reverse. {@link launchStepKeys} returns a list of these — one for a key or a
+ * chord, one per character for plain text.
+ */
+export type LaunchKeyPress = number[];
+
+/** The code of a single character, with the Shift code in front when it needs one. */
+function launchCharPress(char: string): LaunchKeyPress | null {
+  // A letter or digit is its own uppercased ASCII code — the same trick the
+  // vendored player's own DOM table uses (`va[65 … 90] = 65 … 90`): `KBD_a` is 65.
+  if (/^[a-z0-9]$/.test(char)) return [char.toUpperCase().charCodeAt(0)];
+  if (/^[A-Z]$/.test(char)) return [LAUNCH_MODIFIER_CODES.SHIFT!, char.charCodeAt(0)];
+  const code = LAUNCH_TEXT_CODES[char];
+  return code === undefined ? null : [code];
+}
+
+/**
+ * Translate a step's `key` into the presses to send, or `null` when the step
+ * names nothing this app can type. A `+` makes it a chord (`Alt+F`, `Ctrl+A`,
+ * `Shift+Tab`); a whole word in {@link LAUNCH_KEY_CODES} is that key; anything
+ * else is plain text typed one character at a time — which is how Math Blaster's
+ * `megamb.bap` reaches the Atlas File Chooser.
+ *
+ * Two documented consequences of that order of interpretation: a recipe cannot
+ * type a literal `+`, and text whose every character spells a key name types the
+ * key (a recipe that needs to type the three letters `tab` writes them as part of
+ * a longer string, not alone).
+ */
+export function launchStepKeys(spec: string): LaunchKeyPress[] | null {
+  if (spec.length === 0 || spec.length > LAUNCH_TEXT_MAX) return null;
+  if (spec.includes('+')) {
+    const parts = spec.toUpperCase().split('+');
+    const base = parts[parts.length - 1]!;
+    const modifiers = parts.slice(0, -1);
+    if (modifiers.length === 0) return null;
+    const codes: number[] = [];
+    for (const modifier of modifiers) {
+      const code = LAUNCH_MODIFIER_CODES[modifier];
+      if (code === undefined) return null;
+      codes.push(code);
+    }
+    const named = LAUNCH_KEY_CODES[base];
+    const single = /^[A-Za-z0-9]$/.test(base) ? base.toUpperCase().charCodeAt(0) : Number.NaN;
+    const baseCode = named ?? (Number.isNaN(single) ? null : single);
+    if (baseCode === null) return null;
+    return [[...codes, baseCode]];
+  }
+  if (spec.length > 1) {
+    const named = LAUNCH_KEY_CODES[spec.toUpperCase()];
+    if (named !== undefined) return [[named]];
+  }
+  const presses: LaunchKeyPress[] = [];
+  for (const char of spec) {
+    const press = launchCharPress(char);
+    if (press === null) return null;
+    presses.push(press);
+  }
+  return presses;
+}
+
+/**
+ * Validate `build.launchSteps` (docs/adr/0025-recipe-launch-steps.md). An array of
+ * 1 … {@link LAUNCH_STEP_MAX} steps, each `{ waitMs, key?, click? }` with
+ * `waitMs` a number in 0 … {@link LAUNCH_STEP_WAIT_MAX_MS}, at most one action,
+ * a `key` {@link launchStepKeys} can type, or a `click` inside the picture
+ * (guest-relative 0..1 on both axes). A step with no action is a pure wait — that
+ * is how a two-minute boot is split across the bound.
+ */
+export function parseLaunchSteps(raw: unknown): JsdosLaunchStep[] {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > LAUNCH_STEP_MAX) {
+    throw new JsdosBuildError(`jsdos build.launchSteps must be an array of 1…${LAUNCH_STEP_MAX} steps`);
+  }
+  return raw.map((entry, index) => {
+    if (typeof entry !== 'object' || entry === null) {
+      throw new JsdosBuildError(`jsdos build.launchSteps[${index}] is not an object`);
+    }
+    const step = entry as Record<string, unknown>;
+    const waitMs = step['waitMs'];
+    if (typeof waitMs !== 'number' || !Number.isFinite(waitMs) || waitMs < 0 || waitMs > LAUNCH_STEP_WAIT_MAX_MS) {
+      throw new JsdosBuildError(
+        `jsdos build.launchSteps[${index}].waitMs must be a number of 0…${LAUNCH_STEP_WAIT_MAX_MS} ms`,
+      );
+    }
+    const key = step['key'];
+    const click = step['click'];
+    if (key !== undefined && click !== undefined) {
+      throw new JsdosBuildError(`jsdos build.launchSteps[${index}] cannot press a key and click`);
+    }
+    if (key === undefined && click === undefined) return { waitMs };
+    if (key !== undefined) {
+      if (typeof key !== 'string' || key.length === 0 || key.length > LAUNCH_TEXT_MAX) {
+        throw new JsdosBuildError(`jsdos build.launchSteps[${index}].key must be 1…${LAUNCH_TEXT_MAX} characters`);
+      }
+      if (launchStepKeys(key) === null) {
+        throw new JsdosBuildError(`jsdos build.launchSteps[${index}].key ${key} is not a key or typeable text`);
+      }
+      return { waitMs, key };
+    }
+    if (typeof click !== 'object' || click === null) {
+      throw new JsdosBuildError(`jsdos build.launchSteps[${index}].click must be {x, y} in 0..1`);
+    }
+    const point = click as Record<string, unknown>;
+    const { x, y } = point as { x: unknown; y: unknown };
+    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)
+      || x < 0 || x > 1 || y < 0 || y > 1) {
+      throw new JsdosBuildError(`jsdos build.launchSteps[${index}].click must be guest-relative 0..1`);
+    }
+    return { waitMs, click: { x, y } };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1917,6 +2155,10 @@ async function build(
       ...(spec.pointerChunkMickeys !== undefined ? { pointerChunkMickeys: spec.pointerChunkMickeys } : {}),
       ...(spec.pointerFirstTapRetryMs !== undefined ? { pointerFirstTapRetryMs: spec.pointerFirstTapRetryMs } : {}),
     } : {}),
+    // ADR 0025: the validated script, carried as authored. `src/runtime/jsdos.ts`
+    // turns a step's `key` into presses with the same exported table the builder
+    // checked, so a game cannot launch with a script that failed validation.
+    ...(spec.launchSteps === undefined ? {} : { launchSteps: spec.launchSteps }),
   };
   return { launch, sizeBytes: bundle.size };
 }

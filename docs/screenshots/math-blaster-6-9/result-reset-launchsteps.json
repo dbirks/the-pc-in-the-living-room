@@ -1,0 +1,32 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "reset",
+  "at": "2026-12-08T17:42:03.579Z",
+  "base": "http://127.0.0.1:8773",
+  "profile": "/home/david/.cache/rl-work/mb69-launchsteps/p1",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "notes": [],
+  "counters": {
+    "keys": 0,
+    "clicks": 0
+  },
+  "roster": null,
+  "secondsToRoster": null,
+  "rosterHeld": null,
+  "install": null,
+  "reset": {
+    "before": [
+      "jsdos",
+      "games"
+    ],
+    "removed": [
+      "jsdos"
+    ],
+    "after": [
+      "games"
+    ]
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "game": "math-blaster-6-9",
+  "phase": "play",
+  "at": "2026-12-08T17:46:51.790Z",
+  "base": "http://127.0.0.1:8773",
+  "profile": "/home/david/.cache/rl-work/mb69-launchsteps/p2",
+  "steps": [
+    "tapped"
+  ],
+  "shots": [
+    {
+      "name": "3020-ls",
+      "desc": "the app's launcher script in flight, 20 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3020-ls.png",
+      "secs": 20,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "3040-ls",
+      "desc": "the app's launcher script in flight, 40 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3040-ls.png",
+      "secs": 40,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "3060-ls",
+      "desc": "the app's launcher script in flight, 60 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3060-ls.png",
+      "secs": 60,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "3080-ls",
+      "desc": "the app's launcher script in flight, 80 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3080-ls.png",
+      "secs": 80,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "3100-ls",
+      "desc": "the app's launcher script in flight, 100 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3100-ls.png",
+      "secs": 100,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "3110-ls",
+      "desc": "the app's launcher script in flight, 110 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3110-ls.png",
+      "secs": 110,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "3116-ls",
+      "desc": "the app's launcher script in flight, 116 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3116-ls.png",
+      "secs": 116,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "3120-ls",
+      "desc": "the app's launcher script in flight, 120 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3120-ls.png",
+      "secs": 120,
+      "bytes": 9507,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "3125-ls",
+      "desc": "the app's launcher script in flight, 125 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3125-ls.png",
+      "secs": 125,
+      "bytes": 9472,
+      "colors": 20,
+      "mean": 160.9,
+      "white": 2
+    },
+    {
+      "name": "3135-ls",
+      "desc": "the app's launcher script in flight, 135 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3135-ls.png",
+      "secs": 135,
+      "bytes": 13004,
+      "colors": 21,
+      "mean": 168.6,
+      "white": 27.9
+    },
+    {
+      "name": "3150-ls",
+      "desc": "the app's launcher script in flight, 150 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3150-ls.png",
+      "secs": 150,
+      "bytes": 12958,
+      "colors": 21,
+      "mean": 168.7,
+      "white": 28
+    },
+    {
+      "name": "3170-ls",
+      "desc": "the app's launcher script in flight, 170 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3170-ls.png",
+      "secs": 170,
+      "bytes": 108560,
+      "colors": 124,
+      "mean": 34.8,
+      "white": 0.8
+    },
+    {
+      "name": "3180-ls",
+      "desc": "the app's launcher script in flight, 180 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3180-ls.png",
+      "secs": 180,
+      "bytes": 199494,
+      "colors": 146,
+      "mean": 68.3,
+      "white": 0.8
+    },
+    {
+      "name": "3200-ls",
+      "desc": "the app's launcher script in flight, 200 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3200-ls.png",
+      "secs": 200,
+      "bytes": 177990,
+      "colors": 122,
+      "mean": 51.3,
+      "white": 0.2
+    },
+    {
+      "name": "3215-ls",
+      "desc": "the app's launcher script in flight, 215 s after the tap, 0 keys / 0 clicks",
+      "file": "docs/screenshots/math-blaster-6-9/3215-ls.png",
+      "secs": 215,
+      "bytes": 13906,
+      "colors": 16,
+      "mean": 53.1,
+      "white": 0
+    },
+    {
+      "name": "3900-ls-files",
+      "desc": "the guest filesystem at the end of the hands-free leg",
+      "file": "docs/screenshots/math-blaster-6-9/3900-ls-files.png",
+      "secs": 215,
+      "bytes": 13906,
+      "colors": 16,
+      "mean": 53.1,
+      "white": 0
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "notes": [
+    "driver input while reaching the roster: 0 keys, 0 clicks",
+    "the once-per-session hold-off check was skipped (--no-hold)",
+    "the script ran once: still on the roster two minutes later = false"
+  ],
+  "counters": {
+    "keys": 0,
+    "clicks": 0
+  },
+  "roster": {
+    "name": "3215-ls",
+    "secs": 215,
+    "colors": 16,
+    "mean": 53.1,
+    "white": 0
+  },
+  "secondsToRoster": 215,
+  "rosterHeld": {
+    "held": false,
+    "from": "3215-ls",
+    "to": "3215-ls",
+    "means": [
+      68.3,
+      51.3,
+      53.1
+    ]
+  },
+  "install": null
+}

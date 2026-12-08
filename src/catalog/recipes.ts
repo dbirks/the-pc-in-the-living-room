@@ -1137,11 +1137,57 @@ export const recipes: Recipe[] = [
       ],
       // ADR 0020 integration route; no relative keys (integration zeroes mickeys).
       mouseEmulation: 'integration',
+      // ADR 0025: press the launcher for the child, so the first thing they see
+      // with nobody at the keyboard is the player roster. `spikes/c5-sweep`
+      // measured that a cold boot leaves DOSBox-X parked at the `exit win.com`
+      // prompt, and that the game is reachable from there with six presses and
+      // three clicks; this is that sequence, as recipe data, with the waits it was
+      // measured with (`spikes/mb69-launchsteps` re-measured it through the app).
+      // Two shorter chords were tried and dropped before this key existed —
+      // `DefaultBap=` in the INI and the app file on the command line, both
+      // recorded in `spikes/mb69-handsfree/README.md`: the first leaves `atMenu`
+      // untouched, the second opens the app and then freezes on its first intro
+      // frame. This one goes all the way, and the app only sends it once the guest
+      // has a picture to send it at.
+      // The child's own key or tap cancels it wherever it has got to — their input
+      // wins — and choosing a player is left to them: the script ends at the roster.
+      //
+      // Waits count from the first painted frame, which for this guest is the DOS
+      // `autoexec` screen and not the launcher. The two opening pure waits are the
+      // boot plus the 39 MB first-run copy onto C: — ~110 s, the point at which
+      // `spikes/c5-sweep/steps/mb69-zoe.json` saw `atMenu` — and the 60 s bound on
+      // one wait is why that is two steps rather than one.
+      launchSteps: [
+        { waitMs: 60_000 },
+        { waitMs: 50_000 },
+        // Click the atMenu title bar, so the window is the focused one before the
+        // menu accelerator is pressed. Guest (400, 20) of 640x480.
+        { waitMs: 4_000, click: { x: 0.625, y: 0.0417 } },
+        // File menu, with `megamb.bap` already sitting in the File Name box.
+        { waitMs: 3_000, key: 'Alt+F' },
+        // Open.
+        { waitMs: 5_000, key: 'Enter' },
+        // The Atlas File Chooser. Click its File Name field rather than trust
+        // focus, then select-all and clear whatever the guest put in it.
+        { waitMs: 12_000, click: { x: 0.525, y: 0.348 } },
+        { waitMs: 1_500, key: 'Ctrl+A' },
+        { waitMs: 500, key: 'Delete' },
+        { waitMs: 1_500, key: 'megamb.bap' },
+        // Open it. ~65 s of Cinepak intro follow, and the guest takes any click on
+        // the picture as "skip" — measured at guest (320, 240) at +50 s.
+        { waitMs: 2_500, key: 'Enter' },
+        { waitMs: 50_000, click: { x: 0.5, y: 0.5 } },
+        // The player roster. Nothing after this point is scripted.
+        { waitMs: 30_000 },
+      ],
     },
     compat: {
       level: 'C5',
       saves: 'native-fs',
-      summary: 'Plays and remembers each player; getting to the player list takes a grown-up a few keys and clicks.',
+      // ADR 0025: the launcher is pressed by the app now, so the card may say the
+      // child reaches the player list themselves. It stays honest about the rest —
+      // choosing and playing is theirs, and so is the pause card.
+      summary: 'Plays and remembers each player, and opens itself to the player list: nothing to press first.',
     },
   },
   {
