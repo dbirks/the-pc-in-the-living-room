@@ -1,46 +1,132 @@
 {
   "game": "math-blaster-6-9",
   "phase": "play",
-  "at": "2026-12-08T01:45:20.911Z",
+  "at": "2026-12-08T05:07:24.295Z",
   "steps": [
-    "click 400,20 → page 711,80 (activate the frame)",
+    "click 400,20 → page 760,52 (activate the atMenu frame)",
     "key Alt+f",
     "key Enter",
-    "click 336,167 → page 597,341 (File Name field)",
+    "click 336,167 → page 651,304 (the File Name edit field)",
     "key Control+a",
     "key Delete",
-    "type megamb.app",
-    "changed 141-atmenu→142-typed-app: 0%"
+    "type megamb.bap",
+    "key Enter",
+    "click 320,240 → page 624,429 (click the picture to leave the movies)",
+    "key Enter",
+    "click 333,95 → page 646,181 (Play Mission)",
+    "click 217,323 → page 447,571 (Easy)",
+    "click 186,102 → page 394,193 (the Subtraction tile)",
+    "click 221,230 → page 454,412 (Subtraction Level 1)",
+    "click 485,408 → page 906,716 (the PLAY card)",
+    "changed 473-question→474-idle-b: 0.01%",
+    "key 2",
+    "changed 474-idle-b→475-answered-2: 0.02%",
+    "key Enter",
+    "changed 475-answered-2→476-after-enter: 0.03%",
+    "click 320,430 → page 624,754 (click the answer pad at the bottom of the HUD)",
+    "changed 476-after-enter→477-pad-click: 0.02%",
+    "click 250,430 → page 504,754 (click the left part of the answer pad)",
+    "changed 477-pad-click→478-pad-left: 0%",
+    "changed 478-pad-left→479-idle-c: 0%"
   ],
   "shots": [
     {
-      "name": "141-atmenu",
-      "desc": "cold session: atMenu again (nothing was saved between sessions, the changes file still describes the launcher)",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/141-atmenu.png",
-      "bytes": 7825,
-      "colors": 14,
-      "mean": 0.8,
+      "name": "470-boot",
+      "desc": "the Atlas launcher over the blue desktop",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/470-boot.png",
+      "bytes": 9495,
+      "colors": 20,
+      "mean": 160.8,
+      "white": 2
+    },
+    {
+      "name": "471-roster",
+      "desc": "the player roster: ZOE is still there",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/471-roster.png",
+      "bytes": 16350,
+      "colors": 17,
+      "mean": 61.3,
       "white": 0
     },
     {
-      "name": "142-typed-app",
-      "desc": "File Name = megamb.app",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/142-typed-app.png",
-      "bytes": 7825,
-      "colors": 14,
-      "mean": 0.8,
+      "name": "472-board",
+      "desc": "the mission board",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/472-board.png",
+      "bytes": 240896,
+      "colors": 212,
+      "mean": 86.1,
+      "white": 0.3
+    },
+    {
+      "name": "473-question",
+      "desc": "the round: a subtraction question on the HUD",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/473-question.png",
+      "bytes": 178460,
+      "colors": 159,
+      "mean": 17.4,
+      "white": 0
+    },
+    {
+      "name": "474-idle-b",
+      "desc": "idle sample, no input",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/474-idle-b.png",
+      "bytes": 178456,
+      "colors": 159,
+      "mean": 17.4,
+      "white": 0
+    },
+    {
+      "name": "475-answered-2",
+      "desc": "after typing 2",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/475-answered-2.png",
+      "bytes": 178523,
+      "colors": 159,
+      "mean": 17.4,
+      "white": 0
+    },
+    {
+      "name": "476-after-enter",
+      "desc": "after Enter",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/476-after-enter.png",
+      "bytes": 178458,
+      "colors": 159,
+      "mean": 17.4,
+      "white": 0
+    },
+    {
+      "name": "477-pad-click",
+      "desc": "after the bottom click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/477-pad-click.png",
+      "bytes": 178459,
+      "colors": 159,
+      "mean": 17.4,
+      "white": 0
+    },
+    {
+      "name": "478-pad-left",
+      "desc": "after the left pad click",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/478-pad-left.png",
+      "bytes": 178442,
+      "colors": 159,
+      "mean": 17.4,
+      "white": 0
+    },
+    {
+      "name": "479-idle-c",
+      "desc": "idle sample",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/479-idle-c.png",
+      "bytes": 178442,
+      "colors": 159,
+      "mean": 17.4,
       "white": 0
     }
   ],
   "errors": [],
-  "pageerrors": [
-    "RuntimeError: null function"
-  ],
+  "pageerrors": [],
   "install": null,
   "notes": [
-    "ready overlay: none",
-    "dismissed the app pause card 1x"
+    "ready overlay: none"
   ],
-  "failure": "Error: 141-atmenu and 142-typed-app differ by only 0%",
-  "traps": 1
+  "failure": "TimeoutError: page.waitForFunction: Timeout 300000ms exceeded.",
+  "traps": 0
 }

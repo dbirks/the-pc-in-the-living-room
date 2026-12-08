@@ -1,0 +1,12 @@
+# binaries / media / scratch this spike generates — never committed
+extracted/
+out/
+media/
+*.log
+*.avi
+*.AVI
+*.bin
+*.iso
+*.zip
+*.res
+*.mb1

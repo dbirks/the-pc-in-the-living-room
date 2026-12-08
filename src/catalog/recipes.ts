@@ -241,8 +241,23 @@ export const recipes: Recipe[] = [
     // built and run through the app: the media check on relaunch fails
     // identically, while the game boots ~75 s later and takes 264 MB instead of
     // 143 MB — so the folder mount stays. The published ISOs are well-formed
-    // (round 2's "corrupt PVD" was an offset bug, research/win31-playtest.md §8);
-    // next: install from item MSBSOLAR's own disc (different binaries).
+    // (round 2's "corrupt PVD" was an offset bug, research/win31-playtest.md §8).
+    // ROUND 12 (solar-retail, 2026-12-08) ran the "install from the retail disc"
+    // test this block kept deferring: item `MSBSOLAR`'s 261,912,576-B
+    // MODE1/2048 ISO (sha1 050ee1ecdde192ca1a638e74b523b38427e5638c) mounted
+    // verbatim (`as: 'MSBSOLAR.ISO'`, `iso: 'd/MSBSOLAR.ISO'` — `isoFrom` first,
+    // rejected HERE not by the game: probeRawIso demands a root size that is a
+    // multiple of 2048 and this CDIMAGE disc carries the legal minimal 240-byte
+    // unpadded root record, a src/runtime/iso9660.ts heuristic worth revisiting).
+    // Through the app: install OK, Kids Setup crossed, MSPAM display test ran,
+    // and the changes ZIP proved the RETAIL bytes installed — MSBSOLAR.DLL
+    // 92,912, MSPAM.DLL 342,816, MSBSOLAR.EXE 32,544, README.HLP 37,555, the
+    // sizes that differ from this repack's. Full restart → Keep going →
+    // byte-identical dialog (6 colours, mean 59.1, 0 % over 45 s; screenshots
+    // 130-133). The repack-content theory is dead: the retail content answers
+    // the same, and the retail Setup writes the same "swapped" [Media] block,
+    // so that ordering is what Setup does, not a repack artefact. Recipe
+    // reverted; detail in research/compatibility/msb-solar-system.json (12).
     // C: is the writable Windows tree (`emularity_win31`); Kids Setup installs
     // to C:\MSKIDS and writes [Media] roots pointing at D:. A generated
     // C:\W31APP.BAT (builder `writes`) replaces the archive's D:-hard-wired
@@ -355,10 +370,51 @@ export const recipes: Recipe[] = [
     // Magic School Bus Setup again.' (docs/screenshots/msb-solar-system/59). So the missing-runtime
     // explanation this title's notes carried for two rounds is now closed by measurement, and the live
     // suspect is round 5's: the repack's own binaries. research/compatibility/msb-solar-system.json, C3.
+    // 2026-12-07 (solar-trace): the guessing is over as a method — spikes/solar-trace/ now holds a validated
+    // INT 21h tracer TSR of our own (T21TRC.COM + TCDUMP.COM + TCTEST.COM as its positive control; README §3
+    // shows nine calls agreeing with the program's own printout) and it reproduced this dialog in the spike at
+    // 6 colours / mean 44.8 with the recipe's own AUTOEXEC branch and the disc as a generated ISO. The game-era
+    // records were NOT printed: the buffer is read from DOS and the run could not leave Windows (measured in
+    // README §5). Do not add another theory to this recipe; add the INT 28h DOS-idle flush to that TSR (README
+    // §5) so the failing names arrive without any UI, and in the same session try forcing the disc's own
+    // [Media] ordering — this repack's Setup writes cmf1/mdf1 = the locally installed MSBAMB set and only
+    // cmf2/mdf2 = the game's own media on D:, which is the reverse of the INI on the disc and of KB Q151732
+    // (all six files exist at their sizes either way, so it is content, not a missing file).
+    // 2026-12-07 (solar-media) ran that [Media] ordering test and it is DEAD, so nothing here changed: the
+    // disc's own `MSBSOLAR/SYSTEM/MSBSOLAR.INI` (1,255 B) was staged with the ADR 0021 member mechanism and
+    // copied over the installed one at boot by a fourth `c:\W31APP.BAT` line in the `c:\iniback` shape; the
+    // guest's C:\MSKIDS\MSBSOLAR\MSBSOLAR.INI then read `cmf1=d:\msbsolar\msbsolar.cmf / root1=d:\msbsolar\ /
+    // mdf2/cmf2 = MSBAMB locally (read back out of the changes zip byte for byte), and MSBSOLAR.EXE answered
+    // the identical 'Problem loading or finding files' — 6 colours, mean 59.1, 0 % of the picture over 110 s
+    // (docs/screenshots/msb-solar-system/95…101). Two side findings, both in spikes/solar-trace/README.md §7:
+    // the same fix as a `del` + `copy file file` pair in `[autoexec]` killed the rest of that batch (the boot
+    // sat at a silent `Z:\>` and Windows never started), and a recipe text change does not reach an already
+    // installed bundle — the batch lives inside it, so re-install before re-testing one.
+    // 2026-12-08 (solar-flush): the trace is in, and it says there is nothing to fix in this block. T21TRC.COM now
+    // flushes its own buffer from the DOS-idle hooks (INT 28h; INT 2Fh/1680h never fires in this guest, and MSCDEX's
+    // INT 2Fh/15xx is never called at all) to C:\TRACE.BIN, and spikes/solar-trace/decode.mjs unpacks it while the
+    // guest sits on the dialog — `spec-flushwin.json` re-runs the whole measurement in ~3 min (README §9). At the
+    // dialog the game has opened MSBSOLAR.EXE, resolved COMPOBJ/STORAGE/OLE2 from C:\WINDOWS\SYSTEM (the three
+    // ER 0002 sextets are Windows' app-dir → WINDOWS → SYSTEM search, all three then OK), read MSBSOLAR.INI and
+    // MSBSOLAR.TDF and loaded MSPAM.DLL — and the NEWEST failure in the run is one of those resolving probes. No
+    // media name is ever opened: not MSBSOLAR.MDF, not MSBSOLAR.CMF, nothing under D:\MSBSOLAR, though the disc is
+    // mounted and listed. So the media check is not a file lookup, and no patches/files/mount key here can address
+    // it: the path/drive-letter/case/missing-file family is closed by measurement, and round 5's repack-content
+    // suspect (MSBSOLAR.DLL 92,496 vs retail 92,912, MSPAM.DLL 342,848 vs 342,816, SETUP.EXE 600,464 vs 600,432) is
+    // what is left. Nothing in this block changed as a result. Next cheap test: ADR 0017's re-framed retail
+    // MSBSOLAR.iso via `iso:`, diffed against this same trace.
+    // 2026-12-08 (solar-retail) ran that next test end to end and it CLOSED round 5's suspect: the retail disc
+    // (item MSBSOLAR, sha1 050ee1ec…, MODE1/2048) was downloaded, digest-checked, installed through the app and
+    // its own binaries verified in the changes ZIP (MSBSOLAR.DLL 92,912, MSPAM.DLL 342,816, MSBSOLAR.EXE 32,544,
+    // README.HLP 37,555) — and a full restart to the game branch answers the byte-identical dialog (shots 130-133,
+    // 6 colours, mean 59.1, 0 % over 45 s). With content, paths, [Media] ordering and runtime all eliminated, the
+    // check is something this guest cannot satisfy as-is (lead for the next round: the wave-driver sections the
+    // Setup wrote — the installed INI names SoundBlaster/WindowsSoundSystem drivers this Win 3.1 has none of, and
+    // the dialog's own words are Setup's failure text). The recipe change was reverted per protocol.
     compat: {
       level: 'C3',
       saves: 'none',
-      summary: 'Setups and launches by clicking, but the game still stops at its own media-check error even with the Video-for-Windows / OLE 2.01 / Indeo / WinG runtime it imports pre-placed and registered (measured 2026-12-08) — the missing-DLL explanation is closed, the repack content mismatch is the standing blocker',
+      summary: 'Setups and launches by clicking, but the game still stops at its own media-check error — and the trace (2026-12-08) says the check is NOT a missing file: nothing fails to open anywhere near the dialog, the title reads its own INI/TDF, resolves COMPOBJ/STORAGE/OLE2 from C:\\WINDOWS\\SYSTEM and never opens the MDF/CMF or anything on D:. Missing-runtime, swapped-[Media], path/drive/case and the repack-content theory are now all closed by measurement: installing from the retail disc ISO (item MSBSOLAR, its own binary sizes verified in the changes ZIP) answers the byte-identical dialog (2026-12-08 round 12)',
     },
   },
   {
@@ -498,14 +554,38 @@ export const recipes: Recipe[] = [
     // carries this recipe's own 2,349 B SYSTEM.INI / 4,018 B WIN.INI and no
     // MSVIDEO.DLL, i.e. the disc's installer never replaced what we pack). A title
     // that aborts the emulator is a worse promise to a family than one that shows a
-    // dialog a parent can click past, so this ISO stays. Retry coordinates, and the
-    // first experiment worth running: the same cue bundle with `[mixer]
-    // nosound=true`, which separates "this DOSBox-X build aborts on CD-DA playback"
-    // from "msbsea aborts on its own launch once the gate passes"; after that,
-    // `machine=svga_t8910` / `vga=6` for that 720x400 mode. Do NOT retry
-    // `mseo-101-01`'s single BIN+CUE: its cue starts TRACK 02 at LBA 131,377 while
-    // its own PVD declares 131,603 sectors of volume space, so that cue would cut
-    // 226 sectors off the data track.
+    // dialog a parent can click past, so this ISO stays. RETRY COORDINATES UPDATED
+    // 2026-12-08 (ocean-nosound, same file, the `nosound-and-cue` entry): that first
+    // experiment was run, and the sound path is EXONERATED. `[mixer] nosound=true`
+    // is not expressible from a recipe at all (`dosboxConf()` hardcodes the
+    // `[mixer]` block and this task may not touch src/runtime/**; DOSBox-X's own
+    // `CONFIG` shell command is disabled in the 2021-vintage fork this wasm is cut
+    // from), so the same internal state was forced from outside: `AudioContext`,
+    // `webkitAudioContext` and `OfflineAudioContext` deleted in the page AND in every
+    // js-dos worker, which makes the wasm's SDL audio init return -1 and DOSBox-X set
+    // its own `mixer.nosound` (src/hardware/mixer.cpp:1183-1195) — verified live, the
+    // app's own console logging `error creating audio port TypeError: AudioContext is
+    // not a constructor` and the page's tap then seeing 0 contexts against 2 with
+    // sound on. Six cold launches of one freshly installed cue bundle, three blocked
+    // and three not: 2/3 aborted blocked, 1/3 aborted unblocked, same
+    // `RuntimeError: unreachable`/`null function` — so no, and the direction is the
+    // wrong way for the theory. The aborts also land 14-17 s after Keep going, in the
+    // boot, not 15-45 s after the game takes the screen as recorded above, and the
+    // four launches that got through it — blocked AND unblocked — painted the game's
+    // own opening animation (docs/screenshots/msb-ocean/306, 308, 309: 119-123
+    // colours, and the unblocked ones with real output, peak 0.094 / rms 0.0195), so
+    // "aborts before painting a pixel" is dead too. No beach scene, no diver's
+    // licence, no SAVE was reached in the 40 s watched after the launch, so this ISO
+    // still ships and C4 still holds. Next: a surviving launch watched for 3-5
+    // MINUTES with clicks into the beach and the licence, and a builder key for
+    // `[mixer]`/`[sdl]` so `nosound` is a recipe option rather than a Playwright
+    // trick. Also: the first cue install of this round had its whole OPFS EVICTED
+    // between two cold launches (`navigator.storage.persist()` false, `/opfs/…` 404,
+    // app → Trouble at once) — budget spent, so the shipped-ISO control was not
+    // re-run today; round 7's ISO re-install stands. Do NOT retry `mseo-101-01`'s
+    // single BIN+CUE: its cue starts TRACK 02 at LBA 131,377 while its own PVD
+    // declares 131,603 sectors of volume space, so that cue would cut 226 sectors off
+    // the data track.
     //
     // The first boot through the app answered with the disc's own "Error" dialog — "CD
     // Audio MCI driver not installed or there is no CD present in your CD-ROM
@@ -651,10 +731,12 @@ export const recipes: Recipe[] = [
         + 'is in C:\\WINDOWS\\SYSTEM, so after a full browser restart Keep going reaches its "CD Audio Error 26" dialog '
         + 'instead of "Internal error #300" (measured 2026-12-08, shots 120). The data-only ISO has no Redbook track, '
         + 'and the disc\'s own KWAJ-compressed VfW installer still reports Setup Unexpectedly Failed. The real '
-        + 'mixed-mode dump was mounted through the app the same day and does close that gate (zero Error-26 dialogs in '
-        + 'six cold launches) — but msbsea then aborts the wasm VM black-screened before any scene, so this ISO stays '
-        + 'and the numbers, the retry coordinates and the one experiment worth running next are in '
-        + 'research/compatibility/msb-ocean.json (`cd-audio`), shots 150-261.',
+        + 'mixed-mode dump closes Error 26 and — re-measured the same day with the emulator\'s audio device removed '
+        + 'entirely — it is not the sound path that kills a run: 2 of 3 silent launches still aborted against 1 of 3 '
+        + 'with sound, and launches in both arms reached the game\'s own opening animation with the disc mounted '
+        + '(shots 306/308/309). It still aborts in the boot and no beach scene, licence or SAVE has been crossed on '
+        + 'it, so this ISO stays; numbers and next steps in research/compatibility/msb-ocean.json '
+        + '(`nosound-and-cue`).',
     },
   },
   {
@@ -710,6 +792,16 @@ export const recipes: Recipe[] = [
         sha1: '1500f19f5cbfe15814c3c78c8c9701e78da834e8',
         role: 'extra',
       },
+      {
+        // Donor for the Video-for-Windows runtime, declared exactly the way
+        // msb-ocean declares it: same Archive.org item, digest-checked at install,
+        // and only the members named in `files` below are packed (ADR 0021).
+        identifier: 'emularity_win31',
+        name: 'win31-bloat.zip',
+        size: 9012405,
+        sha1: 'a67828d9637b342ab751e8b7175cd2c763f82440',
+        role: 'extra',
+      },
     ],
     build: {
       mounts: [
@@ -717,7 +809,45 @@ export const recipes: Recipe[] = [
         { drive: 'D', source: 'MB69.bin', isoFrom: 'd' },
       ],
       // UPPERCASE directory is part of the contract (ADR 0020 §2).
-      files: [{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }],
+      //
+      // The Video-for-Windows set below is here because of a byte-level read of the
+      // disc, not a box blurb (spikes/mb69-vfw/README.md):
+      //   * the disc's seven AVIs (MEGA6INT/HIGHNOON/PARENT4/SPLATER4/TRANSA4/
+      //     TRANSB4/DLOGO4, ~45 MB) are ALL `vids:cvid` — Cinepak, 320x240 24 bpp —
+      //     with 8-bit MS-ADPCM audio (`wFormatTag` 0x0002), so Cinepak (ICCVID.DRV)
+      //     plus the MSACM/MSADPCM audio path are what has to decode;
+      //   * MATHB16.EXE's NE module table names KERNEL/USER/GDI/COMMDLG/SHELL/
+      //     KEYBOARD/VER/MMSYSTEM + its own SH30W16/DAMESSAG/ATLASRES (all three ship
+      //     in D:\MATH1 and are copied to C:\MATH1), so there is NO static MSVIDEO
+      //     import to blame — but the same binary carries an MCI video wrapper
+      //     (`MCIOpen`/`MCIPlay`/`MCISetVideo`/`MCIWindow`/…, `VIDEOHOOKWNDPROC`,
+      //     `AtVideoNotifyWnd`, a `Use &WinG` menu item) and the payload's video
+      //     objects are `IntroVideo`/`HNVideo`/`TransAVideo4`/… (read out of
+      //     MB16.DLL and MEGAMB.BAP). AVI playback therefore goes through MMSYSTEM's
+      //     MCI, i.e. `[mci] AVIVideo=mciavi.drv`, and this tree has no AVI driver;
+      //   * the tree is half-ready for VfW (`DVA.386`, and a `DIB.DRV` of exactly the
+      //     30,544 B the disc ships in MATH1\) but carries no MSVIDEO/AVIFILE/MCIAVI
+      //     — the shape of the black picture measured 2026-12-08 when the Atlas File
+      //     Chooser accepted `megamb.bap`.
+      // No IR32.DLL/IYVU9.DLL here (unlike msb-ocean): no AVI on this disc is Indeo.
+      files: [
+        { source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' },
+        ...vfwFiles('win31-bloat.zip', 'WINDOWS/SYSTEM/', [
+          'MSVIDEO.DLL',
+          'AVIFILE.DLL',
+          'MCIAVI.DRV',
+          'COMPOBJ.DLL',
+          'MSACM.DLL',
+          'MSACM.DRV',
+          'MSADPCM.ACM',
+          'IMAADPCM.ACM',
+          'ACMCMPRS.DLL',
+          'ICCVID.DRV',
+          'MSVIDC.DRV',
+          'MSRLE.DRV',
+          'DISPDIB.DLL',
+        ]),
+      ],
       backend: 'dosboxX',
       memsize: 16,
       writes: [
@@ -802,7 +932,23 @@ export const recipes: Recipe[] = [
       patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [
         { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
         { key: 'PagingFile', value: 'R:\\WIN386.SWP' },
-      ] }],
+        // The registrations a Video-for-Windows 1.1 run-time install writes (KB
+        // Q108362), trimmed to what this disc's media needs: CVID is the codec every
+        // AVI uses, MSVC/MRLE are the standard VfW pair, and the WaveMapper +
+        // MSACM.* lines are how avifile/mciavi get at the AVIs' 8-bit ADPCM audio.
+        // `[386Enh] device=dva.386` is already in this tree.
+        { key: 'VIDC.CVID', value: 'iccvid.drv', section: 'drivers' },
+        { key: 'VIDC.MSVC', value: 'msvidc.drv', section: 'drivers' },
+        { key: 'VIDC.MRLE', value: 'msrle.drv', section: 'drivers' },
+        { key: 'WaveMapper', value: 'msacm.drv', section: 'drivers' },
+        { key: 'MSACM.msadpcm', value: 'msadpcm.acm', section: 'drivers' },
+        { key: 'MSACM.imaadpcm', value: 'imaadpcm.acm', section: 'drivers' },
+        { key: 'AVIVideo', value: 'mciavi.drv', section: 'mci' },
+      ] }, {
+        path: 'c/INIBACK/WIN.INI',
+        // The other half of Q108362: `.avi` opens through the AVIVideo MCI driver.
+        set: [{ key: 'avi', value: 'AVIVideo', section: 'mci extensions' }],
+      }],
       autoexec: [
         'imgmount r -t ram -size 16384',
         // One line, because the decision tree (copy on first boot, launch after,
@@ -814,9 +960,25 @@ export const recipes: Recipe[] = [
       mouseEmulation: 'integration',
     },
     compat: {
-      level: 'C3',
-      saves: 'unknown',
-      summary: 'Installs by copy and launches, but does not play yet (measured through the app 2026-12-08): the recipe now copy-installs the disc\'s self-contained MATH1 folder to C:\\MATH1 itself (its own setup still refuses Windows 3.1 — Error 102, no _INST16.EX_) and ships a corrected MATHB16.INI; the app\'s filesystem save came back with all 66 copied files (82 MB of changes) and a second boot skipped the copy, the 16-bit engine starts, Alt+F opens a live File menu (Open App… / Close App / Exit) and Open App… answers with the Atlas File Chooser at c:\\math1 listing megamb.bap. Accepting that bundle leaves the picture black and unchanging for 60 s (no wasm error), so no math round and no player record: the next candidate is a Video-for-Windows set via build.files[].member (ADR 0021). The Win98/v86 evidence for the 1996 Mega disc is kept as history in research/compatibility/math-blaster-6-9.json',
+      level: 'C4',
+      saves: 'native-fs',
+      summary:
+        'Plays, including a real math round (measured through the app 2026-12-08). The copy-install '
+        + '(c\\W31MB.BAT: its own setup still refuses Windows 3.1 — Error 102, no _INST16.EX_) puts the disc\'s '
+        + 'self-contained MATH1 tree on C:\\MATH1 with a corrected MATHB16.INI, and the black picture the '
+        + 'previous round hit on Open App was the missing Video-for-Windows runtime: this title\'s seven AVIs '
+        + 'are all Cinepak (`vids:cvid`, 320x240, 8-bit MS-ADPCM audio) and its engine opens them through '
+        + 'MMSYSTEM\'s MCI, so the recipe now member-extracts msvideo/avifile/mciavi/compobj/msacm + '
+        + 'msadpcm/imaadpcm/iccvid/msvidc/msrle/acmcmprs/dispdib out of the win31-bloat.zip it verifies '
+        + '(ADR 0021) and writes the KB Q108362 `[drivers]`/`[mci]`/`[mci extensions]` lines. Through the app: '
+        + 'the intro movies decode (144 sampled colours, 81 % of the picture changing), the roster takes a new '
+        + 'player and the same player (ZOE) comes back across separate browser processes, the menu (Play '
+        + 'Mission / Training / Change Player / Options / High Scores / Quit) is live, Mission Mode -> Easy -> '
+        + 'the mission board answers clicks at 8.6 % / 4.8 % / 20.2 % against 0 % idle, and Subtraction Level 1 '
+        + 'opens a cockpit HUD asking `5 - 3 = _` with a countdown and SCORE — a typed digit lands in the '
+        + 'answer field (`8 - 4 = 2`). Two walls left: Home never writes a save row because this title\'s '
+        + 'filesystem diff is 78.6 MB over the runtime\'s 16 MB copy cap (so no Keep going — the state that '
+        + 'survives is js-dos\' own OPFS save), and audio is unverified.',
     },
   },
   {

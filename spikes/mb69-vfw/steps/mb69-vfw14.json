@@ -1,0 +1,244 @@
+[
+ {
+  "wait": 110000,
+  "desc": "cold boot"
+ },
+ {
+  "shot": "430-boot",
+  "desc": "the Atlas launcher over the blue desktop",
+  "measure": true
+ },
+ {
+  "click": [
+   400,
+   20
+  ],
+  "desc": "activate the atMenu frame"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "key": "Alt+f",
+  "desc": "File menu"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "key": "Enter",
+  "desc": "Open App -> File Chooser"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "click": [
+   336,
+   167
+  ],
+  "desc": "the File Name edit field"
+ },
+ {
+  "key": "Control+a"
+ },
+ {
+  "key": "Delete"
+ },
+ {
+  "type": true,
+  "text": "megamb.bap"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "key": "Enter",
+  "desc": "OK: open the app"
+ },
+ {
+  "wait": 45000
+ },
+ {
+  "shot": "431-intro",
+  "desc": "the Cinepak intro, 45 s after OK"
+ },
+ {
+  "click": [
+   320,
+   240
+  ],
+  "desc": "click the picture to leave the movies"
+ },
+ {
+  "wait": 25000
+ },
+ {
+  "shot": "432-roster",
+  "desc": "the player roster: the saved player ZOE"
+ },
+ {
+  "key": "Enter",
+  "desc": "accept the highlighted player"
+ },
+ {
+  "wait": 30000
+ },
+ {
+  "shot": "433-menu",
+  "desc": "the game's own menu"
+ },
+ {
+  "click": [
+   333,
+   95
+  ],
+  "desc": "Play Mission"
+ },
+ {
+  "wait": 35000
+ },
+ {
+  "shot": "434-levels",
+  "desc": "Mission Mode: choose Easy / Medium / Hard"
+ },
+ {
+  "click": [
+   217,
+   323
+  ],
+  "desc": "Easy"
+ },
+ {
+  "wait": 50000
+ },
+ {
+  "shot": "435-board",
+  "desc": "the mission board"
+ },
+ {
+  "click": [
+   186,
+   102
+  ],
+  "desc": "the Subtraction tile (page (395,193) \u2014 measured: this aim is what brought the Level 1..6 list up in 286-question-a.png)"
+ },
+ {
+  "wait": 25000
+ },
+ {
+  "shot": "436-sub-levels",
+  "desc": "Subtraction highlighted, Level 1..6 listed"
+ },
+ {
+  "changed": [
+   "435-board",
+   "436-sub-levels"
+  ],
+  "min": 0.5
+ },
+ {
+  "click": [
+   221,
+   230
+  ],
+  "desc": "Subtraction Level 1 (page (455,411))"
+ },
+ {
+  "wait": 45000
+ },
+ {
+  "shot": "437-question-a",
+  "desc": "45 s into the level"
+ },
+ {
+  "wait": 20000
+ },
+ {
+  "shot": "438-idle-b",
+  "desc": "idle sample, 65 s in, no input"
+ },
+ {
+  "changed": [
+   "437-question-a",
+   "438-idle-b"
+  ]
+ },
+ {
+  "click": [
+   240,
+   420
+  ],
+  "desc": "answer attempt: the left orange card"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "shot": "439-ans-left",
+  "desc": "after the left card click"
+ },
+ {
+  "changed": [
+   "438-idle-b",
+   "439-ans-left"
+  ]
+ },
+ {
+  "click": [
+   358,
+   420
+  ],
+  "desc": "answer attempt: the second orange card"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "shot": "440-ans-2nd",
+  "desc": "after the second card click"
+ },
+ {
+  "changed": [
+   "439-ans-left",
+   "440-ans-2nd"
+  ]
+ },
+ {
+  "click": [
+   482,
+   420
+  ],
+  "desc": "answer attempt: the third orange card"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "441-ans-3rd",
+  "desc": "after the third card click"
+ },
+ {
+  "changed": [
+   "440-ans-2nd",
+   "441-ans-3rd"
+  ]
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "442-idle-c",
+  "desc": "idle sample after the answer clicks"
+ },
+ {
+  "changed": [
+   "441-ans-3rd",
+   "442-idle-c"
+  ]
+ },
+ {
+  "home": true,
+  "desc": "Home: write the filesystem save with the round state"
+ }
+]

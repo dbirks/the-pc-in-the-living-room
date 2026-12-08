@@ -1,14 +1,14 @@
 {
   "game": "math-blaster-6-9",
   "phase": "home",
-  "at": "2026-12-08T00:23:06.749Z",
+  "at": "2026-12-08T05:19:35.704Z",
   "steps": [],
   "shots": [
     {
-      "name": "76-before-home",
+      "name": "500-home-save",
       "desc": "before Home",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/76-before-home.png",
-      "bytes": 9507,
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/math-blaster-6-9/500-home-save.png",
+      "bytes": 9495,
       "colors": 20,
       "mean": 160.8,
       "white": 2
@@ -20,7 +20,7 @@
   "notes": [
     "ready overlay: none",
     "saves rows: []",
-    "jsdos changes files: [{\"name\":\"_opfs_games_math-blaster-6-9_bundle_game.jsdos.changes\",\"size\":82431213}]"
+    "jsdos changes files: [{\"name\":\"_opfs_games_math-blaster-6-9_bundle_game.jsdos.changes\",\"size\":82452316}]"
   ],
   "traps": 0
 }

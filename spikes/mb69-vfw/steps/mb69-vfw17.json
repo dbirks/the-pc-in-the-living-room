@@ -1,0 +1,406 @@
+[
+ {
+  "wait": 110000,
+  "desc": "cold boot"
+ },
+ {
+  "shot": "490-boot",
+  "desc": "the Atlas launcher over the blue desktop",
+  "measure": true
+ },
+ {
+  "click": [
+   400,
+   20
+  ],
+  "desc": "activate the atMenu frame"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "key": "Alt+f"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "key": "Enter",
+  "desc": "Open App -> File Chooser"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "click": [
+   336,
+   167
+  ],
+  "desc": "the File Name edit field"
+ },
+ {
+  "key": "Control+a"
+ },
+ {
+  "key": "Delete"
+ },
+ {
+  "type": true,
+  "text": "megamb.bap"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "key": "Enter",
+  "desc": "OK: open the app"
+ },
+ {
+  "wait": 45000
+ },
+ {
+  "click": [
+   320,
+   240
+  ],
+  "desc": "click the picture to leave the movies"
+ },
+ {
+  "wait": 25000
+ },
+ {
+  "key": "Enter",
+  "desc": "accept the highlighted player ZOE"
+ },
+ {
+  "wait": 30000
+ },
+ {
+  "click": [
+   333,
+   95
+  ],
+  "desc": "Play Mission"
+ },
+ {
+  "wait": 35000
+ },
+ {
+  "click": [
+   217,
+   323
+  ],
+  "desc": "Easy"
+ },
+ {
+  "wait": 50000
+ },
+ {
+  "shot": "491-board",
+  "desc": "the mission board"
+ },
+ {
+  "click": [
+   186,
+   102
+  ],
+  "desc": "the Subtraction tile"
+ },
+ {
+  "wait": 25000
+ },
+ {
+  "click": [
+   221,
+   230
+  ],
+  "desc": "Subtraction Level 1"
+ },
+ {
+  "wait": 20000
+ },
+ {
+  "click": [
+   485,
+   408
+  ],
+  "desc": "the PLAY card"
+ },
+ {
+  "wait": 45000
+ },
+ {
+  "shot": "492-question",
+  "desc": "the round: the question on the HUD"
+ },
+ {
+  "wait": 10000
+ },
+ {
+  "shot": "493-idle",
+  "desc": "idle sample, no input"
+ },
+ {
+  "changed": [
+   "492-question",
+   "493-idle"
+  ]
+ },
+ {
+  "key": "0",
+  "desc": "answer attempt 0"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "key": "Enter",
+  "desc": "submit"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "494-ans0",
+  "desc": "after answering 0"
+ },
+ {
+  "changed": [
+   "493-idle",
+   "494-ans0"
+  ]
+ },
+ {
+  "key": "1",
+  "desc": "answer attempt 1"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "key": "Enter",
+  "desc": "submit"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "494-ans1",
+  "desc": "after answering 1"
+ },
+ {
+  "changed": [
+   "494-ans0",
+   "494-ans1"
+  ]
+ },
+ {
+  "key": "2",
+  "desc": "answer attempt 2"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "key": "Enter",
+  "desc": "submit"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "494-ans2",
+  "desc": "after answering 2"
+ },
+ {
+  "changed": [
+   "494-ans1",
+   "494-ans2"
+  ]
+ },
+ {
+  "key": "3",
+  "desc": "answer attempt 3"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "key": "Enter",
+  "desc": "submit"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "494-ans3",
+  "desc": "after answering 3"
+ },
+ {
+  "changed": [
+   "494-ans2",
+   "494-ans3"
+  ]
+ },
+ {
+  "key": "4",
+  "desc": "answer attempt 4"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "key": "Enter",
+  "desc": "submit"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "494-ans4",
+  "desc": "after answering 4"
+ },
+ {
+  "changed": [
+   "494-ans3",
+   "494-ans4"
+  ]
+ },
+ {
+  "key": "5",
+  "desc": "answer attempt 5"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "key": "Enter",
+  "desc": "submit"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "494-ans5",
+  "desc": "after answering 5"
+ },
+ {
+  "changed": [
+   "494-ans4",
+   "494-ans5"
+  ]
+ },
+ {
+  "key": "6",
+  "desc": "answer attempt 6"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "key": "Enter",
+  "desc": "submit"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "494-ans6",
+  "desc": "after answering 6"
+ },
+ {
+  "changed": [
+   "494-ans5",
+   "494-ans6"
+  ]
+ },
+ {
+  "key": "7",
+  "desc": "answer attempt 7"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "key": "Enter",
+  "desc": "submit"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "494-ans7",
+  "desc": "after answering 7"
+ },
+ {
+  "changed": [
+   "494-ans6",
+   "494-ans7"
+  ]
+ },
+ {
+  "key": "8",
+  "desc": "answer attempt 8"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "key": "Enter",
+  "desc": "submit"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "494-ans8",
+  "desc": "after answering 8"
+ },
+ {
+  "changed": [
+   "494-ans7",
+   "494-ans8"
+  ]
+ },
+ {
+  "key": "9",
+  "desc": "answer attempt 9"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "key": "Enter",
+  "desc": "submit"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "494-ans9",
+  "desc": "after answering 9"
+ },
+ {
+  "changed": [
+   "494-ans8",
+   "494-ans9"
+  ]
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "495-score",
+  "desc": "the HUD after the answer sweep"
+ },
+ {
+  "changed": [
+   "494-ans9",
+   "495-score"
+  ]
+ },
+ {
+  "home": true,
+  "desc": "Home: write the filesystem save from inside the round"
+ }
+]

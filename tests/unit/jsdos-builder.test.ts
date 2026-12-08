@@ -1240,12 +1240,35 @@ describe('Win 3.1 recipe specs', () => {
     expect(mbIni).toContain('left=0');
     expect(mbIni).toContain('top=0');
     expect(mbIni.toUpperCase()).not.toContain('QATEST');
-    expect(spec.files).toEqual([{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }]);
+    // The driver plus the Video-for-Windows set this title's AVIs need (measured
+    // 2026-12-08, spikes/mb69-vfw/README.md): the donor is the same win31-bloat.zip
+    // msb-ocean verifies, and every entry is a `member` extraction.
+    expect(spec.files).toEqual([
+      { source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' },
+      ...[
+        'MSVIDEO.DLL', 'AVIFILE.DLL', 'MCIAVI.DRV', 'COMPOBJ.DLL', 'MSACM.DLL', 'MSACM.DRV',
+        'MSADPCM.ACM', 'IMAADPCM.ACM', 'ACMCMPRS.DLL', 'ICCVID.DRV', 'MSVIDC.DRV', 'MSRLE.DRV',
+        'DISPDIB.DLL',
+      ].map((name) => ({
+        source: 'win31-bloat.zip',
+        path: `c/WINDOWS/SYSTEM/${name}`,
+        member: `WINDOWS/SYSTEM/${name}`,
+      })),
+    ]);
     expect(spec.mouseEmulation).toBe('integration');
     expect(spec.pointerForward).toBeUndefined();
     expect(spec.patches?.[0]?.set).toEqual(expect.arrayContaining([
       { key: 'mouse.drv', value: 'dboxmpi.drv', section: 'boot' },
+      // The Video-for-Windows registrations KB Q108362 says a run-time install writes
+      // — CVID is the codec every AVI on this disc uses.
+      { key: 'VIDC.CVID', value: 'iccvid.drv', section: 'drivers' },
+      { key: 'AVIVideo', value: 'mciavi.drv', section: 'mci' },
     ]));
+    // ... and WIN.INI gains the `[mci extensions] avi=` half of the same install.
+    expect(spec.patches?.[1]?.path).toBe('c/INIBACK/WIN.INI');
+    expect(spec.patches?.[1]?.set).toEqual([
+      { key: 'avi', value: 'AVIVideo', section: 'mci extensions' },
+    ]);
   });
 
   it('dk-human-body ships the 1994 original: published ISO mounted as-is, C:\\BODY launch target', () => {
