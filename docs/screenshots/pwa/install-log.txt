@@ -1,4 +1,4 @@
-standalone proof 2026-12-06T23:23:01.378Z base=http://localhost:4173
+standalone proof 2026-12-08T23:57:51.914Z base=http://localhost:4173
 PWA.install → ok
 PWA.launch → ok (1 → 2 pages)
 launched window geometry: {"inner":[1280,800],"outer":[1288,931]} — outerHeight−innerHeight≈131 means this build shows browser UI, so the standalone shot comes from --app= below
