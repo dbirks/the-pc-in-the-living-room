@@ -18,7 +18,11 @@
  *   --keys       comma-separated Playwright chords to send after --wait
  *   --shots DIR  write ci.screenshot() PNGs there (full guest picture, not a DOM crop)
  *   --stdout F   write the guest's stdout to F (scratch dir)
- *   --grab P     also read the guest file P back through ci.fsReadFile
+ *   --grab P     read guest file(s) P back through ci.fsReadFile — `;`-separated
+ *                list, retried until each one has content or --grabtries runs out
+ *   --grabtries N / --grabwait MS
+ *   --nodone     do not wait for the batch's TRACEDONE marker (a run that stays
+ *                inside Windows never prints it; the flush is the readout instead)
  */
 /* global process, console, window, Buffer */
 import { chromium } from '@playwright/test';
@@ -37,6 +41,10 @@ const KEYS = (flag('keys', '') || '').split(',').filter(Boolean);
 const SHOTS = flag('shots', '');
 const OUTFILE = flag('stdout', '');
 const GRAB = flag('grab', '');
+const GRABTRIES = Number(flag('grabtries', 6));
+const GRABWAIT = Number(flag('grabwait', 15000));
+const NODONE = argv.includes('--nodone');
+const TREE = argv.includes('--tree');
 const CACHE = flag('cache', '~/.cache/rl-work/solar-trace').replace(/^~/, os.homedir());
 const BASE = `http://127.0.0.1:${PORT}`;
 const shotDir = path.join(CACHE, 'out', 'shots', PHASE);
@@ -146,7 +154,7 @@ for (const chord of KEYS) {
 /* Wait for the batch's own closing marker, not for "TCDUMP done": the AUTOEXEC dumps
  * once before Windows (so that line is already on screen) and `TRACEDONE` is only
  * echoed when the batch is finished, i.e. when Windows has really exited. */
-for (let i = 0; i < 40; i += 1) {
+for (let i = 0; i < (NODONE ? 0 : 40); i += 1) {
   const lines = await stdout();
   if (lines.some((l) => l.includes('TRACEDONE'))) break;
   await page.waitForTimeout(3000);
@@ -157,15 +165,46 @@ if (OUTFILE !== '') {
   writeFileSync(path.resolve(CACHE, OUTFILE), report.lines.join('\n'));
   log('stdout', `wrote ${OUTFILE} (${report.lines.length} lines)`);
 }
-if (GRAB !== '') {
-  const bytes = await page.evaluate(async (p) => {
-    try { return Array.from(await window.__ci.fsReadFile(p)); } catch (e) { return { error: String(e) }; }
-  }, GRAB).catch((e) => ({ error: String(e) }));
-  if (bytes.error) log('grab', `${GRAB}: ${bytes.error}`);
+if (TREE) {
+  const t = await page.evaluate(async () => {
+    const out = [];
+    const walk = (node, prefix) => {
+      if (node.nodes) for (const child of node.nodes) walk(child, `${prefix}/${child.name}`);
+      else out.push(`${prefix} ${node.size}`);
+    };
+    try { walk(await window.__ci.fsTree(), ''); return { ok: out }; } catch (e) { return { err: String(e) }; }
+  });
+  if (t.err) log('tree', t.err);
   else {
-    writeFileSync(path.join(CACHE, 'out', `${BUNDLE}-grabbed.log`), Buffer.from(bytes));
-    log('grab', `${GRAB}: ${bytes.length} bytes → out/${BUNDLE}-grabbed.log`);
+    writeFileSync(path.join(CACHE, 'out', `${BUNDLE}-tree.txt`), t.ok.join('\n'));
+    log('tree', `${t.ok.length} files → out/${BUNDLE}-tree.txt; the deep ones: ${t.ok.filter((l) => /trace|treebin|\.bin/i.test(l)).join(' | ') || '(none matching trace|bin)'}`);
+    report.tree = t.ok.length;
   }
+}
+if (GRAB !== '') {
+  /* The idle flush appears at some point after the last traced call and nothing in
+   * the batch announces it, so the grab is a poll: retry until every path has bytes.
+   * Paths are emulator-FS paths (`c/trace.bin` == C:\TRACE.BIN); `;` separates them. */
+  const wanted = GRAB.split(';').filter(Boolean);
+  const got = {};
+  for (let attempt = 0; attempt < GRABTRIES; attempt += 1) {
+    if (wanted.every((p) => (got[p]?.length ?? 0) > 0)) break;
+    for (const p of wanted) {
+      if ((got[p]?.length ?? 0) > 0) continue;
+      const bytes = await page.evaluate(async (pp) => {
+        try { return Array.from(await window.__ci.fsReadFile(pp)); } catch (e) { return { error: String(e) }; }
+      }, p).catch((e) => ({ error: String(e) }));
+      if (bytes.error) log('grab', `${p}: ${bytes.error}`);
+      else {
+        const name = `${BUNDLE}-grabbed-${p.replace(/[^a-z0-9]/gi, '_')}`;
+        writeFileSync(path.join(CACHE, 'out', name), Buffer.from(bytes));
+        got[p] = bytes;
+        log('grab', `${p}: ${bytes.length} bytes → out/${name}`);
+      }
+    }
+    if (!wanted.every((p) => (got[p]?.length ?? 0) > 1024)) await page.waitForTimeout(GRABWAIT);
+  }
+  report.grabbed = Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v.length]));
 }
 await page.waitForTimeout(500);
 await shot('99-final');

@@ -25,6 +25,8 @@ the next round (§6).
 | `mk-ctree.mjs` | builds the guest C: drive from files already on disk (no download): the OS zip + a real install's changes-zip + the recipe's VFW members + the driver + this spike's .COMs + the recipe's INI patches |
 | `spec-dos.json` / `spec-win.json` | the two bundle specs (DOS-only control run; the installed game with the disc as a generated ISO) |
 | `spec-inifix.json` | §7's control: the `[Media]` copy's *batch semantics*, C: only, markers between every line (~20 s) |
+| `decode.mjs` | the host-side decoder of a flushed `C:\TRACE.BIN` (offsets derived the same way `trace.inc` does); `--all`, `--csv` |
+| `spec-flushdos.json` / `spec-flushwin.json` | §9's two bundles: the flush positive control (C: only, ~25 s) and the trace run on the recipe's own shape (C: installed tree + the disc folder-mounted `-t cdrom -label MSBSOLAR`) |
 | `spec-mfx3.json` | §7's Windows shape: a real install's overlay, the disc folder-mounted as `-t cdrom -label MSBSOLAR`, the recipe's own branch, markers, tracer before Windows and `TCDUMP` after |
 | `spec-tcd.json` / `spec-probe.json` | the two specs that produced the findings in §2 (the shell commands that bypass INT 21h; the handle-not-printing probe) |
 | `make.sh` | build → mk-ctree → both bundles |
@@ -124,6 +126,9 @@ The dumper is a DOS program, so the AUTOEXEC must regain control, i.e. Windows m
 Per the task's "if a step fails twice the same way, record and move on", the loop stopped there. The design
 that does not need Windows to exit at all, and which the next round should spend its time on:
 
+**flush from the DOS-idle hook** — built and answered in §9 (2026-12-08); the short version is that the idle points
+exist, the file arrives, and there is no failing name to fix. The design and its reasoning stay as written below.
+
 **flush from the DOS-idle hook.** Windows 3.1 in 386 enhanced mode raises **INT 28h** in the virtual machine
 while its DOS is idle — the documented place a TSR is allowed to make DOS calls (the tracer already saves the
 InDOS address from AH=34h to verify that). Hook INT 28h; on the *second* idle after a traced call, and at
@@ -216,3 +221,143 @@ node run.mjs --phase win --bundle trace-win --wait 170000 --keys "Enter:20000"  
 `--rawkeys "+1C,-1C;+38,+21,-21,-38"` sends DOSBox raw scancodes instead of DOM chords (`;` = screenshot).
 Bundles and logs live in `~/.cache/rl-work/solar-trace/` (never in the repository, never in /tmp); the
 145 MB `twin*.jsdos` is disposable — `make.sh` rebuilds it from the local archives in ~90 s.
+
+## 9. The flush is built, and it says: nothing is missing (2026-12-08, solar-flush)
+
+§5's instrument now exists. `T21TRC.COM` hooks **INT 28h** (DOS idle) and **INT 2Fh**
+(counting every call, flushing only on `AX=1680h`, the documented "release current VM
+time slice"), and on an idle that passes its gates it writes the raw block —
+`T_HDR..T_TEND`, `T_BUFSZ` = 20 732 bytes, one image, no formatting — to **`C:\TRACE.BIN`**
+with `INT 21h/3Ch` + `/40h` in 1 KB chunks + `/3Eh`, buffer = its own segment + 0x104, all
+ten registers and both segment registers saved and restored from the pushed frame, every
+exit `%cs`-qualified, a re-entrancy guard (`T_BUSY`, and while it is set the INT 21h hook
+chains without recording so the flush's own create/write/close stay out of the log), and
+the classic InDOS dance (flush only when the byte reads 0, or 1 = the INT 28h convention,
+in which case it is cleared for the duration and given back as 1). A third entry point,
+`INT 5Dh/AX=0xD1C2`, asks for a flush *now*, inline, ignoring the throttle — that is what
+makes the control deterministic. Everything the flush decided is a counter in the flushed
+range, so the file is self-describing and `decode.mjs` unpacks it:
+
+```
+node spikes/solar-trace/decode.mjs <TRACE.BIN> [--all] [--csv]
+```
+
+Specs: `spec-flushdos.json` (the control) and `spec-flushwin.json` (the recipe's own shape:
+C: built by `mk-ctree.mjs` from a real install's changes ZIP, D: the disc folder-mounted
+`-t cdrom -label MSBSOLAR`, RAM drive, tracer before Windows, the recipe's game branch).
+
+```bash
+cd spikes/solar-trace && ./build.sh && OUTDIR=~/.cache/rl-work/solar-flush/work node mk-ctree.mjs
+node ../win31/mk-bundle.mjs ~/.cache/rl-work/solar-flush/out/flush-win.jsdos spec-flushwin.json
+node serve.mjs --port 8761 --bundles ~/.cache/rl-work/solar-flush/out &
+node run.mjs --phase smokeC --bundle flush-dos --wait 24000 --nodone --tree \
+              --grab 'c/TRACE.BIN' --cache ~/.cache/rl-work/solar-flush      # the control, ~25 s
+node run.mjs --phase win5 --bundle flush-win --wait 160000 --nodone --tree \
+              --grab 'c/TRACE.BIN' --cache ~/.cache/rl-work/solar-flush      # the game, ~3 min
+```
+
+`--grab` is now a `;`-separated list retried until every path has bytes (`--grabtries`,
+`--grabwait`), `--tree` dumps `ci.fsReadFile`'s sibling `ci.fsTree` (the guest path form is
+`c/TRACE.BIN`), and `--nodone` skips the `TRACEDONE` wait — a run that stays inside Windows
+never prints it, which is the whole reason §5 exists. **The readout needs no UI at all**:
+the file appeared, was grabbed through `ci.fsReadFile`, and decoded, while the guest sat on
+its dialog.
+
+### 9.1 The control, and the two bugs measurement caught first
+
+`spec-flushdos` in ~25 s: the guest prints `TCDUMP forced flush dx=0000`, then reads the
+file back **with its own DOS calls** (`TCDUMP`'s verify: open / seek-to-end / read 4) and
+prints `size=50FC`, then the batch's own `dir` says `TRACE BIN 20,732`, and `TCDUMP`'s
+`IDL`/`ID2` lines report `try=0001 ok=0001 st=0000` / `bytes=50FC indos=0000` with
+`refused=0000/0000/0000/0000`. The grabbed 20 732 bytes decode to exactly §3's nine calls:
+
+```
+FAILING NAMES 5 distinct
+  3D err=0002 "c:\windows\nope.txt"     43 err=0002 "c:\windows\nosuch.ini"
+  4E err=0003 "c:\nothere\*.*"          6C err=0001 "c:\tctest.tmp"
+  3D err=0003 "d:\missing.on.d"
+```
+
+Before that worked, two defects had to be caught, and both were caught by numbers rather
+than by reading the source:
+
+1. **`do_flush` never stored the handle.** `INT 21h/3Ch` answers in AX; the code went
+   straight to the write loop, which used `T_FH` — still 0, i.e. **handle 0 = CON**. The
+   counters said `bytes=50FC st=0000` (DOS reported every byte written) while the guest's
+   own `dir` said 0 bytes and `ci.fsTree` said `/c/TRACE.BIN 0`. Same family as §2's
+   `movb $1,%bh`.
+2. **The block emission drifted from the `.equ` chain — and this time it killed the guest
+   at install.** Adding `T_2F15` made the idle-flush words 21, but the emitter still said
+   `.space 40`; the hand-counted run put the code 2 bytes *inside* the block, and the guest
+   died between `T21TRC p2` and its `installed` banner (stdout: 5 lines, screen 9 colours).
+   Every `.space` in `trace.inc`'s emitter is now derived from the equates
+   (`.space (T_IDLEH - T_28CNT)`), and the build adds `.if . != T_TEND / .error`. If you
+   add a field, the build is now the thing that notices.
+
+The throttle also took three tries, all measured: **ticks alone deadlocked** (tick window 64
+→ 58 292 of 58 294 idles refused, two flushes, because with a modal dialog up the guest
+spins INT 28h and `0040:006C` barely moves); **idles alone at 96** produced a 20 KB rewrite
+storm that took the wasm down with `ErrnoError` (the page closed mid-run, twice);
+the shipped gate is **both floors** — `T_FPER` = 2048 idles *and* ≥ 16 BIOS ticks — with the
+API bypassing both.
+
+### 9.2 The answer: the media check never reaches a missing file
+
+Four runs of `spec-flushwin` (three tracer builds, one of them after a page crash and
+retry) land on the same picture and the same numbers: `6 colours, mean 44.8` at 150–160 s
+(the dialog signature of §4 and of `59-cold-relaunch-game.png`), `0 %` of the picture over
+30 s, and a `C:\TRACE.BIN` that decodes to `total=3308 traced=403 failed=259 seq=403` —
+the same end state every time, so the records below are the guest's behaviour, not luck.
+
+* **INT 28h does fire inside this Windows 3.1 guest** — counted 2 048 idles at the flush,
+  and saturating (`0xFFFF`) in the runs with the loose throttle. The §5 plan works and the
+  §5 fallback (`win /s`, standard mode) is **not** needed for lack of idle points.
+* **INT 2Fh/AX=1680h never fires** (`int2f_idle=0`) although INT 2Fh itself is called
+  2 076 times: this guest does not use the Windows idle broadcast, so a TSR here has to ride
+  INT 28h.
+* **MSCDEX is never called**: `int2f_mscdex=0` — no `INT 2Fh/AH=15h`, ever. The disc is not
+  queried through the CD-ROM API at all. (`INT 25h/26h` absolute reads and the
+  installable-filesystem chain `INT 2Fh/14xx` are still outside what an INT 21h hook sees.)
+* **The game's own last words are all successes.** The surviving traced ring covers seq
+  148..403, which contains the whole launch:
+
+  | seq | call | name | result |
+  | --- | --- | --- | --- |
+  | 377, 379 | 3Dh | `C:\MSKIDS\MSBSOLAR\MSBSOLAR.EXE` | OK (Program Manager starts it) |
+  | 380, 381 | 3Dh | `C:\MSKIDS\MSBSOLAR\COMPOBJ.DLL`, `C:\WINDOWS\COMPOBJ.DLL` | ER 0002 |
+  | 382 | 3Dh | `C:\WINDOWS\SYSTEM\COMPOBJ.DLL` | **OK** |
+  | 383, 384 → 385 | 3Dh | `STORAGE.DLL` app-dir + WINDOWS → SYSTEM | ER 0002 → **OK** |
+  | 386, 387 → 388 | 3Dh | `OLE2.DLL` app-dir + WINDOWS → SYSTEM | ER 0002 → **OK** |
+  | 389 | 3Dh | `C:\MSKIDS\MSBSOLAR\MSPAM.DLL` | OK |
+  | 390, 391 | 3Dh / 4Eh | `C:\MSKIDS\MSBSOLAR\MSBSOLAR.INI` | OK, OK |
+  | 393 | 3Dh | `C:\MSKIDS\MSBSOLAR\MSBSOLAR.TDF` | OK |
+  | 394…402 | 3Dh | `REG.DAT`, `GDI.EXE`, `SVGA256.DRV`, `PROGMAN.EXE/.INI`, `KEYBOARD.DRV`, `DBOXMPI.DRV`, `COMM.DRV`, `USER.EXE` | all OK |
+
+  Those three `ER 0002` sextets are Windows' ordinary module search order (app dir →
+  Windows dir → SYSTEM) and every one of them resolves; they are also the run's *positive
+  control inside Windows* — a known failing open, from inside Windows, named, with its
+  error code, captured by the flush.
+* **The newest failure in the entire run is seq 387**, one of those resolving OLE2 probes.
+  Nothing media-related fails, and **no media name is ever opened**: not
+  `MSBSOLAR.MDF`, not `MSBSOLAR.CMF`, not anything under `D:\MSBSOLAR\` (the disc *is*
+  there — `ci.fsTree` lists `d/MSBSOLAR/MSBSOLAR.CMF` and the planet `.BIN` files). The
+  traced record stream stops at 403 and the dialog is up: the check decides *before* it
+  touches the media.
+
+So the thing eight rounds have been calling "the media check" is not a file lookup that can
+be repaired by a path, a drive letter, a case difference or a copied file — there is no
+failing name to match against the installed tree, the disc or `MSBSOLAR.INI`. Combined with
+§7 (`[Media]` swapped to the disc's ordering: same dialog) and with `win31-vfw` (the whole
+OLE 2.01 + VfW + codec set pre-placed and registered: same dialog), what is left is exactly
+round 5's suspect: **the repack's own content** — the game reads its INI and TDF, loads
+COMPOBJ/STORAGE/OLE2/MSPAM, and refuses. The recipe is therefore **unchanged** by this
+round (a guess dressed up as a fix is what §1 was written to stop), and the level stays C3.
+
+For the next round the instrument's own weak points are now known: `T_NFAIL=128` wrapped
+twice (259 failures, the oldest 131 lost — they were the Windows boot noise, so raise it in
+`trace.inc` before hunting anything older), and the three things an INT 21h hook cannot see:
+`INT 25h/26h` absolute reads, the `INT 2Fh/14xx` installable-FS chain, and the disc's
+Raw/TOC layer under `MSCDEX`. If the repack theory is the last one standing, the cheap test
+is still ADR 0017's: `iso:` a re-framed retail `MSBSOLAR.iso` and diff the *same* trace —
+if a retail tree produces failing media names where this one produces none, the difference
+is the content, and this spike will show it.

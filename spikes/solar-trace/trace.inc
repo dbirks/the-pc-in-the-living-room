@@ -50,6 +50,56 @@
         .equ T_FNOK,   T_FNFAIL + 16/* 8 words: successes per traced slot        */
         .equ T_NESTAB, T_FNOK + 16  /* 8 slots × 8 B: retIP, retCS, recOff, rsvd */
         .equ T_TMPFAR, T_NESTAB + 64/* far   jump target staged for `post`       */
+
+/* --- the DOS-idle flush (README §5, this is what solar-flush adds) --------
+ * The block is only readable from DOS, and the Windows run cannot be brought
+ * back to a prompt, so the hook below takes the idle notifications themselves
+ * as its chance to write the raw block out with DOS calls:
+ *   INT 28h  — DOS idle (raised by DOS itself while it waits for the keyboard);
+ *   INT 2Fh/AX=1680h — "release current VM time slice", the idle call a program
+ *     makes voluntarily, which is also the documented way a TSR gets service
+ *     from inside Windows 3.x (RBIL INT 2F/1680, the Windows 3.1 DDK chapter on
+ *     INT 2Fh notifications; both URLs in the spike README's §9).
+ * The write happens only when DOS looks idle (InDOS 0, or 1 — the INT 28h
+ * convention, temporarily cleared for the duration of our own calls), when a
+ * traced record has appeared since the last flush, and at most every T_FPER
+ * BIOS ticks. Everything the flush decides is counted here, so a run that
+ * produces no C:\TRACE.BIN can still be read as a number. All of it lives in
+ * the flushed range (T_HDR..T_TEND), so the file is self-describing.        */
+        .equ T_OLD28,  T_TMPFAR + 4 /* far   previous INT 28h handler            */
+        .equ T_OLD2F,  T_OLD28 + 4  /* far   previous INT 2Fh handler            */
+        .equ T_28CNT,  T_OLD2F + 4  /* word INT 28h entries (saturating)         */
+        .equ T_2FCNT,  T_28CNT + 2  /* word INT 2Fh entries with AX=1680h        */
+        .equ T_2FALL,  T_2FCNT + 2  /* word every INT 2Fh entry seen             */
+        .equ T_2F15,   T_2FALL + 2  /* word INT 2Fh entries with AH=15h — MSCDEX:
+                                      the CD-ROM API. If the media check reaches
+                                      the disc at all, this is where it shows up. */
+        .equ T_28FL,   T_2F15  + 2  /* word flush attempts started               */
+        .equ T_28OK,   T_28FL + 2   /* word flushes that wrote the whole block   */
+        .equ T_FSTAT,  T_28OK + 2   /* word last flush status (0 = ok, see below)*/
+        .equ T_FBYTES, T_FSTAT + 2  /* word bytes written by the last flush      */
+        .equ T_FSEQ,   T_FBYTES + 2 /* word T_SEQ captured by the last flush     */
+        .equ T_FTK,    T_FSEQ + 2   /* word BIOS tick at the last flush          */
+        .equ T_28V,    T_FTK + 2    /* word InDOS byte seen at the last idle     */
+        .equ T_FSKIP,  T_28V + 2    /* word idles refused: InDOS > 1             */
+        .equ T_FBUSY,  T_FSKIP + 2  /* word idles refused: a flush was running   */
+        .equ T_FNEW,   T_FBUSY + 2  /* word idles refused: nothing new to write  */
+        .equ T_FTHRO,  T_FNEW + 2   /* word idles refused: throttle window       */
+        .equ T_BUSY,   T_FTHRO + 2  /* word != 0 → inside the flush (guard)      */
+        .equ T_FORCE,  T_BUSY + 2   /* word != 0 → ignore the throttle once      */
+        .equ T_FPER,   T_FORCE + 2  /* word throttle window in BIOS ticks        */
+        .equ T_FH,     T_FPER + 2   /* word the flush's file handle              */
+        .equ T_TICK,   T_FH + 2     /* word BIOS tick staged by the idle hook    */
+        .equ T_FIDLE,  T_TICK + 2   /* word idles counted since the last flush —
+                                      the throttle. Not the BIOS tick counter: a
+                                      guest sitting on a modal dialog spins INT 28h
+                                      hundreds of times while 0040:006C crawls, and
+                                      not T_28CNT either: that one saturates at
+                                      0xFFFF inside the first second of the storm,
+                                      and a saturating window is a closed window.  */
+        .equ T_IDLEH,  T_FIDLE + 2   /* 8 words: histogram of the InDOS byte 0..7 */
+        .equ T_EHDR,   T_IDLEH + 16 /* first byte of the reserved gap left over  */
+
         .equ T_HIST,   0x200        /* 256 words, one per INT 21h function code  */
 
 /* --- records and rings ------------------------------------------------- */
@@ -67,6 +117,12 @@
         .equ T_RING,   0x400
         .equ T_FRING,  T_RING + T_NREC * T_RECSZ      /* 0x3800                  */
         .equ T_TEND,   T_FRING + T_NFAIL * T_RECSZ    /* 0x5200                  */
+/* What the idle flush writes: one raw image of the block, header first, so
+ * file offset 0 is memory offset T_HDR. T_FSTAT composes the stage that gave
+ * up with its DOS error: 0xC0|ee create, 0x40|ee write, 0x80|ee close, and
+ * 0x41ee for a write that made no progress.                                  */
+        .equ T_BUFSZ,  T_TEND - T_HDR /* = 20732 bytes today                     */
+
 /* The TSR keeps itself resident with INT 21h/3100h and DX = this many
  * paragraphs: the block plus 2 KB of headroom for the code that follows it.
  * build.sh fails the build if the real image is larger, so the headroom can
@@ -134,8 +190,26 @@
         .if (T_NESTAB + 64) != T_TMPFAR
         .error "layout: T_TMPFAR does not follow T_NESTAB"
         .endif
-        .if (T_TMPFAR + 4) > T_HIST
-        .error "layout: the header reaches into the histogram"
+        .if (T_TMPFAR + 4) != T_OLD28
+        .error "layout: T_OLD28 does not follow T_TMPFAR"
+        .endif
+        .if (T_OLD28 + 4) != T_OLD2F
+        .error "layout: T_OLD2F does not follow T_OLD28"
+        .endif
+        .if (T_OLD2F + 4) != T_28CNT
+        .error "layout: T_28CNT does not follow T_OLD2F"
+        .endif
+        .if (T_28CNT + 42) != T_IDLEH
+        .error "layout: the 21 idle-flush words must run T_28CNT..T_FIDLE"
+        .endif
+        .if (T_IDLEH + 16) != T_EHDR
+        .error "layout: T_EHDR must follow the InDOS histogram"
+        .endif
+        .if T_EHDR > T_HIST
+        .error "layout: the idle-flush header reaches into the histogram"
+        .endif
+        .if T_BUFSZ >= 0x8000
+        .error "layout: the flushed block must fit one word of bytes"
         .endif
         .if (T_HIST + 512) != T_RING
         .error "layout: the histogram must be 256 words and end at T_RING"
@@ -158,11 +232,15 @@
         .word 0, 0                           /* T_DTA                            */
         .word 0                              /* T_PSP                            */
         .word 0                              /* T_TICK0                          */
-        .space 16                            /* T_FNFAIL: 8 words                */
-        .space 16                            /* T_FNOK:   8 words                */
-        .space 64                            /* T_NESTAB: 8 slots × 8 B          */
-        .space 4                             /* T_TMPFAR (far)                   */
-        .space T_HIST - (T_TMPFAR + 4)       /* reserved up to the histogram     */
+        .space (T_FNOK - T_FNFAIL)             /* T_FNFAIL: 8 words                */
+        .space (T_NESTAB - T_FNOK)             /* T_FNOK:   8 words                */
+        .space (T_TMPFAR - T_NESTAB)           /* T_NESTAB: 8 slots × 8 B          */
+        .space (T_OLD28 - T_TMPFAR)            /* T_TMPFAR (far)                   */
+        .space (T_OLD2F - T_OLD28)             /* T_OLD28 (far)                    */
+        .space (T_28CNT - T_OLD2F)             /* T_OLD2F (far)                    */
+        .space (T_IDLEH - T_28CNT)             /* T_28CNT .. T_FIDLE: derived, never */
+        .space (T_EHDR - T_IDLEH)              /* the InDOS histogram              */
+        .space T_HIST - T_EHDR              /* reserved up to the histogram     */
         .space T_RING - T_HIST               /* T_HIST: 256 words                */
         .space T_NREC * T_RECSZ              /* the traced ring                  */
         .space T_NFAIL * T_RECSZ             /* the failure ring                 */

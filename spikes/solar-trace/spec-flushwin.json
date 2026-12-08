@@ -1,0 +1,26 @@
+{
+  "memsize": 16,
+  "_note": "The trace run: C: = the installed tree the app produced (mk-ctree), D: = the recipe's own folder-mounted labelled CD-ROM (no ISO: README §7 finding 3 — the ISO route has aborted three workers), the recipe's own [autoexec] game branch, the tracer loaded before Windows. The readout is C:\\TRACE.BIN, written by the tracer's idle flush, grabbed from outside; the TCDUMP after c:\\w31app only runs if Windows ever exits.",
+  "mounts": [
+    {
+      "drive": "C",
+      "zip": "~/.cache/rl-work/solar-flush/work/c-tree.zip"
+    },
+    {
+      "drive": "D",
+      "zip": "~/retro-media/msb-solar-system/SOLARSYS.zip",
+      "type": "cdrom",
+      "label": "MSBSOLAR"
+    }
+  ],
+  "autoexec": [
+    "imgmount r -t ram -size 16384",
+    "echo M1-boot",
+    "c:\\t21trc.com",
+    "echo M2-before-win",
+    "if exist c:\\mskids\\msbsolar\\msbsolar.exe c:\\w31app c:\\mskids\\msbsolar\\msbsolar.exe",
+    "echo M5-W31APP-RETURNED",
+    "c:\\tcdump c:\\trace.log",
+    "echo TRACEDONE"
+  ]
+}

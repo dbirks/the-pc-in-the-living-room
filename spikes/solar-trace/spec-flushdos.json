@@ -1,0 +1,22 @@
+{
+  "memsize": 16,
+  "_note": "Positive control for the INT 28h/INT 2Fh flush (README §9): the nine known TCTEST calls, then TCDUMP F, which asks the tracer through INT 5Dh/0xD1C2 to write C:\\TRACE.BIN right there and prints the result. DOS-only, no disc, ~20 s.",
+  "mounts": [
+    {
+      "drive": "C",
+      "zip": "~/.cache/rl-work/solar-flush/work/c-tree.zip"
+    }
+  ],
+  "autoexec": [
+    "echo P1",
+    "c:",
+    "cd \\",
+    "c:\\t21trc.com",
+    "echo P2",
+    "c:\\tctest.com",
+    "echo P3",
+    "c:\\tcdump F",
+    "dir c:\\trace.bin",
+    "echo FLUSHDONE"
+  ]
+}

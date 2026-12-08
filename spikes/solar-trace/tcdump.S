@@ -54,6 +54,21 @@
         .equ HH_FNFAIL, (T_FNFAIL  - T_HDR)
         .equ HH_FNOK,   (T_FNOK    - T_HDR)
         .equ HH_HIST,   (T_HIST    - T_HDR)
+        .equ HH_28CNT,  (T_28CNT   - T_HDR)
+        .equ HH_2FCNT,  (T_2FCNT   - T_HDR)
+        .equ HH_2FALL,  (T_2FALL   - T_HDR)
+        .equ HH_2F15,   (T_2F15    - T_HDR)
+        .equ HH_28FL,   (T_28FL    - T_HDR)
+        .equ HH_28OK,   (T_28OK    - T_HDR)
+        .equ HH_FSTAT,  (T_FSTAT   - T_HDR)
+        .equ HH_FBYTES, (T_FBYTES  - T_HDR)
+        .equ HH_FSEQ,   (T_FSEQ    - T_HDR)
+        .equ HH_FTK,    (T_FTK     - T_HDR)
+        .equ HH_28V,    (T_28V     - T_HDR)
+        .equ HH_FSKIP,  (T_FSKIP   - T_HDR)
+        .equ HH_FBUSY,  (T_FBUSY   - T_HDR)
+        .equ HH_FNEW,   (T_FNEW    - T_HDR)
+        .equ HH_FTHRO,  (T_FTHRO   - T_HDR)
         .equ HDR_W,     ((T_RING - T_HDR) / 2)   /* header + histogram, in words */
 
 /* --- append the literal \name (length L_\name) to the line buffer -------- */
@@ -103,12 +118,19 @@ rd2:
         cmpw    $1, %bx
         jne     tail_done
         movb    (%si), %al
+        cmpb    $0x46, %al                    /* `F` = force a flush, then dump    */
+        je      is_force
+        cmpb    $0x66, %al
+        je      is_force
         cmpb    $0x52, %al
         je      is_reset
         cmpb    $0x6e, %al
         jne     tail_done
 is_reset:
         movb    $1, g_mode
+        jmp     tail_done
+is_force:
+        movb    $2, g_mode
 tail_done:
         cmpb    $0, g_mode
         jne     no_path
@@ -159,6 +181,19 @@ no_tracer:
 tracer_found:
         movw    g_vecseg, %ax
         movw    %ax, g_tsrseg
+        cmpb    $2, g_mode
+        jne     chk_reset
+        movw    $0xd1c2, %ax                  /* T21TRC's own "flush now" function  */
+        int     $T_INTAPI
+        movw    $line, %di
+        PUT     s_forced
+        movw    %dx, %ax                      /* DX: 0000 landed, FFFF refused     */
+        call    hx4
+        call    emit
+        call    verify_file                   /* and read it back with DOS calls:   */
+                                              /* "status 0" is not "the bytes are    */
+                                              /* on the file"                        */
+chk_reset:
         cmpb    $1, g_mode
         jne     do_dump
         movw    $0xd1c1, %ax                /* the tracer's own reset function    */
@@ -185,6 +220,7 @@ do_dump:
         movw    %ax, g_fh
 report:
         call    l_hdr
+        call    l_idle
         call    l_fns
         call    l_hist
         call    l_fails
@@ -246,6 +282,47 @@ l_hdr:
         call    hx2
         PUT s_tick0
         HPUT    HH_TICK0
+        call    emit
+        ret
+
+/* The idle flush, in two lines: the trigger counts, then what the last flush did.
+ * `28=0000 2fi=0000` next to a busy CNT is the finding the task's fallback asks
+ * for (this guest never hands a TSR an idle point); st!=0000 is a DOS error in the
+ * create/write/close sequence itself, composed as C0ee/40ee/41ee/80ee.          */
+l_idle:
+        movw    $line, %di
+        PUT     s_idle1
+        HPUT    HH_28CNT
+        PUT     s_2fi
+        HPUT    HH_2FCNT
+        PUT     s_2fa
+        HPUT    HH_2FALL
+        PUT     s_2f15
+        HPUT    HH_2F15
+        PUT     s_try
+        HPUT    HH_28FL
+        PUT     s_ok2
+        HPUT    HH_28OK
+        PUT     s_st
+        HPUT    HH_FSTAT
+        call    emit
+        movw    $line, %di
+        PUT     s_idle2
+        HPUT    HH_FBYTES
+        PUT     s_fseq
+        HPUT    HH_FSEQ
+        PUT     s_tk
+        HPUT    HH_FTK
+        PUT     s_ind
+        HPUT    HH_28V
+        PUT     s_rej
+        HPUT    HH_FSKIP
+        PUT     s_slash
+        HPUT    HH_FBUSY
+        PUT     s_slash
+        HPUT    HH_FNEW
+        PUT     s_slash
+        HPUT    HH_FTHRO
         call    emit
         ret
 
@@ -423,6 +500,56 @@ f_stdone:
         movw    $g_rec+R_NAME, %si
         call    putsz
         PUT     s_q
+        call    emit
+        ret
+
+/* --- read C:\TRACE.BIN back through DOS, in `TCDUMP F` mode only -----------
+ * open / seek-to-end / read 4 / close. The size is what the flush said it
+ * wrote; the four bytes are the magic and the version the block carries.      */
+verify_file:
+        movw    $line, %di
+        PUT     s_ver
+        movw    $g_vpath, %dx
+        movb    $0x3d, %ah
+        xorb    %al, %al
+        int     $0x21
+        jc      vf_no
+        movw    %ax, g_vfh
+        movb    $0x42, %ah
+        movw    g_vfh, %bx
+        xorw    %cx, %cx
+        xorw    %dx, %dx
+        movb    $2, %al                       /* from end, offset 0 → the size     */
+        int     $0x21
+        jc      vf_close
+        PUT     s_vsize
+        pushw   %dx                           /* the size may exceed a word: show   */
+        call    hx4                           /* the low word, which is all the     */
+        popw    %dx                           /* flush ever writes                  */
+        movb    $0x3f, %ah
+        movw    g_vfh, %bx
+        movw    $4, %cx
+        movw    $g_vbuf, %dx
+        int     $0x21
+        jc      vf_close
+        cmpw    $4, %ax
+        jb      vf_close
+        PUT     s_vgot
+        movw    g_vbuf, %ax
+        call    hx4
+        PUT     s_vslash
+        movw    g_vbuf + 2, %ax
+        call    hx4
+vf_close:
+        pushw   %ax
+        movb    $0x3e, %ah
+        movw    g_vfh, %bx
+        int     $0x21
+        popw    %ax
+        call    emit
+        ret
+vf_no:
+        PUT     s_vno
         call    emit
         ret
 
@@ -605,6 +732,20 @@ g_rslots:       .word   0
 g_rwrap:        .word   0
 g_rhead:        .word   0
 g_path:         .space  66
+g_vfh:          .word   0
+g_vbuf:         .space  4
+g_vpath:        .ascii  "c:\\trace.bin"
+                .byte   0
+s_ver:          .ascii  "TCDUMP verify c:\\trace.bin"
+                .equ    L_s_ver, . - s_ver
+s_vsize:        .ascii  " size="
+                .equ    L_s_vsize, . - s_vsize
+s_vgot:         .ascii  " first4="
+                .equ    L_s_vgot, . - s_vgot
+s_vslash:       .ascii  ":"
+                .equ    L_s_vslash, . - s_vslash
+s_vno:          .ascii  " VERIFY-FAIL (could not open)"
+                .equ    L_s_vno, . - s_vno
 g_rec:          .space  52
 g_hdr:          .space  HDR_W * 2
 line:           .space  128
@@ -652,6 +793,32 @@ s_tick0:        .ascii  " tick0="
                 .equ    L_s_tick0, . - s_tick0
 s_fns:          .ascii  "FN"
                 .equ    L_s_fns, . - s_fns
+s_idle1:        .ascii  "IDL 28="
+                .equ    L_s_idle1, . - s_idle1
+s_2fi:          .ascii  " 2fi="
+                .equ    L_s_2fi, . - s_2fi
+s_2fa:          .ascii  " 2fa="
+                .equ    L_s_2fa, . - s_2fa
+s_2f15:         .ascii  " 2f15="
+                .equ    L_s_2f15, . - s_2f15
+s_try:          .ascii  " try="
+                .equ    L_s_try, . - s_try
+s_ok2:          .ascii  " ok="
+                .equ    L_s_ok2, . - s_ok2
+s_st:           .ascii  " st="
+                .equ    L_s_st, . - s_st
+s_idle2:        .ascii  "ID2 bytes="
+                .equ    L_s_idle2, . - s_idle2
+s_fseq:         .ascii  " seq="
+                .equ    L_s_fseq, . - s_fseq
+s_tk:           .ascii  " tick="
+                .equ    L_s_tk, . - s_tk
+s_ind:          .ascii  " indos="
+                .equ    L_s_ind, . - s_ind
+s_rej:          .ascii  " refused="
+                .equ    L_s_rej, . - s_rej
+s_forced:       .ascii  "TCDUMP forced flush dx="
+                .equ    L_s_forced, . - s_forced
 s_hist:         .ascii  "HX"
                 .equ    L_s_hist, . - s_hist
 s_fhdr:         .ascii  "\r\nFAILURES oldest-first\r\n"
