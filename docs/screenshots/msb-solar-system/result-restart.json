@@ -2,34 +2,61 @@
   "game": "msb-solar-system",
   "phase": "restart",
   "steps": [
-    "{\"wait\":75000}",
-    "{\"shot\":\"150-relaunch\",\"desc\":\"cold restart Keep going: the autoexec's installed branch launches MSBSOLAR.EXE with the full driver block\"}",
+    "{\"wait\":80000}",
+    "{\"shot\":\"170-relaunch\",\"desc\":\"cold restart, Keep going: the autoexec's installed branch launches MSBSOLAR.EXE\"}",
     "{\"wait\":30000}",
-    "{\"shot\":\"151-relaunch-later\",\"desc\":\"30 s later\"}",
-    "changed 150-relaunch→151-relaunch-later: 0% of sampled pixels",
-    "{\"changed\":[\"150-relaunch\",\"151-relaunch-later\"]}"
+    "{\"shot\":\"171-relaunch-later\",\"desc\":\"30 s later\"}",
+    "changed 170-relaunch→171-relaunch-later: 0% of sampled pixels",
+    "{\"changed\":[\"170-relaunch\",\"171-relaunch-later\"]}",
+    "key Enter",
+    "{\"key\":\"Enter\"}",
+    "{\"wait\":8000}",
+    "{\"shot\":\"172-after-enter\",\"desc\":\"after Enter: dialog dismissed / title screen?\"}",
+    "{\"wait\":30000}",
+    "{\"shot\":\"173-after-enter-later\",\"desc\":\"30 s later\"}",
+    "changed 172-after-enter→173-after-enter-later: 0% of sampled pixels",
+    "{\"changed\":[\"172-after-enter\",\"173-after-enter-later\"]}"
   ],
   "shots": [
     {
-      "name": "150-relaunch",
-      "desc": "cold restart Keep going: the autoexec's installed branch launches MSBSOLAR.EXE with the full driver block",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/150-relaunch.png",
+      "name": "170-relaunch",
+      "desc": "cold restart, Keep going: the autoexec's installed branch launches MSBSOLAR.EXE",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/170-relaunch.png",
       "bytes": 7655,
       "colors": 6,
       "mean": 59.1,
       "white": 19.7
     },
     {
-      "name": "151-relaunch-later",
+      "name": "171-relaunch-later",
       "desc": "30 s later",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/151-relaunch-later.png",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/171-relaunch-later.png",
       "bytes": 7655,
       "colors": 6,
       "mean": 59.1,
       "white": 19.7
+    },
+    {
+      "name": "172-after-enter",
+      "desc": "after Enter: dialog dismissed / title screen?",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/172-after-enter.png",
+      "bytes": 5339,
+      "colors": 8,
+      "mean": 194.4,
+      "white": 0.2
+    },
+    {
+      "name": "173-after-enter-later",
+      "desc": "30 s later",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/173-after-enter-later.png",
+      "bytes": 5339,
+      "colors": 8,
+      "mean": 194.4,
+      "white": 0.2
     }
   ],
   "errors": [],
   "install": null,
-  "notes": []
+  "notes": [],
+  "failure": "Error: no canvas for shot 170-relaunch"
 }

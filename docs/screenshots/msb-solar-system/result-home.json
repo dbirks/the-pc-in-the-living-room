@@ -1,0 +1,12 @@
+{
+  "game": "msb-solar-system",
+  "phase": "home",
+  "steps": [],
+  "shots": [],
+  "errors": [
+    "Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "install": null,
+  "notes": [],
+  "failure": "TimeoutError: page.waitForFunction: Timeout 300000ms exceeded."
+}

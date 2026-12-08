@@ -3,74 +3,76 @@
   "phase": "play",
   "steps": [
     "{\"wait\":50000}",
-    "{\"shot\":\"140-setup-page1\",\"desc\":\"Kids Setup page 1, first boot of the solar-wavedrv bundle (full [drivers]/[mci] block + MCICDA.DRV + mmtas",
+    "{\"shot\":\"170-setup-page1\",\"desc\":\"Kids Setup page 1, first boot of the solar-regdat bundle (Setup's own WIN.INI writes now in c:\\\\iniback)\"}",
     "click 467,378 → page 885,630 (Next)",
     "{\"click\":[467,378],\"desc\":\"Next\"}",
     "{\"wait\":12000}",
-    "{\"shot\":\"141-setup-page2\",\"desc\":\"install-location page\"}",
+    "{\"shot\":\"171-setup-page2\",\"desc\":\"install-location page\"}",
     "click 467,378 → page 885,630 (Next again: copy from the disc)",
     "{\"click\":[467,378],\"desc\":\"Next again: copy from the disc\"}",
-    "{\"wait\":60000}",
-    "{\"shot\":\"142-copy\",\"desc\":\"the disc copy running / thank-you page\"}",
+    "{\"wait\":75000}",
+    "{\"shot\":\"172-copy\",\"desc\":\"the disc copy running / thank-you page\"}",
     "click 169,385 → page 388,642 (Done)",
     "{\"click\":[169,385],\"desc\":\"Done\"}",
     "{\"wait\":45000}",
-    "{\"shot\":\"143-after-done\",\"desc\":\"after Done: MSPAM display test or Program Manager\"}",
+    "{\"shot\":\"173-after-done\",\"desc\":\"after Done: MSPAM display test or Program Manager\"}",
     "{\"wait\":45000}",
-    "{\"shot\":\"144-after-test\",\"desc\":\"45 s later\"}",
-    "changed 143-after-done→144-after-test: 63.01% of sampled pixels",
-    "{\"changed\":[\"143-after-done\",\"144-after-test\"]}",
+    "{\"shot\":\"174-after-test\",\"desc\":\"45 s later\"}",
+    "changed 163-after-done→164-after-test: 63.04% of sampled pixels",
+    "{\"changed\":[\"163-after-done\",\"164-after-test\"]}",
     "{\"home\":true}"
   ],
   "shots": [
     {
-      "name": "140-setup-page1",
-      "desc": "Kids Setup page 1, first boot of the solar-wavedrv bundle (full [drivers]/[mci] block + MCICDA.DRV + mmtask.tsk)",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/140-setup-page1.png",
+      "name": "170-setup-page1",
+      "desc": "Kids Setup page 1, first boot of the solar-regdat bundle (Setup's own WIN.INI writes now in c:\\iniback)",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/170-setup-page1.png",
       "bytes": 20036,
       "colors": 13,
       "mean": 110.2,
       "white": 1.8
     },
     {
-      "name": "141-setup-page2",
+      "name": "171-setup-page2",
       "desc": "install-location page",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/141-setup-page2.png",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/171-setup-page2.png",
       "bytes": 20709,
       "colors": 13,
       "mean": 109.2,
       "white": 1.8
     },
     {
-      "name": "142-copy",
+      "name": "172-copy",
       "desc": "the disc copy running / thank-you page",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/142-copy.png",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/172-copy.png",
       "bytes": 21516,
       "colors": 14,
       "mean": 122.9,
       "white": 26.3
     },
     {
-      "name": "143-after-done",
+      "name": "173-after-done",
       "desc": "after Done: MSPAM display test or Program Manager",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/143-after-done.png",
-      "bytes": 23747,
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/173-after-done.png",
+      "bytes": 43079,
       "colors": 19,
-      "mean": 141.4,
+      "mean": 141.5,
       "white": 25.6
     },
     {
-      "name": "144-after-test",
+      "name": "174-after-test",
       "desc": "45 s later",
-      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/144-after-test.png",
+      "file": "/home/david/dev/the-pc-in-the-living-room/docs/screenshots/msb-solar-system/174-after-test.png",
       "bytes": 9639,
       "colors": 12,
       "mean": 223.9,
       "white": 71.1
     }
   ],
-  "errors": [],
+  "errors": [
+    "Failed to load resource: net::ERR_FILE_NOT_FOUND"
+  ],
   "install": null,
   "notes": [],
-  "failure": "Error: no canvas for shot 140-setup-page1"
+  "failure": "Error: no canvas for shot 170-setup-page1"
 }

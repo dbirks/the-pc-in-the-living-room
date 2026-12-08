@@ -1,0 +1,36 @@
+{
+  "question": "Is there a redistributable Windows 3.1 REGEDIT.EXE on Archive.org that build.files[].member (ADR 0021) can extract?",
+  "answer": "yes — one item",
+  "method": [
+    "listed the four donor zips we already carry (win31.zip, win31_nonshell.zip, win31_800x600.zip, win31-bloat.zip) and both Solar discs (SOLARSYS.zip 195 entries, retail MSBSOLAR.iso): REGEDIT.EXE nowhere, only the four .REG files",
+    "archive.org advancedsearch: 7 queries on title/subject/format (windows 3.11, windows for workgroups, win31/win311/wfw, subject Windows 3.1, microsoft windows 3.1, windows 3.1 + format Zip) -> 1202-1429 items depending on the pass, 475-616 .zip files",
+    "for each zip: read the End Of Central Directory and the central directory over HTTP Range (whole file when <= 14 MB), grep member names for REGEDIT",
+    "also listed every item's top-level file names for REGEDIT (a loose file would work as a plain build.files source, no member needed)"
+  ],
+  "hit": {
+    "identifier": "202507_2025",
+    "itemTitle": "win31",
+    "creator": "Microsoft",
+    "uploader": "bigghangrily@gmail.com",
+    "itemDate": "2025-07-28",
+    "zip": "win31.zip",
+    "zipSize": 13457929,
+    "zipSha1": "a98f0f6dce9887abfc3e8c9e77f45e383bd96e11",
+    "zipMd5": "fae0035266f1708d32705330e087eb51",
+    "zipCrc32AsArchive": "2128d9b7",
+    "zipEntries": 590,
+    "member": "win31/WINDOWS/REGEDIT.EXE",
+    "memberSize": 32336,
+    "memberCrc32": "5E0309B0",
+    "memberSha1": "e8d0dff67a2f7ea9192f3901965addc31f0ec49d",
+    "memberFormat": "MZ + NE header at 0x400 (16-bit Windows executable), method 8 (deflate) in the zip",
+    "alsoInThatZip": ["win31/WINDOWS/REG.DAT", "win31/WINDOWS/REGEDIT.HLP", "win31/WINDOWS/REGEDITV.HLP", "win31/WINDOWS/MPLAYER.REG", "win31/WINDOWS/SYSTEM/OLE2.REG", "win31/WINDOWS/SYSTEM/CLEANUP.REG", "win31/WINDOWS/SYSTEM/SETUP.REG", "win31/WINDOWS/SYSTEM/OLE2JS16.REG", "win31/WINDOWS/SYSTEM/JSCRPT16.REG"],
+    "provenanceNote": "an uploader's installed Windows 3.1 tree, not a Microsoft-published archive. It is digest-verified at install like every other source, and it is not vendored; if the orchestrator wants a stronger provenance the alternatives are to fetch the file from a Windows 3.1 board set (needs an ISO/IMG member reader, not built) or to write the hive ourselves."
+  },
+  "nonhits": [
+    "emularity_win31: win31.zip / win31_nonshell.zip / win31_800x600.zip = 83 entries each, WINDOWS/REG.DAT present, no REGEDIT.EXE",
+    "emularity_win31 win31-bloat.zip: 341 entries, WINDOWS/REG.DAT + OLE2.REG/SETUP.REG/CLEANUP.REG + SETINI.EXE, no REGEDIT.EXE",
+    "loose REGEDIT files elsewhere are REGEDIT.EX_ / REGEDIT.HL_ (MS-compressed): items Win311SPA (REGEDIT.EX_ 18,462 B), microsoft-windows-3.1-french-w.-arabic-support (AREGEDIT.HL_). .EX_ is LZExpand, not runnable bytes, and build.files packs verbatim -> unusable.",
+    "first two scans of the zip central directories were INVALID: the EOCD fields were unpacked as 5 shorts + 2 dwords (correct: 4 shorts + 2 dwords, p+4..p+18), so the central-directory offset read as garbage (1195769856) and 353 of 475 probes were counted as failures. scan9/scan8 parse it correctly; the numbers above are from the corrected run."
+  ]
+}
