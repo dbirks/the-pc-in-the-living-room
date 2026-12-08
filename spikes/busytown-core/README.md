@@ -143,11 +143,52 @@ pointerChunkMickeys: 120, pointerFlushMs: 150,      // ADR 0018's measured ceili
   design, and ADR 0022 covers what that must look like). The compat JSON's `blocker` now says what is
   actually left: land the four keys, then re-measure through the app and find the way out of a room.
 
+## 6. The eaten first tap, measured at the wire (busytown-firsttap, 2026-12-08)
+
+§5 left one runtime defect open and named a mechanism for it. The mechanism is wrong and
+the defect is real but is not the cause. Both are now measured.
+
+**`--phase wire --mode as-is|unpaced|paced|double`.** `player.html` grew `window.__appwire(o)`,
+a faithful replay of what `attachPointerInput` puts on the wire for one trusted tap — the
+anchor batch, the walk, the press — in four shapes, and `run.mjs` sends it as the FIRST tap
+into a freshly settled map and reports the picture diff plus the timed batch list (chunk
+sizes, mickey sums, the ms at which the press followed). `__mouse.log` now also records
+`sendMouseRelativeMotion`, which it did not before, so the wire is in the report and not in
+someone's head.
+
+| mode | what it is | first tap into a fresh map |
+| --- | --- | --- |
+| `as-is` | the shipped wire: the `pointermove` in front of the tap hands anchor and walk to one poll, then the press's own anchor, flush, walk, flush, press | **94.72 % at 4 s, 94.88 % at 9 s, 12 of 12 bands** against idle 0.00 % (`260-map.png`, `260-after.png`: the surgery) |
+| `paced` | anchor, one poll, walk, one poll, press (= `__adr0018`, §2's wire) | opens (§2: 94.76-94.96 %) |
+| `unpaced` | anchor and walk in one poll, one poll, press | run started, killed by the time budget before a number |
+| `double` | paced twice, the first pass sacrificed to the sync | run not reached |
+
+So the app's own tap wire — the one §5 blamed, unpaced pair included — takes the map on its
+first try when the guest is the stand-alone player. The same wire, in the app, on the same
+bundle and the same vendored `wdosbox-x.wasm`, is eaten (1.2-4.42 %, `docs/screenshots/busytown-1993/213,220,230,240,300,320`), and the wire recorded *inside the app* is the same
+message for message on the eaten tap and on the working one: 18 `wc-mouse-move relative:true`,
+three batches, no absolute move, **no `wc-mouse-sync` at all** (js-dos 8.5.4 sends that only
+from its on-screen keyboard's reset cell), the press 352-393 ms after the last mickey either
+way. The eaten tap is therefore not the wire's content, not its pacing, and not §5's sync: what
+differs is when the tap lands relative to the screen — this harness waits for three consecutive
+frames under 1.5 % apart before it presses (tens of seconds on a map that animates a helicopter),
+and the app presses 8-15 s after the fingerprint first matches, while Busytown is still
+introducing the screen. The compat file carries the numbers and the three candidate wire fixes
+that were measured and did not help (a sacrificed pass made it *worse*: 0.77 % then 3.05 %).
+
+What did land in `src/runtime/jsdos.ts`: `homePass`, which paces every anchor with one poll
+before its walk, whichever event queued the pass. ADR 0018 measured an unpaced anchor+walk 246
+px off the aim, and the shipped forwarder sent exactly that for every move-triggered pass while
+the belief was untrusted — including the `pointermove` in front of a first tap. Unit-tested in
+`tests/unit/jsdos-relative-wire.test.ts`; the absolute wire is untouched and ADR 0019's
+three-motion tap is unchanged.
+
+
 ## Files
 
 | file | what it is |
 | --- | --- |
-| `run.mjs` | the driver. `--phase ctl` (the fixture's stdout control, absolute and relative), `--phase rel` (the wire at `--taps`, then `--then` aims, then the report), `--phase abs` (the shipped absolute tap), `--phase press` (button only, no motion, sent through `window.__ci`). Keys: `--shape 0018\|burst` (`burst` is spikes/busytown-x's single-synchronous-burst `__walkTap`, kept so the older negative stays reproducible), `--px W,H` the guest coordinate space, `--sx/--sy` guest px per mickey, `--chunk`, `--flush-ms`, `--hold-ms`, `--tries`, `--shot N`. |
+| `run.mjs` | the driver. `--phase wire` (§6) replays the app's tap shape four ways and reports the timed batches. `--phase ctl` `--phase ctl` (the fixture's stdout control, absolute and relative), `--phase rel` (the wire at `--taps`, then `--then` aims, then the report), `--phase abs` (the shipped absolute tap), `--phase press` (button only, no motion, sent through `window.__ci`). Keys: `--shape 0018\|burst` (`burst` is spikes/busytown-x's single-synchronous-burst `__walkTap`, kept so the older negative stays reproducible), `--px W,H` the guest coordinate space, `--sx/--sy` guest px per mickey, `--chunk`, `--flush-ms`, `--hold-ms`, `--tries`, `--shot N`. |
 | `player.html` | `spikes/busytown-x/player.html` plus `window.__adr0018({gx,gy,width,height,scaleX,scaleY,chunk,flushMs,hold})`: anchor batch → flush → chunked walk batch → flush → press, i.e. the batches `planRelativePointer` produces and the forwarder paces. Returns `{anchorMoves, walkMoves, targetPx}` so the plan is in the report, not just the picture. |
 | `serve.mjs` | `spikes/busytown-x/serve.mjs`, copied so `--bundles` can point at this spike's scratch dir. |
 | `.gitignore` | `build/ emsdk/ *.wasm *.jsdos work/ shots/ *.log` plus this spike's `out/` and `profile/`. |

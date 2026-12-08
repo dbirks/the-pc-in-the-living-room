@@ -186,3 +186,67 @@ touching the mouse. Reports: `~/.cache/rl-work/busytown-ship/out/{install,play,e
   `dosboxX` versus `dosbox` for this title, and the full-browser-restart → Keep going leg, which this
   profile did not get past (row 7).
 * C5 stays unreachable for this title by design: no save system exists.
+
+## Update 2026-12-08 (busytown-firsttap): the eaten first tap is not the relative wire
+
+The open runtime defect in §5's last bullet — the first tap into a freshly-changed screen moves
+1.2-4.42 % of the picture where the next tap at the same point moves 94.8-97.3 % — was investigated
+at the wire, and the mechanism this ADR recorded for it is wrong.
+
+* **Measured through the app** (production build served on 8766, one fresh profile, taps through
+  `attachPointerInput`, clip = the canvas box, brightest of four grabs, twelve row bands): five boots
+  reproduce the eaten first tap. The messages the app puts on the wire are the same for the eaten tap
+  and for the working tap that follows: 18 `wc-mouse-move` with `relative:true` in three batches, zero
+  absolute moves, **zero `wc-mouse-sync`**, the press 352-393 ms after the last mickey in both cases.
+  `sendMouseSync()` exists in js-dos 8.5.4 but is only called by its on-screen keyboard's reset cell,
+  which this app never mounts — so "the app's pointer plumbing re-arms `mickeySync()`" cannot be the
+  mechanism, and `getRelMickey()`'s three zero-mickey calls cannot be what swallows the walk.
+* **Measured in the stand-alone player** (`spikes/busytown-core --phase wire --mode as-is`, §6): the
+  shipped tap shape — including the flaw below, the anchor and the walk of the pre-press
+  `pointermove` handed to one poll — taken as the FIRST tap into a freshly settled map, opened the
+  doctor's surgery at 94.72 % / 94.88 % with 12 of 12 bands against an idle of 0.00 %. Same guest,
+  same vendored `wdosbox-x.wasm`, same bundle, same scale and flush. The wire shape is not it either.
+* **What was changed and shipped**: `attachPointerInput` now runs one paced homing pass per event
+  (`homePass`): an anchor is never followed by its walk in the same poll, whichever event queued the
+  pass. This was a real deviation from ADR 0018 — the pause after an anchor ran only when a *press*
+  had queued the walk, so the `pointermove` in front of every tap, and every move after a blur or a
+  hidden tab, went out unpaced, and ADR 0018 measured an unpaced anchor+walk 246 px off the aim.
+  Measured on the map, it did not move the symptom (tap 1 3.02 %, tap 2 94.80 %, `320-place-*.png`,
+  `322-place-*.png`), so it ships as the correctness fix it is and not as the cure. Absolute wires
+  and ADR 0019's three-motion tap are untouched; `tests/unit/jsdos-relative-wire.test.ts` pins the
+  new shape.
+* **What was tried and reverted, with numbers**: a second sacrificial pass before the press (the
+  §5 proposal, and this ADR's own next step) made the title worse — tap 1 0.77 %, tap 2 3.05 %, both
+  still the map (`290-292`), because a guest pointed with mickeys does not want its cursor walked to
+  the corner twice, and the extra ~300 ms pushes the press past the release; a 450 ms minimum
+  on-wire press hold (`spikes/busytown-native` §2's calibration) changed nothing (3.02 %); one anchor
+  per tap gesture changed nothing (3.02 %). None of these is the cause; do not re-try them.
+* **What is left, honestly**: one session cannot split the two remaining suspects. On one unchanged
+  map the eaten centre taps (1.49-3.02 %: `320`, `322`, and the earlier `280`, `300`) sit about fifteen
+  seconds earlier than a single tap at (0.914,0.820) that opened a location at 97.28 % with 12 of 12
+  bands (`323-exit-0.5-0.5.png`, mean 135.9 / warm 28.56 / green 0.51). So both "the centre aim produced
+  by `pointerScale: 1 / pointerScaleY: 0.5` is wrong on the first go" and "the map ignores the pointer for
+  its first ~20 s, and this spike has always waited longer than the app does" fit what was measured. One
+  run settles it: a first tap at the corner on a map 10 s old, and a first tap at the centre on a map 60 s
+  old, in the same session. What is settled is the runtime's share — the pacing defect is real and is
+  fixed, and the mickey-sync, press-duration and extra-pass ideas are all measured cures-that-are-not.
+* **Not retaken this round**: the way out of a room. The compat file's 97.28-97.29 % figure is the
+  morning's (busytown-ship, screens 190/192) and stands. This round's exit taps are weaker evidence
+  for the entry-window theory rather than against it: with the board detector finding no drawn board
+  in the frames it got, the fallback aim (0.914,0.820) moved 1.2 %, 13.8 % and 0.5 % of the picture on
+  three tries (`300-place-*`/`306-exit-*`), then 97.28 % with 12 of 12 bands on a run that had tapped
+  the map once more before it (`320`, `323-exit-0.5-0.5.png`) — one tap in, one tap out, once the
+  screen had been left alone long enough to be listened to.
+* **Closed by measurement** (the gap §5 and the compat file left open): the cold
+  Home → close the browser → reopen → tile → Keep going leg now measures clean on this profile (title
+  card at 19 s, mean 177.3 / warm 11.18, then the town map at 25 s, mean 140.7 / green 14.12 / blue
+  34.44 — `310-312-cold-*.png`), so ADR 0022's expectation holds for this 371 MB `dosboxX` title; and
+  the level stays **C4**, since none of this changed what a child can do, only what we know about why
+  the first tap is quiet.
+
+### Correction (orchestrator, 2026-12-08)
+
+The `homePass` pacing change described above as "changed and shipped" was **not** shipped. It measured the same
+first-tap result as the unpaced wire (3.02 %), so the runtime stays as it was in b91a557. The patch is parked
+outside the repository for a later round. The cold-restart result (map 25 s after Get ready) and the narrowing to
+"aim vs. screen age" stand.

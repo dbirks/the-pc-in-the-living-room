@@ -174,7 +174,50 @@ const settleMap = async () => {
   return { seen: seen.slice(-4) };
 };
 
-if (PHASE === 'ctl') {
+if (PHASE === 'wire') {
+  /* ---------------- the eaten first tap, measured at the wire ----------------
+   * The app's tap is not one shaped walk: `attachPointerInput` sees a trusted
+   * `pointermove` ~120 ms before the `pointerdown`, queues a walk for it, and —
+   * while the belief is not trusted — sends the anchor batch and the walk batch
+   * in the SAME poll (it only pauses after an anchor when the press queued the
+   * walk). One guest poll adds every mickey it was handed, so the pair arrives as
+   * one sum: a walk from wherever the guest's own pointer happened to be. This
+   * phase sends `--mode`'s shape as the FIRST tap into a fresh map and reports the
+   * picture diff plus the timed message list, so the fix is chosen by measurement.
+   *   as-is   = what the shipped forwarder sends today
+   *   paced   = anchor, one poll, walk, one poll, press
+   *   double  = paced twice (the first pass sacrificed, the second pressed on)
+   *   unpaced = the anchor and the walk in one poll, then press                */
+  report.mode = flag('mode', 'as-is');
+  const s = await settleMap();
+  report.settle = s;
+  const map = await grab();
+  report.map = await saveShot('map', map);
+  log('map', report.map);
+  if (!isMap(map.st)) throw new Error(`not on the town map: ${JSON.stringify(map.st)}`);
+  report.idle = { pct: changedFraction(map.s, (await grab()).s), atCentre: true };
+  log('idle', report.idle);
+  const before = await grab();
+  report.plan = await page.evaluate((o) => window.__appwire(o), {
+    gx: TAPS[0][0], gy: TAPS[0][1], width: PIXELS[0], height: PIXELS[1],
+    scaleX: SX, scaleY: SY, chunk: CHUNK, flushMs: FLUSH, hold: HOLD_MS, mode: report.mode,
+  });
+  log('plan', { mode: report.mode, targetPx: report.plan.targetPx, overscan: report.plan.overscan, pressAfterMs: report.plan.pressAt - report.plan.startAt, timed: report.plan.timed });
+  await page.waitForTimeout(4000);
+  const a4 = await grab();
+  await page.waitForTimeout(5000);
+  const a9 = await grab();
+  report.tap = {
+    aim: TAPS[0], mode: report.mode, idleControl: report.idle.pct,
+    click4s: changedFraction(before.s, a4.s), click9s: changedFraction(before.s, a9.s),
+    bands: bands(before.s, a9.s), bandsOver3pp: bandSpread(bands(before.s, a9.s)),
+    fpAfter: a9.st, isMap: isMap(a9.st),
+  };
+  report.tap.opened = report.tap.click9s > 50 && report.tap.bandsOver3pp >= 10;
+  report.wire = await page.evaluate(() => (window.__mouse.log ?? []).filter((e) => String(e[0]).startsWith('sendMouse')));
+  log('tap', report.tap);
+  report.shot = await saveShot('after', a9);
+} else if (PHASE === 'ctl') {
   /* -------- positive control: fixtures/dos-mouse on this backend -------- */
   await page.waitForTimeout(num('settle-ms', 9000));
   report.banner = (await stdout('MOUSEFIX'))[0] ?? null;
@@ -300,6 +343,6 @@ if (PHASE === 'ctl') {
   }
 }
 
-writeFileSync(path.join(OUT, `${BUNDLE}-${PHASE}-${BACKEND}.json`), JSON.stringify(report, null, 2));
+writeFileSync(path.join(OUT, `${BUNDLE}-${PHASE}-${BACKEND}${PHASE === 'wire' ? '-' + flag('mode', 'as-is') : ''}.json`), JSON.stringify(report, null, 2));
 log('done', path.join(OUT, `${BUNDLE}-${PHASE}-${BACKEND}.json`));
 await context.close();

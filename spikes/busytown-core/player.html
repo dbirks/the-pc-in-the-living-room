@@ -79,7 +79,7 @@
             if (name !== 'ci-ready') return;
             const ci = arg;
             window.__ci = ci;
-            for (const key of ['sendMouseMotion', 'sendMouseButton', 'sendKeyEvent']) {
+            for (const key of ['sendMouseMotion', 'sendMouseRelativeMotion', 'sendMouseButton', 'sendKeyEvent']) {
               const original = ci[key].bind(ci);
               ci[key] = (...a) => {
                 window.__mouse.log.push([key, ...a, Date.now()]);
@@ -166,6 +166,77 @@
               await new Promise((r) => setTimeout(r, hold));
               ci.sendMouseButton(0, false);
               return { anchorMoves: anchored.length, walkMoves: walked.length, targetPx: [tx, ty] };
+            };
+            /* THE APP'S WIRE, SHAPE FOR SHAPE (busytown-firsttap).  A faithful replay
+             * of what `attachPointerInput` in src/runtime/jsdos.ts puts on the wire for
+             * one trusted tap: a `pointermove` arrives ~120 ms before the press, and
+             * while the belief is not trusted its walk sends the anchor batch and the
+             * walk batch in the SAME poll (the shipped code paused after an anchor only
+             * when a press had queued the walk); the poll that follows is therefore
+             * handed the anchor's huge negative and the aim's positive delta as one
+             * sum, and the guest's own pointer ends wherever that leaves it.  `mode`
+             * picks the shape so the fix is chosen by measurement, not by theory:
+             *   as-is    the unpaced pair, then the paced pair, then press (= shipped)
+             *   unpaced  the anchor and the walk in one poll, flush, press
+             *   paced    anchor, flush, walk, flush, press                 (= __adr0018)
+             *   double   anchor, flush, walk, flush — twice — press                     */
+            window.__appwire = async (o) => {
+              const { gx, gy, width, height, scaleX, scaleY, chunk, flushMs, hold, mode } = o;
+              const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+              const tx = Math.min(width, Math.max(0, Math.round(gx * width)));
+              const ty = Math.min(height, Math.max(0, Math.round(gy * height)));
+              const overscan = Math.ceil(Math.max(width / scaleX, height / scaleY) * 3 + 8);
+              const total = (rows) => [rows.reduce((s, m) => s + m[0], 0), rows.reduce((s, m) => s + m[1], 0)];
+              const anchorBatch = () => {
+                const sent = [];
+                let left = overscan;
+                while (left > 0) {
+                  const s = Math.min(chunk, left);
+                  ci.sendMouseRelativeMotion(-s, -s);
+                  sent.push([-s, -s]);
+                  left -= s;
+                }
+                return sent;
+              };
+              const walkBatch = (fromX, fromY) => {
+                let mx = Math.round((tx - fromX) / scaleX);
+                let my = Math.round((ty - fromY) / scaleY);
+                const sent = [];
+                while (mx !== 0 || my !== 0) {
+                  const ux = Math.abs(mx) > chunk ? Math.sign(mx) * chunk : mx;
+                  const uy = Math.abs(my) > chunk ? Math.sign(my) * chunk : my;
+                  ci.sendMouseRelativeMotion(ux, uy);
+                  sent.push([ux, uy]);
+                  mx -= ux;
+                  my -= uy;
+                }
+                return sent;
+              };
+              const timed = [];
+              const pass = async (label, paced) => {
+                const t0 = performance.now();
+                const anchored = anchorBatch();
+                if (paced) {
+                  timed.push({ label: label + ':anchor', at: Math.round(t0), moves: anchored.length, mickeys: total(anchored) });
+                  await sleep(flushMs);
+                  const walked = walkBatch(0, 0);
+                  timed.push({ label: label + ':walk', at: Math.round(performance.now()), moves: walked.length, mickeys: total(walked) });
+                } else {
+                  const both = anchored.concat(walkBatch(0, 0));
+                  timed.push({ label: label + ':anchor+walk', at: Math.round(t0), moves: both.length, mickeys: total(both) });
+                }
+                await sleep(flushMs);
+              };
+              const startAt = Math.round(performance.now());
+              if (mode === 'as-is') { await pass('move', false); await pass('down', true); }
+              else if (mode === 'double') { await pass('one', true); await pass('two', true); }
+              else if (mode === 'unpaced') { await pass('only', false); }
+              else { await pass('paced', true); }
+              const pressAt = Math.round(performance.now());
+              ci.sendMouseButton(0, true);
+              await sleep(hold);
+              ci.sendMouseButton(0, false);
+              return { mode, targetPx: [tx, ty], overscan, startAt, pressAt, timed };
             };
             window.__shot = async () => {
               const img = await ci.screenshot();
