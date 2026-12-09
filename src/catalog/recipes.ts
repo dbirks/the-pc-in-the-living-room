@@ -454,6 +454,20 @@ export const recipes: Recipe[] = [
       // counters, so this route is owned fully).
       mouseEmulation: 'integration',
     },
+    // The classroom board, measured off a real frame (design/handoff note 11;
+    // docs/adr/0027-game-zoom.md). `docs/screenshots/msb-solar-system/r-19-board-105.png`
+    // is the js-dos picture alone — 1067x800 PNG clipped to the canvas box by the
+    // C5 driver, from a 640x480 guest — so one guest pixel is 1067/640 = 1.66719
+    // px across and 800/480 = 1.66667 px down. Scanning that frame for the card's
+    // own border (background `8/0/0`, border `223/89/12`): the outer pale line
+    // runs columns 270…812 and rows 188…597, and the same numbers come back off
+    // r-11, r-12 and r-16 (the board does not move). Divided by the scale:
+    // x 270/1.66719 = 161.9, y 188/1.66667 = 112.8, (813-270)/1.66719 = 325.7 wide,
+    // (598-188)/1.66667 = 246.0 tall → rounded out one pixel each way so the whole
+    // border stays inside the crop. The handoff's "roughly 540x410, ~70 % of the
+    // width" is the same rectangle read in *screenshot* pixels (543x410 there);
+    // in guest pixels the room is 51 % of the frame, which is why it plays so small.
+    zoomTo: { x: 161, y: 112, width: 328, height: 248, screenWidth: 640, screenHeight: 480 },
     coverFrom: 'MSBSOLAR',
     // Observed 2026-12-08 (win31-vfw) with the media runtime PRE-PLACED: install 139 s, bundle
     // 145,318,564 B / 318 entries with every member verified in the bundle's own central directory

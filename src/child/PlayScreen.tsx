@@ -27,12 +27,23 @@
  * of a Windows launcher being driven is not a game a seven-year-old can watch, and
  * a tap that cancels the script mid-flight leaves them stranded on it.
  *
+ * When the game's recipe declares a `zoomTo` rectangle and the parent has not
+ * switched it off, the picture is scaled up about that rectangle so the child
+ * sees the interesting part of the guest screen filling the stage
+ * (design/handoff/README.md note 11, docs/adr/0027-game-zoom.md). The scale is
+ * one `<style>` rule on the stage's own canvas — the runtime still mounts
+ * exactly as before — so the round Home button and every overlay, which are
+ * siblings of the stage, stay unscaled and on top.
+ *
  * Docs relied on:
  *   https://developer.mozilla.org/en-US/docs/Web/API/LockManager/request
  *   https://developer.mozilla.org/en-US/docs/Web/API/LockOptions/ifAvailable
+ *   https://developer.mozilla.org/en-US/docs/Web/API/CSS_Transform_Property
+ *   https://drafts.csswg.org/css-transforms-2/#transform-rendering
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { getRecipe } from '../catalog/recipes';
 import { db, markPlayed } from '../lib/db';
 import { latestSave } from '../lib/saves';
 import { logEvent } from '../lib/log';
@@ -44,6 +55,7 @@ import DoneOverlay from './DoneOverlay';
 import GetReady from './GetReady';
 import ResumeHint from './ResumeHint';
 import Trouble from './Trouble';
+import { ZOOM_STAGE_CLASS, zoomRuleFor, zoomStageStyle } from './zoom';
 import './child.css';
 
 type Phase = 'choose' | 'loading' | 'playing' | 'menu' | 'saving' | 'trouble';
@@ -769,6 +781,21 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   // render
   // -------------------------------------------------------------------------
 
+  /**
+   * The zoom for this session (design/handoff note 11, docs/adr/0027): the
+   * recipe says *what* is worth enlarging, the game row says whether this
+   * installation wants it. Undefined style = the plain letterboxed stage,
+   * exactly the picture every other game shows.
+   */
+  const zoomTo = game === null ? undefined : getRecipe(game.recipeId)?.zoomTo;
+  // Never on a game's first launch: that is when the title's own Setup wizard runs,
+  // full screen, and a zoomed crop would hide its Next button (measured on MSB Solar
+  // System, docs/screenshots/msb-solar-system/z-03-zoom-off.png). `game` is the row as
+  // read before this launch's markPlayed(), so lastPlayedAt is unset only the first time.
+  const zoomChoice = game?.lastPlayedAt === undefined ? false : game.zoom;
+  const zoomRule = zoomRuleFor(zoomTo, zoomChoice);
+  const zoomStyle = zoomStageStyle(zoomTo, zoomChoice);
+
   const goReady = (restore: SaveRecord | undefined) => {
     restoreRef.current = restore;
     goPhase('loading');
@@ -797,7 +824,16 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
       className={phase === 'menu' ? 'child-play child-play--menu' : 'child-play'}
       data-testid="play-screen"
     >
-      {game !== null ? <div className="child-stage" ref={containerRef} /> : null}
+      {game !== null ? (
+        <div
+          className={zoomRule === null ? 'child-stage' : `child-stage ${ZOOM_STAGE_CLASS}`}
+          ref={containerRef}
+          style={zoomStyle ?? undefined}
+          data-zoom={zoomRule === null ? undefined : 'on'}
+        />
+      ) : null}
+
+      {zoomRule !== null ? <style data-testid="play-zoom-rule">{zoomRule}</style> : null}
 
       {phase === 'loading' ? (
         <div
