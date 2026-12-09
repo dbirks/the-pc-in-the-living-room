@@ -1,14 +1,20 @@
 /**
- * Saves & backups (/admin/saves). We show every save generation we kept (newest
- * first, max 3 per game, lib/saves.ts) and let the parent roll back to one,
- * delete a game's saves, or move everything to/from a single file.
+ * Saves & backups (/admin/saves) — screen 06 of design/handoff/README.md.
  *
- * "Restore" re-adds the old bytes as a brand-new newest generation via
- * addSave(): lib/saves.ts has no promote/undo API, and re-adding keeps the
- * audit trail honest (the restore itself is a generation you can roll back).
- * The cost is that restoring the oldest of three pushes it past KEEP_GENERATIONS
- * and the previous newest-but-one can be pruned — the file we just restored
- * survives, so nothing the parent asked to keep disappears.
+ * We show every save generation we kept (newest first, max 3 per game,
+ * lib/saves.ts) and let the parent roll one back, delete a game's saves, or move
+ * everything to and from a single file.
+ *
+ * "Go back to this" re-adds the old bytes as a brand-new newest generation via
+ * addSave(): lib/saves.ts has no promote/undo API, and re-adding keeps the audit
+ * trail honest (the restore itself is a generation you can roll back). The cost
+ * is that restoring the oldest of three pushes it past KEEP_GENERATIONS and the
+ * previous newest-but-one can be pruned — the file we just restored survives, so
+ * nothing the parent asked to keep disappears.
+ *
+ * Kinds are named in the parent's words (note: no internal vocabulary on this
+ * screen): a snapshot is "where they left off", a game's own save file is
+ * "the game's own saves".
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -16,18 +22,38 @@ import { db } from '../lib/db';
 import { addSave, deleteSaves, exportAllSaves, importSaves, listSaves, readSave } from '../lib/saves';
 import type { ImportResult } from '../lib/saves';
 import { logEvent } from '../lib/log';
+import { formatBytes } from './Storage';
+import * as opfs from '../lib/opfs';
 import type { GameRecord, SaveKind, SaveRecord } from '../lib/types';
 import './admin.css';
+import './saves.css';
 
-function formatDate(ms: number): string {
-  return new Date(ms).toLocaleString();
+/** What the design calls the two kinds a parent can act on. */
+const KIND_LABEL: Record<SaveKind, string> = {
+  snapshot: 'Where they left off',
+  fs: 'The game’s own saves',
+  native: 'The game’s own saves',
+};
+
+/** Sizes, in the same words Storage uses (so a save and its game never disagree). */
+function formatSize(bytes: number | undefined): string {
+  return bytes === undefined ? '—' : formatBytes(bytes);
 }
 
-function formatSize(bytes: number | undefined): string {
-  if (bytes === undefined) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+/**
+ * "Today, 4:12 PM" · "Yesterday, 6:40 PM" · "Sun 6 Dec, 10:02 AM": a clock time
+ * with the day it happened, in the local calendar, with no year and no seconds.
+ */
+export function formatSaveWhen(ms: number, now: Date = new Date()): string {
+  const at = new Date(ms);
+  const time = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (ms >= dayStart) return `Today, ${time}`;
+  if (ms >= dayStart - 86_400_000) return `Yesterday, ${time}`;
+  const parts = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).formatToParts(at);
+  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? '';
+  // "Sun 6 Dec", in that order: the browser's own order puts a comma in the middle.
+  return `${value('weekday')} ${value('day')} ${value('month')}, ${time}`;
 }
 
 /** YYYY-MM-DD in local time, for the export file name. */
@@ -38,13 +64,43 @@ function stamp(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+/** Cover picture out of OPFS; a letter tile when there is none or it won't read. */
+function Cover({ game }: { game: GameRecord }): ReactElement {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let revoked: string | null = null;
+    let active = true;
+    if (!game.coverPath) return;
+    void opfs
+      .fileUrl(game.coverPath)
+      .then((value) => {
+        if (!active) {
+          URL.revokeObjectURL(value);
+          return;
+        }
+        revoked = value;
+        setUrl(value);
+      })
+      .catch(() => {
+        /* no picture is a normal state, not an error */
+      });
+    return () => {
+      active = false;
+      if (revoked) URL.revokeObjectURL(revoked);
+    };
+  }, [game.coverPath]);
 
-/** What each save kind is called in front of a parent: no internal words. */
-const KIND_LABEL: Record<SaveKind, string> = {
-  fs: 'game files',
-  snapshot: 'whole machine',
-  native: 'kept by the game (too big for backups)',
-};
+  const initial = game.title.trim().charAt(0).toUpperCase() || '?';
+  return (
+    <span className="sav-cover" aria-hidden="true">
+      {url === null ? (
+        <span className="sav-cover-tile">{initial}</span>
+      ) : (
+        <img className="sav-cover-img" src={url} alt="" width={112} height={84} />
+      )}
+    </span>
+  );
+}
 
 export default function Saves() {
   const games = useLiveQuery(async () => (await db.games.toArray()).sort((a, b) => a.title.localeCompare(b.title)), []);
@@ -54,9 +110,7 @@ export default function Saves() {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  if (games === undefined) return <div className="admin__section" data-testid="admin-saves"><p>Loading…</p></div>;
-
-  const run = async (fn: () => Promise<void>): Promise<void> => {
+  const run = useCallback(async (fn: () => Promise<void>): Promise<void> => {
     setBusy(true);
     setError(null);
     try {
@@ -67,79 +121,110 @@ export default function Saves() {
     } finally {
       setBusy(false);
     }
-  };
+  }, []);
+
+  const download = useCallback(async (): Promise<void> => {
+    await run(async () => {
+      const blob = await exportAllSaves();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `living-room-pc-saves-${stamp()}.rlsaves`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setNotice(`Saved ${formatSize(blob.size)} of saves to a file.`);
+    });
+  }, [run]);
+
+  const chooseFile = useCallback((): void => {
+    fileRef.current?.click();
+  }, []);
+
+  const onFile = useCallback(
+    async (file: File): Promise<void> => {
+      await run(async () => {
+        const result: ImportResult = await importSaves(file);
+        setNotice(
+          `Restored ${result.imported} save${result.imported === 1 ? '' : 's'}` +
+            (result.skipped > 0 ? `, skipped ${result.skipped} already present` : '') +
+            (result.warnings.length > 0 ? `, ${result.warnings.length} problem(s)` : '') +
+            '.',
+        );
+        // Every warning is shown, not just counted: "no checksums", "not installed",
+        // "damaged" are things the parent has to see after importing someone else's
+        // file (docs/security-review.md §SEC-SAVE-*).
+        setImportWarnings(result.warnings.slice(0, 12));
+        for (const warning of result.warnings) {
+          await logEvent('warn', 'Save import warning', { detail: { warning } });
+        }
+      });
+    },
+    [run],
+  );
 
   return (
-    <section className="admin__section" data-testid="admin-saves">
-      <h1 className="admin__h1">Saves &amp; backups</h1>
-      <p className="admin__lede">
-        We keep the three most recent save points for each game, so a broken &quot;Keep going&quot; can be rolled back.
-      </p>
+    <section className="admin__section sav" data-testid="admin-saves">
+      <header className="sav-head">
+        <h1 className="sav-h1">Saves &amp; backups</h1>
+        <p className="sav-lede">We keep the last three save points of each game, so a bad &ldquo;Keep going&rdquo; can be rolled back.</p>
+      </header>
 
-      <div className="admin__toolbar">
+      <section className="sav-card sav-card--backup">
+        <div className="sav-backup-text">
+          <h2 className="sav-h2">Back up every save to a file</h2>
+          <p className="sav-sub">Keep it somewhere safe, or move the saves to another computer.</p>
+        </div>
         <button
           type="button"
-          className="admin__button admin__button--primary"
+          className="sav-btn sav-btn--primary"
           data-testid="saves-export"
           disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              const blob = await exportAllSaves();
-              const url = URL.createObjectURL(blob);
-              const link = document.createElement('a');
-              link.href = url;
-              link.download = `retro-learning-saves-${stamp()}.rlsaves`;
-              link.click();
-              URL.revokeObjectURL(url);
-              setNotice(`Exported ${blob.size} bytes of saves.`);
-            })
-          }
+          onClick={() => void download()}
         >
-          Export all saves
+          Download backup
         </button>
-        {/* Row 29: this was the only unstyled pixel in the app — a raw browser
-            "Choose File / No file chosen" floating next to a styled button. It is a
-            labelled field now, like the From-this-computer picker on Add games, and
-            admin.css makes the button inside it match the buttons outside it. */}
-        <label className="admin__field admin__file-field">
-          <span className="admin__label">Import a backup file</span>
-          <input
-            type="file"
-            accept=".rlsaves,application/octet-stream"
-            data-testid="saves-import"
-            ref={fileRef}
-            disabled={busy}
-            onChange={(event) => {
+        {/* The raw browser file picker stays out of the design: the second button
+            opens it. It is still a real <input type="file"> (row 29), labelled for
+            a screen reader, and it is what the e2e suite feeds a file to. */}
+        <button
+          type="button"
+          className="sav-btn"
+          data-testid="saves-restore-file"
+          disabled={busy}
+          onClick={chooseFile}
+        >
+          Restore from a file…
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          className="sav-file"
+          accept=".rlsaves,application/octet-stream"
+          aria-label="Restore saves from a file"
+          data-testid="saves-import"
+          disabled={busy}
+          onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = '';
-            if (!file) return;
-            void run(async () => {
-              const result: ImportResult = await importSaves(file);
-              setNotice(
-                `Imported ${result.imported} save${result.imported === 1 ? '' : 's'}` +
-                  (result.skipped > 0 ? `, skipped ${result.skipped} already present` : '') +
-                  (result.warnings.length > 0 ? `, ${result.warnings.length} problem(s)` : '') +
-                  '.',
-              );
-              // Every warning is shown, not just counted: "no checksums", "not installed",
-              // "damaged" are things the parent has to see after importing someone else's
-              // file (docs/security-review.md §SEC-SAVE-*).
-              setImportWarnings(result.warnings.slice(0, 12));
-              for (const warning of result.warnings) {
-                await logEvent('warn', 'Save import warning', { detail: { warning } });
-              }
-            });
+            if (file) void onFile(file);
           }}
-          />
-        </label>
-      </div>
+        />
+      </section>
 
-      {notice !== null ? <p className="admin__notice">{notice}</p> : null}
-      {error !== null ? <p className="admin__error">{error}</p> : null}
+      {notice !== null ? (
+        <p className="sav-notice" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {error !== null ? (
+        <p className="sav-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {importWarnings.length > 0 ? (
-        <details className="admin__details" data-testid="saves-import-warnings">
+        <details className="sav-warnings" data-testid="saves-import-warnings">
           <summary>
-            {importWarnings.length} warning{importWarnings.length === 1 ? '' : 's'} from the last import
+            {importWarnings.length} thing{importWarnings.length === 1 ? '' : 's'} to know about that file
           </summary>
           <ul>
             {importWarnings.map((warning) => (
@@ -149,9 +234,12 @@ export default function Saves() {
         </details>
       ) : null}
 
-      {games.length === 0 ? <p className="admin__lede">No games installed yet.</p> : null}
+      {/* The page frame is there from the first paint; only the game cards wait
+          on the database. */}
+      {games === undefined ? <p className="sav-sub">Loading…</p> : null}
+      {games !== undefined && games.length === 0 ? <p className="sav-lede">No games installed yet.</p> : null}
 
-      {games.map((game) => (
+      {games?.map((game) => (
         <GameSaves key={game.id} game={game} busy={busy} onBusy={run} />
       ))}
     </section>
@@ -212,57 +300,61 @@ function GameSaves({
     });
   };
 
+  const rows: SaveRecord[] = saves ?? [];
+
   return (
-    <section className="admin__group" data-testid={`saves-game-${game.id}`}>
-      <div className="admin__group-head">
-        <h2 className="admin__h2">{game.title}</h2>
-        <button
-          type="button"
-          className="admin__button admin__button--sm admin__button--danger"
-          data-testid={`saves-delete-all-${game.id}`}
-          disabled={busy || (saves?.length ?? 0) === 0}
-          onClick={() => void remove()}
-        >
-          Delete all
-        </button>
+    <section className="sav-card" data-testid={`saves-game-${game.id}`}>
+      <div className="sav-game">
+        <Cover game={game} />
+        <div className="sav-game-body">
+          <div className="sav-game-head">
+            <h2 className="sav-h2">{game.title}</h2>
+            <button
+              type="button"
+              className="sav-btn sav-btn--danger"
+              data-testid={`saves-delete-all-${game.id}`}
+              disabled={busy || rows.length === 0}
+              onClick={() => void remove()}
+            >
+              Delete saves
+            </button>
+          </div>
+
+          {saves === undefined ? <p className="sav-sub">Loading…</p> : null}
+          {saves !== undefined && rows.length === 0 ? (
+            <p className="sav-none">This game has no saves of its own. Nothing to back up.</p>
+          ) : null}
+
+          {rows.map((save, index) => {
+            const current = index === 0;
+            const canGoBack = !current && save.kind !== 'native';
+            return (
+              <div
+                className="sav-row"
+                key={`${save.gameId}/${save.createdAt}`}
+                data-testid={`saves-row-${game.id}-${save.createdAt}`}
+              >
+                <span className="sav-when">
+                  {formatSaveWhen(save.createdAt)}{' '}
+                  {current ? <span className="sav-current">· current</span> : null}
+                </span>
+                <span className="sav-kind">{KIND_LABEL[save.kind]}</span>
+                <span className="sav-size">{save.kind === 'native' ? '—' : formatSize(sizes[save.createdAt])}</span>
+                <button
+                  type="button"
+                  className={`sav-btn sav-btn--sm${canGoBack ? '' : ' sav-btn--dim'}`}
+                  data-testid={`saves-restore-${game.id}-${save.createdAt}`}
+                  disabled={busy || !canGoBack}
+                  title={save.kind === 'native' ? 'The game keeps these itself, so there is nothing to go back to here' : undefined}
+                  onClick={() => void restore(save)}
+                >
+                  Go back to this
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
-      {saves === undefined ? <p className="admin__sub">Loading…</p> : null}
-      {saves !== undefined && saves.length === 0 ? <p className="admin__sub">No saves yet.</p> : null}
-      {saves !== undefined && saves.length > 0 ? (
-        <table className="admin__table">
-          <thead>
-            <tr>
-              <th scope="col">Saved</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Size</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {saves.map((save, index) => (
-              <tr key={`${save.gameId}/${save.createdAt}`} data-testid={`saves-row-${game.id}-${save.createdAt}`}>
-                <td>
-                  {formatDate(save.createdAt)}
-                  {index === 0 ? <span className="admin__sub"> (current)</span> : null}
-                </td>
-                <td className="admin__sub">{KIND_LABEL[save.kind]}</td>
-                <td className="admin__num">{save.kind === 'native' ? '—' : formatSize(sizes[save.createdAt])}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="admin__button admin__button--sm"
-                    data-testid={`saves-restore-${game.id}-${save.createdAt}`}
-                    disabled={busy || index === 0 || save.kind === 'native'}
-                    onClick={() => void restore(save)}
-                  >
-                    Restore
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
     </section>
   );
 }

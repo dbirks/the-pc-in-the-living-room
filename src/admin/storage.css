@@ -1,0 +1,352 @@
+/*
+ * Storage — screen 07 (design/handoff/README.md + canvas/Storage.dc.html,
+ * look "A · Toy box"). Colours come only from the --pa-* tokens in admin.css,
+ * with the canvas value as a fallback so the screen is whole when a unit test
+ * mounts it outside the .admin shell.
+ *
+ * Flat buttons (note 13): no box-shadow on a button anywhere. Cards keep the
+ * soft 0 5px 0 shadow. Button and input rules carry the .sto prefix so the
+ * generic rules in admin.css can never win on hover (the handoff's
+ * "specificity trap").
+ */
+
+.sto {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1120px;
+  font-family: var(--pa-font, "Nunito Variable", "Nunito", system-ui, sans-serif);
+  color: var(--pa-ink, #1f2937);
+}
+
+.sto :focus-visible {
+  outline: 3px solid var(--pa-blue, #2b6cb0);
+  outline-offset: 2px;
+}
+
+/* ---------- header ---------- */
+
+.sto-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sto-h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+.sto-lede,
+.sto-sub {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.sto-sub {
+  font-size: 14px;
+}
+
+/* ---------- cards ---------- */
+
+.sto-card {
+  background: var(--pa-card, #ffffff);
+  border-radius: var(--pa-radius-card, 24px);
+  box-shadow: 0 5px 0 var(--pa-shadow, #eadfc8);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sto-h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 900;
+}
+
+/* ---------- usage ---------- */
+
+.sto-usage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sto-usage-quota {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.sto-bar {
+  display: flex;
+  height: 22px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--pa-track, #f1e7d3);
+  overflow: hidden;
+}
+
+.sto-bar-seg {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+}
+
+.sto-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.sto-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sto-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.sto-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- keep games safe ---------- */
+
+.sto-protect-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sto-info {
+  position: relative;
+  display: inline-flex;
+}
+
+.sto .sto-info-btn {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--pa-line, #e2d6be);
+  border-radius: 50%;
+  background: var(--pa-card, #ffffff);
+  color: var(--pa-blue, #2b6cb0);
+  font-family: Georgia, "Nunito Variable", serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The circle is 28 px because that is the picture; the thing you can hit is 44 px. */
+.sto .sto-info-btn::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+
+.sto .sto-info-btn:hover {
+  border-color: var(--pa-blue, #2b6cb0);
+  background: var(--pa-card, #ffffff);
+  color: var(--pa-blue, #2b6cb0);
+}
+
+.sto-bubble {
+  position: absolute;
+  top: 38px;
+  left: -12px;
+  z-index: 5;
+  width: min(360px, calc(100vw - 64px));
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--pa-ink, #1f2937);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.sto-bubble[hidden] {
+  display: none;
+}
+
+.sto-bubble-line {
+  margin: 0;
+}
+
+.sto-bubble-line + .sto-bubble-line {
+  margin-top: 8px;
+}
+
+.sto-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--pa-radius-input, 16px);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.sto-state--warn {
+  background: var(--pa-amber-soft, #fff1d6);
+  color: var(--pa-amber-ink, #6b4a00);
+}
+
+.sto-state--ok {
+  background: var(--pa-blue-soft, #eaf3fc);
+  color: var(--pa-ink, #1f2937);
+}
+
+.sto-state-text {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
+/* ---------- buttons ---------- */
+
+.sto .sto-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 2px solid var(--pa-line, #e2d6be);
+  border-radius: 999px;
+  background: var(--pa-card, #ffffff);
+  color: var(--pa-ink, #1f2937);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.sto .sto-btn:hover:not(:disabled) {
+  border-color: var(--pa-muted, #6b5e4a);
+  background: var(--pa-sand, #f7f2e8);
+  color: var(--pa-ink, #1f2937);
+}
+
+.sto .sto-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.sto .sto-btn--primary {
+  border: 0;
+  background: var(--pa-blue, #2b6cb0);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.sto .sto-btn--primary:hover:not(:disabled) {
+  background: var(--pa-blue-dark, #1e4e80);
+  color: #ffffff;
+}
+
+/* ---------- each game ---------- */
+
+.sto-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--pa-track, #f1e7d3);
+}
+
+.sto-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.sto-cover {
+  flex: none;
+  display: block;
+}
+
+.sto-cover-tile,
+.sto-cover-img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  display: block;
+  object-fit: cover;
+}
+
+.sto-cover-tile {
+  display: grid;
+  place-items: center;
+  background: var(--pa-sand, #f7f2e8);
+  color: var(--pa-muted, #6b5e4a);
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.sto-row-title {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.sto-row-size {
+  width: 90px;
+  text-align: right;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.sto-row-note {
+  width: 140px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+@media (max-width: 700px) {
+  .sto-h1 {
+    font-size: 32px;
+  }
+
+  .sto-row-note {
+    width: 100%;
+    padding-left: 88px;
+  }
+
+  .sto-row-size {
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sto-bar-seg {
+    transition: none;
+  }
+}

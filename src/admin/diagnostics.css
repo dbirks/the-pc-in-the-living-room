@@ -1,0 +1,346 @@
+/*
+ * Diagnostics — screen 08 (design/handoff/README.md + canvas/Diagnostics.dc.html,
+ * look "A · Toy box"). The header, cards and flat buttons come from the shared
+ * kit in admin.css (.pa-page-head / .pa-card / .pa-btn); this file only holds
+ * what is specific to the screen, and unsets the kit card's 720px compat width
+ * so the two cards can sit side by side.
+ */
+
+.dia {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1120px;
+  font-family: var(--pa-font, "Nunito Variable", "Nunito", system-ui, sans-serif);
+  color: var(--pa-ink, #1f2937);
+}
+
+.dia .pa-card {
+  max-width: none;
+  margin: 0;
+}
+
+.dia :focus-visible {
+  outline: 3px solid var(--pa-blue, #2b6cb0);
+  outline-offset: 2px;
+}
+
+/* ---------- header ---------- */
+
+.dia-head {
+  margin: 0;
+}
+
+.dia-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dia-h2 {
+  margin: 0 0 10px;
+  font-size: 21px;
+  font-weight: 900;
+}
+
+.dia-sub {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.dia-error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--pa-radius-input, 16px);
+  background: var(--pa-red-soft, #fdecef);
+  color: var(--pa-red, #b83248);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* ---------- the two cards above the log ---------- */
+
+.dia-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.dia-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+}
+
+/* checklist */
+
+.dia-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dia-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--pa-track, #f1e7d3);
+}
+
+.dia-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 900;
+  background: var(--pa-sand, #f7f2e8);
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.dia-mark--ok {
+  background: var(--pa-green-soft, #e3f4e9);
+  color: var(--pa-green-ink, #22663f);
+}
+
+.dia-mark--warn {
+  background: var(--pa-amber-soft, #fff1d6);
+  color: var(--pa-amber-ink, #6b4a00);
+}
+
+.dia-mark--bad {
+  background: var(--pa-red-soft, #fdecef);
+  color: var(--pa-red, #b83248);
+}
+
+.dia-check-text {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.dia-check-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.dia .dia-link {
+  color: var(--pa-blue, #2b6cb0);
+  text-decoration: none;
+}
+
+.dia .dia-link:hover,
+.dia .dia-link:focus-visible {
+  color: var(--pa-blue-dark, #1e4e80);
+  text-decoration: underline;
+}
+
+.dia-version {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+  font-variant-numeric: tabular-nums;
+}
+
+/* test games */
+
+.dia-tests-lede {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-ink-soft, #4a4033);
+}
+
+.dia-test {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--pa-radius-input, 16px);
+  background: var(--pa-sand, #f7f2e8);
+}
+
+.dia-test-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.dia-test-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+  font-variant-numeric: tabular-nums;
+}
+
+.dia .dia-test-btn {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+/* ---------- the log ---------- */
+
+.dia-logs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 22px;
+}
+
+.dia-logs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dia-logs-head .dia-h2 {
+  margin: 0;
+}
+
+.dia-filter {
+  display: flex;
+  gap: 6px;
+}
+
+/* The All / Problems only switch: small pills, the chosen one ink-filled. */
+.dia .dia-pill {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 2px solid var(--pa-line, #e2d6be);
+  border-radius: 999px;
+  background: var(--pa-card, #ffffff);
+  color: var(--pa-ink, #1f2937);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dia .dia-pill:hover:not(:disabled) {
+  border-color: var(--pa-muted, #6b5e4a);
+  background: var(--pa-card, #ffffff);
+  color: var(--pa-ink, #1f2937);
+}
+
+.dia .dia-pill--on,
+.dia .dia-pill--on:hover:not(:disabled) {
+  border-color: var(--pa-ink, #1f2937);
+  background: var(--pa-ink, #1f2937);
+  color: #ffffff;
+}
+
+.dia-log {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--pa-track, #f1e7d3);
+}
+
+.dia-log:last-child {
+  border-bottom: 0;
+}
+
+.dia-lvl {
+  flex: none;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--pa-sand, #f7f2e8);
+  color: var(--pa-ink-soft, #4a4033);
+}
+
+.dia-lvl--warn {
+  background: var(--pa-amber-soft, #fff1d6);
+  color: var(--pa-amber-ink, #6b4a00);
+}
+
+.dia-lvl--error {
+  background: var(--pa-red-soft, #fdecef);
+  color: var(--pa-red, #b83248);
+}
+
+.dia-log-when {
+  flex: none;
+  width: 120px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+  font-variant-numeric: tabular-nums;
+}
+
+.dia-log-msg {
+  flex: 1 1 300px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dia-log-game {
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.dia-detail {
+  flex: none;
+}
+
+.dia-detail summary {
+  display: inline-block;
+  min-height: 24px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--pa-blue, #2b6cb0);
+  list-style: none;
+}
+
+.dia-detail summary:hover,
+.dia-detail[open] summary {
+  color: var(--pa-blue-dark, #1e4e80);
+  text-decoration: underline;
+}
+
+.dia-detail pre {
+  flex: 1 1 100%;
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--pa-sand, #f7f2e8);
+  color: var(--pa-ink, #1f2937);
+  font-family: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .dia-log-when {
+    width: 100%;
+  }
+}

@@ -289,7 +289,6 @@ async function ensureCounterOnShelf(target: Page): Promise<void> {
     await setUpParentPassword(target); // helpers: /setup, and the same password unlockParent uses
   } else {
     await unlockParent(target);
-    await target.goto(`${BASE}/admin/add`);
   }
   await installRecommendedGame(target, GAME, 'Counter Test');
   await approveGame(target, GAME);
@@ -298,6 +297,9 @@ async function ensureCounterOnShelf(target: Page): Promise<void> {
 }
 
 async function installRecommendedGame(target: Page, recipeId: string, title: string): Promise<void> {
+  // The counter is a `testOnly` recipe (handoff note 1), so it is not on Add games:
+  // its card sits on Diagnostics › Test games with the same `add-recommended-*` ids.
+  await target.goto(`${BASE}/admin/diagnostics`);
   const card = target.getByTestId(`add-recommended-${recipeId}`);
   await expect(card).toBeVisible();
   await expect(card).toContainText(title);

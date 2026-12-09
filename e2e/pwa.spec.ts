@@ -266,9 +266,13 @@ test('update: a new worker waits while /play is open @network', async () => {
 
 const INSTALL_TIMEOUT = 300_000;
 
-/** Add games → install the recipe (local fixture or relay) → done. */
+/**
+ * Diagnostics › Test games → install the recipe (our DOS fixture or the ScummVM
+ * demo) → done. Both are `testOnly` recipes (handoff note 1), so Add games hides
+ * them; the cards keep the `add-recommended-*` ids and live here instead.
+ */
 async function installRecipe(page: Page, recipeId: string, title: string): Promise<void> {
-  await page.goto(`${BASE}/admin/add`);
+  await page.goto(`${BASE}/admin/diagnostics`);
   const card = page.getByTestId(`add-recommended-${recipeId}`);
   await expect(card).toBeVisible({ timeout: 30_000 });
   await expect(card).toContainText(title);

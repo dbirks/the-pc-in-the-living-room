@@ -145,7 +145,9 @@ export async function attachFile(testInfo: TestInfo, name: string, path: string,
 
 /**
  * First visit: `/` redirects to `/setup`; creating the password also unlocks
- * the admin session and lands on Add games (src/admin/Setup.tsx).
+ * the admin session and lands on a grown-ups page (which one is the setup
+ * screen's business, so the wait below is for "any /admin page" rather than for
+ * Add games by name).
  */
 export async function setUpParentPassword(page: Page): Promise<void> {
   await page.goto(`${BASE}/`);
@@ -156,7 +158,7 @@ export async function setUpParentPassword(page: Page): Promise<void> {
   await page.getByTestId('setup-password').fill(PASSWORD);
   await page.getByTestId('setup-password2').fill(PASSWORD);
   await page.getByTestId('setup-submit').click();
-  await page.waitForURL('**/admin/add', { timeout: 30_000 });
+  await page.waitForURL(/\/admin\//, { timeout: 30_000 });
 }
 
 /**

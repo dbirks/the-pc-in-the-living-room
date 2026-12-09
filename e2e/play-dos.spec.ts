@@ -392,10 +392,18 @@ async function setUpParentPassword(target: Page): Promise<void> {
   await target.getByTestId('setup-password').fill(PASSWORD);
   await target.getByTestId('setup-password2').fill(PASSWORD);
   await target.getByTestId('setup-submit').click();
-  await target.waitForURL('**/admin/add', { timeout: 30_000 });
+  // Setup lands on a grown-ups page; which one is the setup screen's business,
+  // so the wait is for "any admin page", not for Add games by name.
+  await target.waitForURL(/\/admin\//, { timeout: 30_000 });
 }
 
+/**
+ * Install one of the two test fixtures. They are `testOnly` recipes (handoff note
+ * 1), so Add games does not list them: the card lives on Diagnostics › Test games
+ * under the same `add-recommended-<id>` / `add-recommended-install-<id>` ids.
+ */
 async function installRecommendedGame(target: Page, recipeId: string, title: string): Promise<void> {
+  await target.goto(`${BASE}/admin/diagnostics`);
   const card = target.getByTestId(`add-recommended-${recipeId}`);
   await expect(card).toBeVisible();
   await expect(card).toContainText(title);

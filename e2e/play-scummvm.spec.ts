@@ -199,7 +199,7 @@ async function setUpParent(target: Page): Promise<void> {
         /* the worker's first reload can land us back at the shelf: loop */
       }
     }
-    if (await gotoAdmin(target, '/admin/add')) return;
+    if (await gotoAdmin(target, '/admin/diagnostics')) return;
   }
   throw new Error('the grown-ups area never came up');
 }
@@ -229,7 +229,9 @@ async function gotoAdmin(target: Page, path: string): Promise<boolean> {
 }
 
 async function installDemo(target: Page): Promise<void> {
-  if (!(await gotoAdmin(target, '/admin/add'))) throw new Error('no grown-ups area to install from');
+  // The demo is a `testOnly` recipe (handoff note 1): Add games hides it, so the
+  // card lives on Diagnostics › Test games under the same `add-recommended-*` ids.
+  if (!(await gotoAdmin(target, '/admin/diagnostics'))) throw new Error('no grown-ups area to install from');
   const card = target.getByTestId(`add-recommended-${RECIPE}`);
   await expect(card).toBeVisible({ timeout: 20_000 });
   await card.getByTestId(`add-recommended-install-${RECIPE}`).click();

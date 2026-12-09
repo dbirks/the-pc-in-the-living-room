@@ -1,0 +1,342 @@
+/*
+ * Saves & backups — screen 06 (design/handoff/README.md + canvas/Saves.dc.html,
+ * look "A · Toy box"). Colours only from the --pa-* tokens in admin.css, each
+ * with the canvas value as a fallback so a unit test that mounts this screen on
+ * its own still sees the right colours.
+ *
+ * Flat buttons (note 13): no box-shadow on a button. Buttons and inputs carry
+ * the .sav prefix so the generic rules in admin.css cannot beat them.
+ */
+
+.sav {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1120px;
+  font-family: var(--pa-font, "Nunito Variable", "Nunito", system-ui, sans-serif);
+  color: var(--pa-ink, #1f2937);
+}
+
+.sav :focus-visible {
+  outline: 3px solid var(--pa-blue, #2b6cb0);
+  outline-offset: 2px;
+}
+
+/* ---------- header ---------- */
+
+.sav-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sav-h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+.sav-lede,
+.sav-sub {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.sav-sub {
+  font-size: 14px;
+}
+
+/* ---------- cards ---------- */
+
+.sav-card {
+  background: var(--pa-card, #ffffff);
+  border-radius: var(--pa-radius-card, 24px);
+  box-shadow: 0 5px 0 var(--pa-shadow, #eadfc8);
+  padding: 20px 24px;
+}
+
+.sav-h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+}
+
+/* ---------- the backup card ---------- */
+
+.sav-card--backup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 18px 22px;
+}
+
+.sav-backup-text {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* The file picker the "Restore from a file…" button drives: present for the
+   assistive tech and for tests, invisible on the page. */
+.sav-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- one game ---------- */
+
+.sav-game {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.sav-cover {
+  width: 112px;
+  flex: none;
+  display: block;
+}
+
+.sav-cover-tile,
+.sav-cover-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.sav-cover-tile {
+  display: grid;
+  place-items: center;
+  background: var(--pa-sand, #f7f2e8);
+  color: var(--pa-muted, #6b5e4a);
+  font-size: 30px;
+  font-weight: 900;
+}
+
+.sav-game-body {
+  flex: 1 1 360px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sav-game-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sav-none {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.sav-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--pa-track, #f1e7d3);
+}
+
+/* One line per save from 700px up (the design's layout); below that the kind,
+   size and button drop under the date instead of crushing each other. */
+@media (min-width: 700px) {
+  .sav-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px 70px auto;
+    align-items: center;
+  }
+}
+
+.sav-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.sav-when {
+  flex: 1 1 200px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.sav-current {
+  color: var(--pa-muted, #6b5e4a);
+  font-weight: 700;
+}
+
+.sav-kind {
+  width: 150px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.sav-size {
+  width: 70px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- buttons (flat) ---------- */
+
+.sav .sav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 2px solid var(--pa-line, #e2d6be);
+  border-radius: 999px;
+  background: var(--pa-card, #ffffff);
+  color: var(--pa-ink, #1f2937);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.sav .sav-btn:hover:not(:disabled) {
+  border-color: var(--pa-muted, #6b5e4a);
+  background: var(--pa-sand, #f7f2e8);
+  color: var(--pa-ink, #1f2937);
+}
+
+.sav .sav-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.sav .sav-btn--primary {
+  border: 0;
+  background: var(--pa-blue, #2b6cb0);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.sav .sav-btn--primary:hover:not(:disabled) {
+  background: var(--pa-blue-dark, #1e4e80);
+  color: #ffffff;
+}
+
+.sav .sav-btn--danger {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 2px solid var(--pa-red-line, #f3c4cc);
+  color: var(--pa-red, #b83248);
+  font-size: 14px;
+}
+
+.sav .sav-btn--danger:hover:not(:disabled) {
+  border-color: var(--pa-red, #b83248);
+  background: var(--pa-red-soft, #fdecef);
+  color: var(--pa-red, #b83248);
+}
+
+.sav .sav-btn--sm {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+/* "Go back to this" on the save that is already current: the design dims it in
+   place rather than dropping a row out of the list, so the rows stay level. */
+.sav .sav-btn--dim:disabled {
+  opacity: 0.45;
+}
+
+/* ---------- notices ---------- */
+
+.sav-notice,
+.sav-error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--pa-radius-input, 16px);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.sav-notice {
+  background: var(--pa-blue-soft, #eaf3fc);
+}
+
+.sav-error {
+  background: var(--pa-red-soft, #fdecef);
+  color: var(--pa-red, #b83248);
+}
+
+.sav-warnings {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--pa-radius-input, 16px);
+  background: var(--pa-sand, #f7f2e8);
+  color: var(--pa-ink, #1f2937);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sav-warnings summary {
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.sav-warnings ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+@media (max-width: 700px) {
+  .sav-h1 {
+    font-size: 32px;
+  }
+
+  .sav-kind,
+  .sav-size {
+    width: auto;
+  }
+
+  .sav-row {
+    gap: 6px 12px;
+  }
+
+  .sav-row .sav-btn {
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sav .sav-btn {
+    transition: none;
+  }
+}
