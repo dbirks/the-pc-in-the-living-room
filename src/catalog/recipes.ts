@@ -1389,7 +1389,14 @@ export const recipes: Recipe[] = [
       writes: [
         {
           path: 'c/W31APP.BAT',
-          text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
+          // The `cd c:\MB4_6` line is this disc's own group-item Working Directory
+          // (C:\MB4_6\, read out of C:\WINDOWS\MATHBLAS.GRP on 2026-12-09), and it is
+          // load-bearing: the same command line launched from Program Manager's File ->
+          // Run, i.e. from a foreign current directory, measures 'Application Execution
+          // Error - Cannot find file ... (or one of its components)' - shots r-40 / r-41 in
+          // docs/screenshots/math-blaster-4-6/. Same shape as dk-human-body's
+          // `cd c:\dkmm\body`.
+          text: '@echo off\r\npath=c:\\;c:\\windows\\;d:\\\r\ncopy c:\\iniback\\*.* c:\\windows\\ >nul\r\nc:\r\ncd \\\r\nif exist c:\\mb4_6\\welcome.exe cd c:\\mb4_6\r\nc:\\windows\\win %1 %2 %3 %4\r\n',
         },
       ],
       patches: [{ path: 'c/INIBACK/SYSTEM.INI', set: [
@@ -1399,11 +1406,22 @@ export const recipes: Recipe[] = [
       ] }],
       autoexec: [
         'imgmount r -t ram -size 16384',
-        // Setup's own default destination, measured through the app 2026-12-08:
-        // C:\MB4_6 (the earlier guess of c:\mbjr was wrong — the wizard's own
-        // field said C:\MB4_6 and that is where MBJR.EXE landed).
-        'if exist c:\\mb4_6\\mbjr.exe c:\\w31app c:\\mb4_6\\mbjr.exe',
-        'if not exist c:\\mb4_6\\mbjr.exe c:\\w31app d:\\setup',
+        // Probe a file Setup really writes, and launch the command the installed
+        // Program Manager group item carries. Both read out of the guest tree after a
+        // real install through the app (2026-12-09: c/WINDOWS/MATHBLAS.GRP,
+        // c/MB4_6/WELCOM16.INI, the 35-entry changes ZIP):
+        //   * Setup writes NO MBJR.EXE anywhere on C: - C:\MB4_6 gets WELCOME.EXE
+        //     25,264 B, WELCOME.BMP, WELCOM16.INI, README.TXT, the icons and the
+        //     RealKeeper records; the 16-bit game binary stays on the disc. So the old
+        //     probe `if exist c:\mb4_6\mbjr.exe` could never be true and Setup re-ran
+        //     on every launch - measured twice on 2026-12-09 (r-18 on one profile,
+        //     r-42 on a second). It is also why the 2026-12-08 C5 entry only got into
+        //     the game by cancelling Setup and double-clicking the group icon;
+        //   * the group's game item is `C:\MB4_6\welcome.exe welcom16.ini`, working
+        //     directory `C:\MB4_6\`, and WELCOM16.INI's DefaultPath=D:\ /
+        //     DefaultCommand=D:\mbjr.exe D:\mbjr.bap is what starts the game off the CD.
+        'if exist c:\\mb4_6\\welcome.exe c:\\w31app c:\\mb4_6\\welcome.exe welcom16.ini',
+        'if not exist c:\\mb4_6\\welcome.exe c:\\w31app d:\\setup',
       ],
       // ADR 0020 integration route, like the other Win 3.1 titles (this disc IS
       // Win 3.1: MBJR.EXE is a native 16-bit NE binary expecting Windows 3.10,

@@ -142,3 +142,16 @@ pnpm typecheck && pnpm lint && pnpm exec vitest run && pnpm exec playwright test
 To install as an app, open the preview in Chromium and choose *Install app*. Once it has loaded one time, it boots offline.
 Game media is downloaded by the app into the browser's OPFS. Local research copies live only in `~/retro-media/<id>/`,
 and `.gitignore` blocks media, OS images, profiles and saves.
+
+## Re-run on 2026-12-08/09 (all six Win 3.1 / SCUMM titles replayed on the current build)
+
+Putt-Putt, Busytown, Solar System, Human Body and DK replayed to C5 and were checked by eye (`r-*` shots in
+each game's folder). Math Blaster 4–6 had a real bug the first C5 hid: the launch probe looked for
+`C:\MB4_6\MBJR.EXE`, which Setup never writes, so Setup re-ran on every launch. The recipe now probes
+`WELCOME.EXE` and launches the group item's own command from its working directory; Keep going after a
+browser restart lands on the name screen with no Setup (r-55), and the pal record survives (r-59).
+Also live: a public Cloudflare Worker (ADR 0026), https://retro-learning.pig.workers.dev.
+
+Checks on this commit: typecheck 0, lint 0, vitest 0, build 0. Playwright: 9 passed, 1 failed in the
+full parallel run (`play-dos` "Keep going" — the game never painted after the restart), and that spec
+passes 2/2 when run on its own; recorded as a load-dependent flake, not fixed.
