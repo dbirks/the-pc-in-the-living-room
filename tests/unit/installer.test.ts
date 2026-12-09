@@ -181,14 +181,15 @@ beforeEach(async () => {
   Object.defineProperty(navigator, 'locks', {
     configurable: true,
     value: {
-      async request(name: string, opts: { ifAvailable?: boolean }, callback: () => Promise<unknown>) {
+      async request(name: string, opts: { ifAvailable?: boolean }, callback: (lock: unknown) => Promise<unknown>) {
         if (HELD.has(name)) {
-          if (opts?.ifAvailable) return undefined;
+          // The Web Locks spec: with ifAvailable the callback still runs, with a null lock.
+          if (opts?.ifAvailable) return await callback(null);
           throw new Error(`fake locks: waiting for ${name} is not faked`);
         }
         HELD.add(name);
         try {
-          return await callback();
+          return await callback({ name });
         } finally {
           HELD.delete(name);
         }
@@ -242,7 +243,7 @@ describe('startInstall', () => {
       title: 'The msb3 Adventures',
       runtime: 'jsdos',
       status: 'ready',
-      approved: false,
+      approved: true, // on the shelf by default (design/handoff note 9)
       coverPath: 'games/msb3/cover.jpg',
       sizeBytes: 1234 + PAYLOAD.byteLength,
       launch: { bundle: 'games/msb3/bundle/game.jsdos', autoexec: 'PLAY.EXE' },

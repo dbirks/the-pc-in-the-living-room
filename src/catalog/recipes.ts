@@ -116,6 +116,7 @@ export const recipes: Recipe[] = [
     // Our own 584-byte DOS program (fixtures/dos-counter/, 0BSD): the pipeline
     // test, not a game. `e2e/play-dos.spec.ts` installs and plays it.
     id: 'dos-counter',
+    testOnly: true,
     title: 'Counter Test',
     edition: 'dos-counter fixture (ours, 0BSD)',
     year: 2026,
@@ -145,6 +146,7 @@ export const recipes: Recipe[] = [
     // redistributable, 1.2 MB, downloads.scummvm.org through our relay): the CI
     // game for the ScummVM runtime, played end to end by e2e/play-scummvm.spec.ts.
     id: 'putt-putt-moon-demo',
+    testOnly: true,
     title: 'Putt-Putt Moon (demo)',
     edition: 'Putt-Putt Goes to the Moon — official DOS demo (Humongous, 1993)',
     year: 1993,

@@ -531,7 +531,7 @@ async function buildBundle(
 // ---------------------------------------------------------------------------
 
 interface LockLike {
-  request<T>(name: string, opts: { ifAvailable?: boolean }, callback: () => Promise<T>): Promise<T | undefined>;
+  request<T>(name: string, opts: { ifAvailable?: boolean }, callback: (lock: unknown) => Promise<T>): Promise<T | undefined>;
 }
 
 function lockManager(): LockLike | undefined {
@@ -549,7 +549,12 @@ async function withInstallLock(gameId: string, fn: () => Promise<void>): Promise
     await fn();
     return;
   }
-  await manager.request(`${LOCK_PREFIX}${gameId}`, { ifAvailable: true }, async () => {
+  await manager.request(`${LOCK_PREFIX}${gameId}`, { ifAvailable: true }, async (lock) => {
+    // With ifAvailable the callback still runs when another tab holds the lock, with
+    // `lock === null`. Running the pipeline then started a second download of the same
+    // files in this tab: two writers raced on the row's bytesDone and the progress bar
+    // jumped between their numbers. The other tab's progress reaches this one through Dexie.
+    if (lock === null) return undefined;
     await fn();
     return undefined;
   });
@@ -641,7 +646,9 @@ export async function startInstall(recipe: Recipe, opts: StartInstallOptions = {
     title: recipe.title,
     runtime: recipe.runtime,
     status: 'installing',
-    approved: false,
+    // Installed games go on the kids' shelf by default (design/handoff R0, note 9);
+    // test games stay off it.
+    approved: recipe.testOnly !== true,
     sizeBytes: 0,
     installedAt: Date.now(),
     launch: {},

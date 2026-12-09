@@ -42,6 +42,16 @@ export interface Recipe {
   build: Record<string, unknown>;
   /** Archive item whose __ia_thumb.jpg becomes the tile picture. */
   coverFrom?: string;
+  /**
+   * A pipeline check, not a game (design/handoff note 1): hidden from Add games, listed
+   * under Diagnostics > Test games, and installed off the kids' shelf.
+   */
+  testOnly?: boolean;
+  /**
+   * The part of the guest screen worth showing, in guest pixels measured from a real
+   * frame (design/handoff note 11). The play screen can scale and crop to it.
+   */
+  zoomTo?: { x: number; y: number; width: number; height: number; screenWidth: number; screenHeight: number };
   compat: {
     level: CompatLevel;
     saves: SaveSupport;
