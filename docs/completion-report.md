@@ -78,7 +78,25 @@ These were run by hand with `pnpx @playwright/cli` against the production build:
 - **Two-tab install:** tab B made 0 download requests, and tab A's bar ran 60 → 78 → 85 → 92 → 98.
 
 Every grown-up screen was shot at 1366×900, 1024×768 and 600 px wide into `docs/screenshots/walk/final/`. The
-"before" shots are `design/handoff/before/`, and the target is `design/handoff/screens/`. The kids' screens were
+"before" shots are `design/handoff/before/`, and the target is `design/handoff/screens/`. **Screen by screen against `design/handoff/screens/`** (my 1366 shot beside the target, each pair looked at; the
+1024 and 600 shots were checked for the same layout reflowing). The data differs because the walk used a fresh
+profile with Word Rescue and Cosmo, not the mock's four games; layout, copy and controls are what was compared.
+
+| Target | Walk shot | Result |
+|---|---|---|
+| 01 Library | `01-library-*` | Matches: side menu, header with count and "+ Add games", cover cards, the "On the kids' shelf" switch, Test play and ⋯. The tray and card for an install in progress show only during an install, and the walk had none running then. |
+| 02 Archive.org search | `02-search-*`, `02-link-paste-download-1366` | Matches: tabs, search box with the link hint, result rows with real Archive covers, honest chips ("Tested here", "Can't install yet") and sizes. The side-by-side detail opens on click or a pasted link (the link-paste shot); the target shows it already open. |
+| 03 Installing and done | `03-done-*` | "When it's done" matches: cover, "Ready!", "… is on the kids' shelf.", Test play and Back to library, "Not for the kids yet? Take it off the shelf". "While it installs" was watched live in the two-tab check (bar, steps, Pause and Cancel) but not shot in this walk. |
+| 04 Recommended → Shortlist | `04-shortlist-*` | Matches the target's cards (cover, maker, year and platform, a tested chip, an honest line, Install with size). It goes beyond the target as the goal asked: the tab is "Shortlist" with "Tested here" and "Worth a try" headings. A cover can be blank for a moment while covers load a few at a time. |
+| 05 From this computer | `05-local-*` | Matches: dashed drop zone, Choose file…, Name on the kids' shelf, Program to start (DOS) with its hint, the sand note. Install stays disabled until a file is chosen, and the fields are narrower than the mock's full width. |
+| 06 Saves & backups | `06-saves-*` | Matches: backup bar (Download backup, Restore from a file…) and per-game cards with Delete saves. These games keep no saves of their own, so the walk shows "This game has no saves of its own. Nothing to back up." rather than save-point rows; the rows are covered by `tests/unit/admin-screens-678.test.tsx`. |
+| 07 Storage + ⓘ bubble | `07-storage-*`, `07-storage-bubble-1366` | Matches: "MB used" bar with per-game legend, "Keep games safe on this computer" with the bubble (same two paragraphs, same placement), "Protect the games", and the Each game list. |
+| 08 Diagnostics | `08-diagnostics-*` | Matches: the "Can this computer run the games?" checks with the version line, the Test games card (Counter Test and Putt-Putt Moon demo), "What happened lately" with All / Problems only, Copy report. |
+| 09 Settings | `09-settings-*` | Matches: Grown-up password (three fields, Change password) and Lock with "Lock now". No read-aloud setting, as R1 decided. |
+| 10 Lock screen | `10-lock-*` | Matches: padlock, "Grown-ups only", password, full-width Unlock, "Back to games". The Home button is the child side's own round button, as the handoff says ("unchanged"), so it is white like on the kids' screens and not the mock's filled blue. Unlock is disabled until something is typed. |
+| 11 First-run setup | `11-setup-step1-*`, `11-setup-step2-*` | Matches both steps word for word, including the four points, "At least 4 characters." and the "Forgot it later?" note. |
+
+The kids' screens were
 re-walked: shelf, get ready, playing, mashing, Home, "Stop playing?", and back to the shelf.
 
 ### Still open
