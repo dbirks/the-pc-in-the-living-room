@@ -1,11 +1,47 @@
 /*
- * Parent side, look "A · Toy box" (design/handoff/README.md, Visual system).
- * Every parent-area colour comes from these tokens; component CSS uses var(--pa-*).
+ * Parent area, look "A · Toy box" — the shared base for every /admin screen
+ * (design/handoff/README.md, "Visual system"). Nunito is self-hosted in
+ * src/main.tsx; every colour here comes from the --pa-* tokens below.
+ *
+ * ── Tokens (on :root, so `.setup` and `.login` can use them too) ─────────
+ *   --pa-bg --pa-card --pa-ink --pa-ink-soft --pa-muted --pa-line --pa-shadow
+ *   --pa-sand --pa-track --pa-blue --pa-blue-dark --pa-blue-soft
+ *   --pa-green-ink --pa-green-soft --pa-amber-ink --pa-amber-soft
+ *   --pa-red --pa-red-line --pa-red-soft --pa-sun --pa-sun-line
+ *   --pa-font --pa-radius-card --pa-radius-input
+ * --pa-ink-soft (#4A4033) is the secondary ink the canvas uses for nav labels and
+ * note text; --pa-muted (#6B5E4A) is the lighter label/caption ink (≈6:1 on cream).
+ *
+ * ── The shared kit: use these classes instead of writing new component CSS ─
+ *   .pa-card           white card, radius var(--pa-radius-card), shadow 0 5px 0.
+ *                      Add .pa-card--wide for the 28px-radius big cards.
+ *   .pa-page-title     the h1 on a page: 40px / 900. Pair with .pa-page-lede
+ *                      (17/700 muted) inside .pa-page-head.
+ *   .pa-btn            FLAT primary button: solid blue pill, white 900 label,
+ *                      min-height 48px. No box-shadow anywhere on a button
+ *                      (note 13) — cards keep their shadow, buttons never do.
+ *   .pa-btn--secondary white pill, 2px --pa-line border, ink 800 label, 44px.
+ *   .pa-btn--danger    white pill, 2px --pa-red-line border, --pa-red label.
+ *   .pa-btn--sm        the same buttons at 36px for dense rows.
+ *   .pa-pill           small pill-shaped quiet chip (track fill), e.g. "3 files".
+ *   .pa-badge          status badge: --green / --amber / --red / --blue modifiers.
+ *   .pa-input          text-ish input: 52px tall, 16px radius, 2px --pa-line
+ *                      border that turns blue on focus. Also styles file inputs.
+ *   .pa-field          label + control column; .pa-field__label / __hint inside.
+ *   .pa-note           sand-coloured explainer box with .pa-note__title.
+ *
+ * Every generic element rule below is wrapped in :where(), which makes it
+ * zero-specificity: any single component class (theirs or ours) beats it, in any
+ * import order. That is the fix for the "CSS specificity trap" in the handoff —
+ * the old `.admin button:hover:not(:disabled)` rule (0,3,1) used to win over
+ * component classes and turn primary buttons pale under white text.
  */
-.admin {
+
+:root {
   --pa-bg: #FFF7E8;
   --pa-card: #FFFFFF;
   --pa-ink: #1F2937;
+  --pa-ink-soft: #4A4033;
   --pa-muted: #6B5E4A;
   --pa-line: #E2D6BE;
   --pa-shadow: #EADFC8; /* cards only, never buttons */
@@ -22,103 +58,602 @@
   --pa-red-line: #F3C4CC;
   --pa-red-soft: #FDECEF;
   --pa-sun: #F6C343;
+  --pa-sun-line: #D69E2E;
   --pa-font: "Nunito Variable", "Nunito", system-ui, sans-serif;
   --pa-radius-card: 24px;
   --pa-radius-input: 16px;
 }
 
-/*
- * Parent side. Deliberately plain: white surface, normal type, dense tables.
- * The kid design tokens (cream background, 20 px font, chunky cards) must not
- * leak in here, so `.admin` overrides the body styles on its own subtree.
- * Assumes src/styles/tokens.css is loaded for the colour variables.
- */
+/* ---------- the base of a parent screen ---------- */
 
-.admin {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+.admin,
+.setup,
+.login {
+  font-family: var(--pa-font);
   font-size: 16px;
-  line-height: 1.5;
-  color: #1f2933;
-  background: #ffffff;
+  font-weight: 700; /* the look is bold everywhere: body 15–17/700 */
+  line-height: 1.45;
+  color: var(--pa-ink);
+  background: var(--pa-bg);
   min-height: 100vh;
 }
 
-.admin *,
-.admin *::before,
-.admin *::after {
+:where(.admin) :where(*),
+:where(.admin) :where(*::before),
+:where(.admin) :where(*::after),
+:where(.setup) :where(*),
+:where(.setup) :where(*::before),
+:where(.setup) :where(*::after),
+:where(.login) :where(*),
+:where(.login) :where(*::before),
+:where(.login) :where(*::after) {
   box-sizing: border-box;
 }
 
-.admin a {
-  color: #2b6cb0;
+/* Generic element styling — all of it zero-specificity on purpose. */
+:where(.admin a, .setup a, .login a) {
+  color: var(--pa-blue);
 }
 
-.admin button:where(:not(.ui-bigbutton):not(.ui-homebutton)),
-.admin input,
-.admin select {
+:where(.admin a, .setup a, .login a):where(:hover, :focus-visible) {
+  color: var(--pa-blue-dark);
+}
+
+:where(.admin button, .setup button, .login button):where(:not(.ui-bigbutton):not(.ui-homebutton)) {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:where(.admin input, .setup input, .login input, .admin select, .setup select, .login select, .admin textarea, .setup textarea, .login textarea) {
   font: inherit;
   color: inherit;
 }
 
+/* A child who wanders in must not get a clickable-looking nothing. */
+:where(.admin button, .setup button, .login button):disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Focus ring for the whole parent area: 3px blue (handoff "Accessibility"). */
 .admin :focus-visible,
-.setup :focus-visible {
-  outline: 2px solid #2b6cb0;
+.setup :focus-visible,
+.login :focus-visible {
+  outline: 3px solid var(--pa-blue);
   outline-offset: 2px;
 }
 
-/* ---------- shell ---------- */
+/* ---------- the frame: side menu + content ---------- */
+
+.pa-shell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 32px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 32px;
+}
+
+.pa-nav {
+  flex: 1 1 220px;
+  max-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 32px;
+  min-height: calc(100vh - 64px);
+}
+
+.pa-nav__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 18px;
+}
+
+.pa-nav__star {
+  flex: none;
+}
+
+.pa-nav__name {
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.pa-nav__who {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
+
+.pa-nav__links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pa-nav__link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  color: var(--pa-ink-soft);
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+  min-height: 44px;
+}
+
+.pa-nav__link:hover {
+  color: var(--pa-ink);
+  background: var(--pa-card);
+}
+
+.pa-nav__icon {
+  flex: none;
+}
+
+/* active = white pill with the soft shadow, heavier label, blue icon */
+.pa-nav__link[aria-current='page'] {
+  background: var(--pa-card);
+  box-shadow: 0 3px 0 var(--pa-shadow);
+  color: var(--pa-ink);
+  font-weight: 900;
+}
+
+.pa-nav__link[aria-current='page'] .pa-nav__icon {
+  color: var(--pa-blue);
+}
+
+/* ---------- the install tray (read-only: it never starts or resumes) ---------- */
+
+.pa-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.pa-tray__card {
+  display: block;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--pa-card);
+  box-shadow: 0 3px 0 var(--pa-shadow);
+  color: var(--pa-ink);
+  text-decoration: none;
+}
+
+.pa-tray__kind {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--pa-muted);
+}
+
+.pa-tray__title {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  margin: 2px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.pa-tray__bar {
+  display: block;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--pa-track);
+  overflow: hidden;
+}
+
+.pa-tray__fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--pa-blue);
+  transition: width 300ms ease;
+}
+
+.pa-tray__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pa-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-nav__footer {
+  margin-top: auto;
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.pa-nav__lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pa-nav__back {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.pa-main {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.pa-page {
+  max-width: 1120px;
+}
+
+/* Narrow screens (handoff "Layout"): the menu stacks above the content. */
+@media (max-width: 900px) {
+  .pa-shell {
+    padding: 20px;
+    gap: 20px;
+  }
+
+  .pa-nav {
+    position: static;
+    max-width: none;
+    width: 100%;
+    min-height: 0;
+  }
+
+  .pa-nav__links {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .pa-nav__link {
+    flex: 1 1 auto;
+  }
+
+  .pa-nav__footer {
+    padding-top: 8px;
+  }
+}
+
+/* ---------- the shared kit ---------- */
+
+.pa-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 22px;
+}
+
+.pa-page-title {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+.pa-page-lede {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
+
+.pa-card {
+  background: var(--pa-card);
+  border-radius: var(--pa-radius-card);
+  box-shadow: 0 5px 0 var(--pa-shadow);
+  padding: 20px;
+}
+
+.pa-card--wide {
+  border-radius: 32px;
+  box-shadow: 0 6px 0 var(--pa-shadow);
+  padding: 32px;
+}
+
+/* Flat buttons. Note 13: no box-shadow on a button anywhere in the app. */
+.pa-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pa-blue);
+  color: var(--pa-card);
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 900;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pa-btn:hover:not(:disabled),
+.pa-btn:focus-visible {
+  background: var(--pa-blue-dark);
+  color: var(--pa-card);
+}
+
+.pa-btn--secondary {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 2px solid var(--pa-line);
+  background: var(--pa-card);
+  color: var(--pa-ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.pa-btn--secondary:hover:not(:disabled),
+.pa-btn--secondary:focus-visible {
+  background: var(--pa-sand);
+  border-color: var(--pa-muted);
+  color: var(--pa-ink);
+}
+
+.pa-btn--danger {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 2px solid var(--pa-red-line);
+  background: var(--pa-card);
+  color: var(--pa-red);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.pa-btn--danger:hover:not(:disabled),
+.pa-btn--danger:focus-visible {
+  background: var(--pa-red-soft);
+  border-color: var(--pa-red);
+  color: var(--pa-red);
+}
+
+.pa-btn--block {
+  width: 100%;
+}
+
+.pa-btn--sm {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+/* A round icon-only sibling of .pa-btn--secondary (the ⋯ menu button). */
+.pa-btn--icon {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--pa-ink-soft);
+}
+
+.pa-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--pa-track);
+  color: var(--pa-ink-soft);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--pa-sand);
+  color: var(--pa-ink-soft);
+}
+
+.pa-badge--green {
+  background: var(--pa-green-soft);
+  color: var(--pa-green-ink);
+}
+
+.pa-badge--amber {
+  background: var(--pa-amber-soft);
+  color: var(--pa-amber-ink);
+}
+
+.pa-badge--red {
+  background: var(--pa-red-soft);
+  color: var(--pa-red);
+}
+
+.pa-badge--blue {
+  background: var(--pa-blue-soft);
+  color: var(--pa-blue);
+}
+
+.pa-input {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 2px solid var(--pa-line);
+  border-radius: var(--pa-radius-input);
+  background: var(--pa-card);
+  color: var(--pa-ink);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.pa-input::placeholder {
+  color: var(--pa-muted);
+  font-weight: 700;
+  opacity: 1;
+}
+
+.pa-input:hover {
+  border-color: var(--pa-muted);
+}
+
+.pa-input:focus {
+  border-color: var(--pa-blue);
+}
+
+.pa-input[type='file'] {
+  padding: 10px 12px;
+  font-size: 15px;
+}
+
+.pa-input::file-selector-button {
+  min-height: 36px;
+  margin: 0 12px 0 0;
+  padding: 0 14px;
+  border: 2px solid var(--pa-line);
+  border-radius: 999px;
+  background: var(--pa-sand);
+  color: var(--pa-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pa-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.pa-field__label {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.pa-field__hint {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted);
+  margin: 0;
+}
+
+.pa-note {
+  padding: 12px 14px;
+  border-radius: var(--pa-radius-input);
+  background: var(--pa-sand);
+  color: var(--pa-ink-soft);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.pa-note__title {
+  font-weight: 900;
+}
+
+.pa-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- the compatibility layer ----------
+ * Screens that have not been rebuilt on the kit yet still use these. They are
+ * restyled to look A and kept thin; a screen that moves to .pa-* classes can
+ * drop them. (A screen's own CSS always wins — see the :where note above.)
+ */
+
+.pa-card,
+.admin__card {
+  border: 0;
+  max-width: 720px;
+  margin: 0 0 20px;
+}
 
 .admin__shell {
   display: flex;
-  gap: 32px;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 24px;
+  flex-wrap: wrap;
   align-items: flex-start;
+  gap: 32px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 32px;
 }
 
 .admin__nav {
-  flex: 0 0 220px;
-  width: 220px;
+  flex: 1 1 220px;
+  max-width: 240px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
   position: sticky;
-  top: 24px;
+  top: 32px;
 }
 
 .admin__brand {
-  font-weight: 650;
-  font-size: 15px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: #6b7280;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--pa-ink);
   margin: 0 0 12px;
 }
 
 .admin__nav-links {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
 .admin__nav-link {
-  display: block;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 12px 14px;
+  border-radius: 16px;
   text-decoration: none;
-  color: #1f2933;
+  color: var(--pa-ink-soft);
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .admin__nav-link:hover {
-  background: #f3f4f6;
+  background: var(--pa-card);
+  color: var(--pa-ink);
 }
 
 .admin__nav-link[aria-current='page'] {
-  background: #eef4fb;
-  color: #2b6cb0;
-  font-weight: 600;
+  background: var(--pa-card);
+  box-shadow: 0 3px 0 var(--pa-shadow);
+  color: var(--pa-ink);
+  font-weight: 900;
 }
 
 .admin__nav-actions {
@@ -129,125 +664,72 @@
   gap: 12px;
 }
 
-.admin__back {
-  font-size: 14px;
-  color: #6b7280;
+.admin__back,
+.admin__back-link {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--pa-blue);
 }
 
 .admin__main {
-  flex: 1 1 auto;
+  flex: 999 1 560px;
   min-width: 0;
 }
 
 .admin__page {
-  max-width: 1100px;
+  max-width: 1120px;
+}
+
+.admin__section {
+  display: block;
 }
 
 .admin__h1 {
-  font-size: 22px;
-  font-weight: 650;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
   margin: 0 0 4px;
 }
 
 .admin__h2 {
-  font-size: 17px;
-  font-weight: 650;
+  font-size: 20px;
+  font-weight: 900;
   margin: 28px 0 8px;
 }
 
+.admin__card > .admin__h2:first-child {
+  margin-top: 16px;
+}
+
 .admin__lede {
-  color: #6b7280;
+  color: var(--pa-muted);
+  font-size: 17px;
   margin: 0 0 24px;
 }
 
-.admin__error {
-  color: #b3243b;
-  background: #fdecef;
-  border-radius: 10px;
+.admin__error,
+.admin__inline-error {
+  color: var(--pa-red);
+  background: var(--pa-red-soft);
+  border-radius: 12px;
   padding: 8px 12px;
   margin: 12px 0;
+  font-size: 15px;
 }
 
-/* ---------- buttons ---------- */
-/* Setup reuses these, and its root is .setup, so both containers qualify. */
-
-.admin button:where(:not(.ui-bigbutton):not(.ui-homebutton)),
-.setup button:where(:not(.ui-bigbutton):not(.ui-homebutton)),
-.admin .admin__button,
-.setup .admin__button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  border-radius: 10px;
-  border: 1px solid #d1d5db;
-  background: #ffffff;
-  padding: 0 16px;
-  cursor: pointer;
-  text-decoration: none;
-  color: #1f2933;
+.admin__inline-error {
+  padding: 0;
+  margin: 0;
+  background: none;
 }
 
-.admin button:where(:not(.ui-bigbutton):not(.ui-homebutton)):hover:not(:disabled),
-.setup button:where(:not(.ui-bigbutton):not(.ui-homebutton)):hover:not(:disabled),
-.admin .admin__button:hover,
-.setup .admin__button:hover {
-  background: #f3f4f6;
-}
-
-.admin button:where(:not(.ui-bigbutton):not(.ui-homebutton)):disabled,
-.setup button:where(:not(.ui-bigbutton):not(.ui-homebutton)):disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.admin .admin__button--primary,
-.setup .admin__button--primary {
-  background: #2b6cb0;
-  border-color: #2b6cb0;
-  color: #ffffff;
-  font-weight: 600;
-}
-
-/* Outranks the generic `button:hover:not(:disabled)` above (0,3,1), which had
- * turned every primary <button> pale under white text on hover. */
-.admin .admin__button--primary:hover:not(:disabled),
-.setup .admin__button--primary:hover:not(:disabled),
-.admin button.admin__button--primary:hover:not(:disabled),
-.setup button.admin__button--primary:hover:not(:disabled) {
-  background: #24598f;
-}
-
-.admin__button--danger {
-  color: #b3243b;
-  border-color: #f1b6c0;
-}
-
-.admin__button--sm {
-  min-height: 32px;
-  padding: 0 10px;
-  font-size: 14px;
-}
-
-.admin__link-button {
-  text-decoration: none;
-}
-
-/* Links used as buttons must not pick up the plain link colour (.admin a). */
-.admin a.admin__button {
-  color: #1f2933;
-  text-decoration: none;
-}
-
-.admin a.admin__button--primary {
-  color: #ffffff;
-}
-
-/* ---------- misc layout bits ---------- */
-
-.admin__section {
-  display: block;
+.admin__notice {
+  background: var(--pa-green-soft);
+  color: var(--pa-green-ink);
+  border-radius: var(--pa-radius-input);
+  padding: 10px 14px;
+  margin: 12px 0;
 }
 
 .admin__group {
@@ -274,14 +756,6 @@
   margin: 0 0 16px;
 }
 
-.admin__notice {
-  background: #e3f6ea;
-  color: #276b3f;
-  border-radius: 10px;
-  padding: 8px 12px;
-  margin: 12px 0;
-}
-
 .admin__row-title {
   display: flex;
   align-items: center;
@@ -296,115 +770,13 @@
   margin: 0 0 8px;
 }
 
-.admin__input {
-  display: block;
-}
-
-.setup .admin__field input,
-.setup input[type='password'] {
-  max-width: none;
-}
-
-/* ---------- inputs ---------- */
-
-.admin input[type='text'],
-.setup input[type='text'],
-.admin input[type='password'],
-.setup input[type='password'],
-.admin input[type='file'],
-.setup input[type='file'] {
-  border: 1px solid #d1d5db;
-  border-radius: 10px;
-  padding: 8px 12px;
-  min-height: 40px;
-  background: #ffffff;
-  width: 100%;
-  max-width: 360px;
-}
-
-.admin__field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 16px;
-}
-
-.admin__label {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.admin__hint {
-  font-size: 14px;
-  color: #6b7280;
-}
-
-.admin__inline-error {
-  font-size: 14px;
-  color: #b3243b;
-}
-
-/* ---------- tables ---------- */
-
-.admin__table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.admin__table th {
-  text-align: left;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #6b7280;
-  padding: 8px 12px;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.admin__table td {
-  padding: 12px;
-  vertical-align: middle;
-  border-bottom: 1px solid #f1f2f4;
-}
-
-.admin__table tbody tr:nth-child(even) {
-  background: #fafafa;
-}
-
-.admin__num {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.admin__cover {
-  width: 64px;
-  height: 48px;
-  object-fit: cover;
-  border-radius: 6px;
-  background: #e5e7eb;
-  display: block;
-}
-
-.admin__cover-ph {
-  width: 64px;
-  height: 48px;
-  border-radius: 6px;
-  background: #eef2f7;
-  color: #94a3b8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  font-weight: 700;
-}
-
 .admin__title {
-  font-weight: 600;
+  font-weight: 900;
 }
 
 .admin__sub {
-  font-size: 13px;
-  color: #6b7280;
+  font-size: 14px;
+  color: var(--pa-muted);
 }
 
 .admin__actions {
@@ -414,291 +786,147 @@
   white-space: nowrap;
 }
 
-/* keep the narrow columns from being squeezed by the long title cell */
-.admin__table th:last-child,
-.admin__table td:last-child {
-  width: 1%;
-}
-
-.admin__empty {
-  color: #6b7280;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 24px 0;
-}
-
-/* ---------- chips ---------- */
-
-.admin__chip {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
+.admin__num {
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.admin__chip--installing {
-  background: #e3eefb;
-  color: #2b6cb0;
-}
+/* ---------- old buttons → look A (flat, no shadow) ---------- */
 
-.admin__chip--ready {
-  background: #e3f6ea;
-  color: #276b3f;
-}
-
-.admin__chip--broken {
-  background: #fce4e8;
-  color: #b3243b;
-}
-
-/* ---------- switches ---------- */
-
-.admin__switch {
+.admin .admin__button,
+.setup .admin__button,
+.login .admin__button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.admin__switch input {
-  width: 18px;
-  height: 18px;
-  accent-color: #2b6cb0;
-}
-
-.admin__switch--off {
-  color: #94a3b8;
-  cursor: default;
-}
-
-/* ---------- storage bar ---------- */
-
-.admin__bar {
-  height: 12px;
-  border-radius: 999px;
-  background: #e5e7eb;
-  overflow: hidden;
-  max-width: 520px;
-}
-
-.admin__bar-fill {
-  height: 100%;
-  background: #2b6cb0;
-}
-
-/* ---------- diagnostics ---------- */
-
-.admin__kv {
-  display: grid;
-  grid-template-columns: 220px 1fr;
-  gap: 4px 16px;
-  margin-bottom: 24px;
-}
-
-.admin__kv dt {
-  color: #6b7280;
-  font-size: 14px;
-}
-
-.admin__kv dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-/* expandable log detail inside the table */
-.admin__table details summary {
-  cursor: pointer;
-  color: #2b6cb0;
-}
-
-.admin__table details pre {
-  margin: 8px 0 0;
-  padding: 8px;
-  background: #f9fafb;
-  border-radius: 8px;
-  overflow-x: auto;
-  font-size: 13px;
-}
-
-.admin__log-level {
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.admin__log-level--info {
-  color: #2b6cb0;
-}
-
-.admin__log-level--warn {
-  color: #975a16;
-}
-
-.admin__log-level--error {
-  color: #b3243b;
-}
-
-/* ---------- login ---------- */
-
-.admin__narrow {
-  max-width: 420px;
-  margin: 0 auto;
-  padding: 15vh 24px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.admin__shake {
-  animation: admin-shake 320ms ease-in-out;
-}
-
-.admin__back-link {
-  font-size: 14px;
-  color: #6b7280;
-}
-
-@keyframes admin-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-8px);
-  }
-  40% {
-    transform: translateX(8px);
-  }
-  60% {
-    transform: translateX(-5px);
-  }
-  80% {
-    transform: translateX(5px);
-  }
-}
-
-/* ---------- setup ---------- */
-
-.setup {
-  min-height: 100vh;
-  background: var(--bg, #fff7e8);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: #1f2933;
-  display: flex;
-  align-items: center;
   justify-content: center;
-  padding: 24px;
-}
-
-.setup__card {
-  background: #ffffff;
-  border-radius: 16px;
-  box-shadow: 0 8px 0 rgba(31, 41, 51, 0.18);
-  padding: 40px;
-  max-width: 560px;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  text-align: center;
-}
-
-.setup__title {
-  font-size: 26px;
-  font-weight: 650;
-  margin: 0;
-}
-
-.setup__fields {
-  width: 100%;
-  max-width: 360px;
-  text-align: left;
-}
-
-.setup__error {
-  color: #b3243b;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 2px solid var(--pa-line);
+  border-radius: 999px;
+  background: var(--pa-card);
+  color: var(--pa-ink);
   font-size: 15px;
-  margin: 0 0 8px;
-}
-
-/* ---------- settings ---------- */
-
-.admin__card {
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 4px 20px 20px;
-  margin: 0 0 20px;
-  max-width: 560px;
-}
-
-.admin__card > .admin__h2:first-child {
-  margin-top: 16px;
-}
-
-.settings__row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.settings__form {
-  max-width: 360px;
-}
-
-/*
-  The child's Home on the lock screen: no game underneath, so fully solid.
-
-  It also needs an edge. On the cream/white pages this button is a *white disc on
-  a white page*: the only pixels that survive are the house glyph and the solid
-  offset shadow, and the visual review (rows 23/34) read that as "the Home circle
-  is cut off by the top of the viewport — the drop ring looks like a cracked
-  saucer". The geometry was never wrong (`fixed; top:16px; left:16px`, 88 px, so
-  the disc plus its shadow ends at y=112 of 640); the *contrast* was. Give the disc
-  a hairline ring, pull its shadow closer so it reads as one whole button, and nudge
-  it 8 px off the corner so nothing at all can be read as touching the edge.
-*/
-.admin .ui-homebutton {
-  opacity: 1;
-  top: 24px;
-  left: 24px;
-  border: 1px solid #d1d5db;
-  box-shadow: 0 4px 0 rgba(31, 41, 51, 0.14);
-}
-
-/* ---------- file pickers ---------- */
-
-/*
-  Row 29: the Saves import control was the one unstyled pixel in the app — a raw
-  browser "Choose File / No file chosen". `.admin input[type='file']` above already
-  gives it the field box; this makes the button inside it match the buttons outside
-  it, which is what "looks like the From-this-computer picker" actually means.
-*/
-.admin input[type='file']::file-selector-button,
-.setup input[type='file']::file-selector-button {
-  min-height: 30px;
-  margin-right: 12px;
-  padding: 0 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  background: #f9fafb;
-  color: #1f2933;
-  font: inherit;
+  font-weight: 800;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.admin input[type='file']:disabled::file-selector-button {
-  cursor: default;
-  opacity: 0.6;
+.admin .admin__button:hover:not(:disabled),
+.setup .admin__button:hover:not(:disabled),
+.login .admin__button:hover:not(:disabled) {
+  background: var(--pa-sand);
+  border-color: var(--pa-muted);
 }
 
-/* A file input with a caption above it, the way `.admin__field` does for the
-   From-this-computer picker, so the two pickers read as the same control. */
+.admin .admin__button:disabled,
+.setup .admin__button:disabled,
+.login .admin__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.admin .admin__button--primary,
+.setup .admin__button--primary,
+.login .admin__button--primary {
+  border: 0;
+  background: var(--pa-blue);
+  color: var(--pa-card);
+  font-size: 17px;
+  font-weight: 900;
+  min-height: 48px;
+  padding: 0 22px;
+}
+
+/* Zero-specificity would not be enough here: these must beat the .admin__button
+ * block above, so they stay plain class selectors and are listed last. */
+.admin .admin__button--primary:hover:not(:disabled),
+.setup .admin__button--primary:hover:not(:disabled),
+.login .admin__button--primary:hover:not(:disabled),
+.admin .admin__button--primary:focus-visible,
+.setup .admin__button--primary:focus-visible,
+.login .admin__button--primary:focus-visible {
+  background: var(--pa-blue-dark);
+  color: var(--pa-card);
+}
+
+.admin .admin__button--danger,
+.setup .admin__button--danger,
+.login .admin__button--danger {
+  border: 2px solid var(--pa-red-line);
+  background: var(--pa-card);
+  color: var(--pa-red);
+}
+
+.admin .admin__button--danger:hover:not(:disabled),
+.setup .admin__button--danger:hover:not(:disabled) {
+  background: var(--pa-red-soft);
+  border-color: var(--pa-red);
+}
+
+.admin .admin__button--sm,
+.setup .admin__button--sm {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.admin__link-button {
+  text-decoration: none;
+}
+
+.admin a.admin__button {
+  color: var(--pa-ink);
+}
+
+.admin a.admin__button--primary {
+  color: var(--pa-card);
+}
+
+/* ---------- old fields ---------- */
+
+/* Old field classes (screens not on the kit yet). Kept out of `.setup` and
+ * `.login`, which now use .pa-input: the 360px cap there fought the card's
+ * full-width fields. */
+.admin .admin__input,
+.login .admin__input,
+.admin :where(input[type='text'], input[type='password'], input[type='file'], input[type='number'], input[type='email']) {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 2px solid var(--pa-line);
+  border-radius: var(--pa-radius-input);
+  background: var(--pa-card);
+  color: var(--pa-ink);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.admin :where(input[type='text'], input[type='password'], input[type='number'], input[type='email']):focus {
+  border-color: var(--pa-blue);
+}
+
+.admin__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-weight: 800;
+}
+
+.admin__label {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.admin__hint {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
+
 .admin__file-field {
   display: flex;
   flex-direction: column;
@@ -713,17 +941,467 @@
   max-width: 320px;
 }
 
-/* ---------- setup: the one button under centred fields (review row 2) ---------- */
+/* ---------- tables ---------- */
 
-/* The card centres everything and the fields are left on purpose, but the single
-   submit button floated at the left edge of the field column. The form is a column
-   now, so the button goes back to the middle of the card. */
+.admin__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin__table th {
+  text-align: left;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pa-muted);
+  padding: 8px 12px;
+  border-bottom: 2px solid var(--pa-track);
+}
+
+.admin__table td {
+  padding: 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--pa-track);
+}
+
+.admin__table tbody tr:nth-child(even) {
+  background: var(--pa-sand);
+}
+
+.admin__table th:last-child,
+.admin__table td:last-child {
+  width: 1%;
+}
+
+.admin__table details summary {
+  cursor: pointer;
+  color: var(--pa-blue);
+}
+
+.admin__table details pre {
+  margin: 8px 0 0;
+  padding: 8px;
+  background: var(--pa-sand);
+  border-radius: 12px;
+  overflow-x: auto;
+  font-size: 13px;
+}
+
+.admin__cover {
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--pa-track);
+  display: block;
+}
+
+.admin__cover-ph {
+  width: 64px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--pa-blue-soft);
+  color: var(--pa-blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.admin__empty {
+  color: var(--pa-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 24px 0;
+}
+
+/* ---------- chips (old) → the badge look ---------- */
+
+.admin__chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--pa-sand);
+  color: var(--pa-ink-soft);
+}
+
+.admin__chip--installing {
+  background: var(--pa-blue-soft);
+  color: var(--pa-blue);
+}
+
+.admin__chip--ready {
+  background: var(--pa-green-soft);
+  color: var(--pa-green-ink);
+}
+
+.admin__chip--broken {
+  background: var(--pa-red-soft);
+  color: var(--pa-red);
+}
+
+/* ---------- switches (old checkbox switches) ---------- */
+
+.admin__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.admin__switch input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--pa-blue);
+}
+
+.admin__switch--off {
+  color: var(--pa-muted);
+  cursor: default;
+}
+
+/* ---------- progress bar ---------- */
+
+.admin__bar {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--pa-track);
+  overflow: hidden;
+  max-width: 520px;
+}
+
+.admin__bar-fill {
+  height: 100%;
+  background: var(--pa-blue);
+  border-radius: 999px;
+  transition: width 300ms ease;
+}
+
+/* ---------- key/value lists (Diagnostics) ---------- */
+
+.admin__kv {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 4px 16px;
+  margin-bottom: 24px;
+}
+
+.admin__kv dt {
+  color: var(--pa-muted);
+  font-size: 14px;
+}
+
+.admin__kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin__log-level {
+  font-size: 13px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.admin__log-level--info {
+  color: var(--pa-blue);
+}
+
+.admin__log-level--warn {
+  color: var(--pa-amber-ink);
+}
+
+.admin__log-level--error {
+  color: var(--pa-red);
+}
+
+/* ---------- screen 10: the lock screen ---------- */
+/* Login.tsx owns the markup; the classes are prefixed `login-` per the handoff. */
+
+.login {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 120px 24px 40px;
+}
+
+.login__card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--pa-card);
+  border-radius: 28px;
+  box-shadow: 0 6px 0 var(--pa-shadow);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.login__padlock {
+  flex: none;
+  color: var(--pa-blue);
+}
+
+.login__title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.login__submit {
+  width: 100%;
+}
+
+.login__error {
+  margin: 0;
+  color: var(--pa-red);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.login__back {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* The wrong-password shake stays (design: "Keep the wrong-password shake"). */
+.admin__shake,
+.login__shake {
+  animation: admin-shake 320ms ease-in-out;
+}
+
+@keyframes admin-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  20% {
+    transform: translateX(-8px);
+  }
+
+  40% {
+    transform: translateX(8px);
+  }
+
+  60% {
+    transform: translateX(-5px);
+  }
+
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+/* ---------- screen 11: first-run setup ---------- */
+
+.setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 32px;
+  padding: 40px 24px;
+}
+
+.setup__card {
+  width: 100%;
+  background: var(--pa-card);
+  border-radius: 32px;
+  box-shadow: 0 6px 0 var(--pa-shadow);
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  text-align: left;
+}
+
+.setup__card--welcome {
+  flex: 1 1 480px;
+  max-width: 560px;
+}
+
+.setup__card--password {
+  flex: 1 1 420px;
+  max-width: 520px;
+  gap: 16px;
+}
+
+.setup__step {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--pa-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.setup__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.setup__star {
+  flex: none;
+}
+
+.setup__title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.setup__lede {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--pa-ink-soft);
+}
+
+.setup__truths {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.setup__truth {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.setup__truth-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--pa-blue-soft);
+  color: var(--pa-blue);
+  display: grid;
+  place-items: center;
+}
+
+.setup__truth-text {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--pa-ink-soft);
+}
+
+.setup__truth-text strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--pa-ink);
+}
+
+.setup__start {
+  align-self: flex-start;
+}
+
 .setup__fields {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  gap: 16px;
 }
 
-.setup .setup__fields .admin__button--primary {
-  align-self: center;
+.setup__error {
+  margin: 0;
+  color: var(--pa-red);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.setup__min {
+  margin: -6px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
+
+.setup__note {
+  margin: 0;
+}
+
+.setup__submit {
+  width: 100%;
+}
+
+/*
+  The child's Home button on the lock screen: no game underneath, so fully solid.
+
+  A visual review (walk rows 23/34) read the plain white disc on a white/cream
+  page as a broken button — only the glyph and the shadow survived, and the
+  shadow looked like a separate object. The geometry was fine; the contrast was
+  not. Hence the hairline ring and the closer shadow. Note 13's "no button
+  shadow" is about the parent area's own flat buttons; this is the kid side's
+  Home button, which the handoff screen 10 keeps unchanged, so its round shadow
+  stays and reads as part of that button.
+*/
+.admin .ui-homebutton,
+.login .ui-homebutton {
+  opacity: 1;
+  top: 24px;
+  left: 24px;
+  border: 1px solid var(--pa-line);
+  box-shadow: 0 4px 0 var(--pa-shadow);
+}
+
+/* ---------- settings (old classes; being rebuilt on the kit) ---------- */
+
+.settings__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.settings__form {
+  max-width: 360px;
+}
+
+/* ---------- motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-tray__fill,
+  .admin__bar-fill {
+    transition: none;
+  }
+
+  .admin__shake,
+  .login__shake {
+    animation: none;
+  }
+
+  .admin .ui-homebutton,
+  .login .ui-homebutton {
+    transition: none;
+  }
+}
+
+/* Lock screen: the password field spans the card like the Unlock button (screen 10). */
+.login .admin__input,
+.login input[type='password'] {
+  max-width: none;
 }

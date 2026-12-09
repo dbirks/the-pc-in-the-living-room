@@ -18,7 +18,10 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Retro Learning',
+        name: 'Living Room PC',
+        // Chrome recommends a short_name of at most 12 characters (the launcher and
+        // the new-tab tile truncate past that), so the tile keeps the plain word
+        // while `name` carries the full product name. https://developer.chrome.com/docs/apps/manifest/name
         short_name: 'Games',
         description: 'Old educational PC games, offline in your browser.',
         display: 'standalone',
@@ -57,7 +60,8 @@ export default defineConfig({
         // ScummVM engine needs them — and the *big* ones are then dropped
         // again by globIgnores below.
         globPatterns: [
-          '**/*.{js,css,html,ico,png,svg,wasm,webmanifest}',
+          // `woff2` so the self-hosted Nunito survives offline (@fontsource-variable/nunito).
+          '**/*.{js,css,html,ico,png,svg,wasm,webmanifest,woff2}',
           'vendor/**/*.{js,wasm,css,so,dat,json,zip}',
         ],
         // The ScummVM engine is 68 MB of files (wasm 34, libscumm.so 16, glue
