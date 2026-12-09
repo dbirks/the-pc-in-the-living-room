@@ -12,6 +12,10 @@
     // Every request goes through the Worker so every response gets the COOP/COEP/CSP set.
     "run_worker_first": true
   },
+  // The public address. A Custom Domain: Cloudflare makes the DNS record and the certificate.
+  // The workers.dev address keeps working too.
+  "routes": [{ "pattern": "living-room-pc.birks.dev", "custom_domain": true }],
+  "workers_dev": true,
   // Off: setup promises "nothing is sent to us", and request logs would record which games a home downloads.
   "observability": { "enabled": false }
 }

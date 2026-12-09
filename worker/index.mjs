@@ -285,6 +285,11 @@ export default {
   /** @param {Request} request @param {{ASSETS: {fetch: typeof fetch}}} env */
   async fetch(request, env) {
     const url = new URL(request.url);
+    // The games need a secure context (cross-origin isolation, OPFS), so plain http only redirects.
+    if (url.protocol === 'http:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
     if (url.pathname.startsWith('/api/')) {
       const response = await relay(request);
       // Relay answers keep their own sandbox CSP; they still get the isolation pair.

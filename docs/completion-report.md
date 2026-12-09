@@ -6,7 +6,7 @@ Originally dated 2026-12-08. Written to the format in `docs/retro-learning/05-co
 ## Round 3, 2026-12-09: redesign, rename, Shortlist, new games, a green suite
 
 Everything below is on `main` (since 2026-12-08 all work is committed on `main` and pushed after each verified
-commit) and live at **https://living-room-pc.pig.workers.dev**. The old `retro-learning` Worker is deleted (it
+commit) and live at **https://living-room-pc.birks.dev** (also https://living-room-pc.pig.workers.dev). The old `retro-learning` Worker is deleted (it
 answers 404).
 
 ### What changed
