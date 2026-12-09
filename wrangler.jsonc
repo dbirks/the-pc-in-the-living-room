@@ -1,0 +1,16 @@
+{
+  // Public deployment: one Worker serving dist/ plus the /api/ relay (worker/index.mjs).
+  // Deploy: pnpm build && node scripts/cf-prepare.mjs && pnpm exec wrangler deploy   (docs/adr/0026-cloudflare-worker.md)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "retro-learning",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    "directory": "./.cf-dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Every request goes through the Worker so every response gets the COOP/COEP/CSP set.
+    "run_worker_first": true
+  },
+  "observability": { "enabled": true }
+}

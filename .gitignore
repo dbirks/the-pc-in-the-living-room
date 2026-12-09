@@ -54,3 +54,7 @@ playwright-report/
 # contents stay ignored by `public/vendor/*` unless carved out one by one).
 !public/vendor/
 !public/vendor/doslib/
+
+# Cloudflare deploy staging (scripts/cf-prepare.mjs) and wrangler state
+.cf-dist/
+.wrangler/

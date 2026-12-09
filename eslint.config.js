@@ -22,6 +22,8 @@ export default defineConfig(
       'research/**',
       '**/dist/**',
       '**/.vendor/**',
+      '.cf-dist/**', // scripts/cf-prepare.mjs staging copy of dist/
+      '.wrangler/**',
     ],
   },
   js.configs.recommended,
