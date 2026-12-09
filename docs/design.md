@@ -135,10 +135,11 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
   3) "Add your first game" → Add Games.
 - **Admin nav** (left sidebar): Library · Add games · Saves & backups · Storage · Diagnostics · Settings · Lock.
 - **Library** (`/admin/library`): table of installed games: picture, name, status chip (Installing / Ready /
-  Needs attention), "Show to kids" switch (approval), Test play, ⋯ (verify files, repair/reinstall, remove).
+  Needs attention), "On the kids' shelf" switch (on by default after an install, design/handoff R0), Test play, ⋯ (verify files, repair/reinstall, remove).
 - **Add games** (`/admin/search`):
-  - *Recommended* tab: our curated recipes for the target games, each with edition, size, runtime, an honest
-    compatibility badge (e.g. "Tested: plays + saves" / "Starts, saving untested" / "Not working yet") and
+  - *Shortlist* tab (was "Recommended"; renamed 2026-12-09): our curated recipes in two groups, **Tested here**
+    (compat C5 or better: plays, and saving was checked) and **Worth a try** (starts here, less tested), each with
+    edition, size, runtime, an honest compatibility badge; test-only recipes are listed under Diagnostics instead, and
     an **Install** button that does every step automatically (download → check → set up).
   - *Search Archive.org* tab: search box, results with year/platform, open an item to pick files, Install with
     a chosen runtime template.
