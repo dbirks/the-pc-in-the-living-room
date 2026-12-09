@@ -44,6 +44,7 @@ import {
   switchOn,
   tapCanvas,
   unlockParent,
+  waitInstallDone,
   waitOfflineReady,
   zipEntries,
   zipFileBase64,
@@ -57,6 +58,9 @@ async function attachShotBuffer(testInfo: TestInfo, name: string, body: Buffer):
   await testInfo.attach(name, { path: file, contentType: 'image/png' }).catch(() => undefined);
 }
 
+/** A ceiling on screenshots: `page.screenshot()` has none of its own and waits forever on
+ *  a stalled software-GL frame (see `e2e/helpers.ts SHOT_TIMEOUT_MS`). */
+const SHOT_MS = 30_000;
 const IDENTIFIER = 'msdos_MICEMEN_shareware';
 const QUERY = `${IDENTIFIER} AND "Mice Men"`;
 /** `recipeIdForArchiveItem(IDENTIFIER)` — the gameId the app installs under. */
@@ -119,7 +123,7 @@ test.describe('Archive.org search → install → play → Home → Continue off
     if (marks.length > 0) measurements.push(`timings    ${timings().join('  ')}`);
     for (const [index, profile] of open.entries()) {
       if (failed) {
-        const shot = await profile.page.screenshot().catch(() => null);
+        const shot = await profile.page.screenshot({ timeout: SHOT_MS }).catch(() => null);
         if (shot !== null) {
           await testInfo.attach(`failed-screen-${index + 1}.png`, { body: shot, contentType: 'image/png' }).catch(() => undefined);
         }
@@ -183,7 +187,7 @@ test.describe('Archive.org search → install → play → Home → Continue off
     await page.waitForURL(`**/admin/install/${GAME}`, { timeout: 30_000 });
 
     // ------------------------------------------- 4. install progress → approve
-    await expect(page.getByTestId('install-state'), 'the install finished').toHaveText('done', { timeout: 600_000 });
+    await waitInstallDone(page, /mice\s*men/i, 600_000); // the done card of *this* game
     mark('install');
     await attachShot(page, testInfo, '04-install-done.png');
     await switchOn(page, 'install-approved'); // "Show to kids", right on the done card
@@ -380,7 +384,7 @@ async function playOneTurn(page: Page, testInfo: TestInfo, tag: string): Promise
   await page.waitForTimeout(2_000);
   if ((await waitBrightAndStill(page, 8)) === null) return dump(turn, testInfo, tag);
 
-  for (let round = 1; round <= 4; round += 1) {
+  for (let round = 1; round <= 6; round += 1) {
     turn.attempts = round;
     const calm = await calmPair(page);
     if (calm === null) continue; // the picture moves by itself: no key may be blamed for anything
@@ -389,10 +393,9 @@ async function playOneTurn(page: Page, testInfo: TestInfo, tag: string): Promise
     turn.idleDrift = calm.drift.pct;
     await tapCanvas(page);
     await page.keyboard.press('ArrowRight'); // pick a column
-    await page.waitForTimeout(700);
+    await waitSettled(page); // event-driven: measure the board once it has stopped answering
     await page.keyboard.press('ArrowDown'); // push it
-    await page.waitForTimeout(1_400);
-    const after = await gameAreaTightPng(page);
+    const after = await waitSettled(page);
     const moved = bandDiff(calm.atRest, after);
     turn.after = after;
     turn.movedPct = moved.pct;
@@ -440,15 +443,41 @@ async function waitBrightAndStill(page: Page, tries: number): Promise<Buffer | n
  * Two shots with no key between them — the control that makes the third one mean
  * something. Null while the picture keeps moving on its own, because then no
  * change after a key can be attributed to that key.
+ *
+ * Patient on purpose (four minutes, not three tries): under a full run the guest is
+ * sharing eight cores with three other browsers, and "the picture is at rest" is a
+ * fact to be waited for, not a coin toss to be sampled twice. `rests` counts how
+ * often it looked like an animation and settled; the assertion below the call still
+ * demands a drift under 1 % before any key is believed.
  */
 async function calmPair(page: Page): Promise<{ before: Buffer; atRest: Buffer; drift: BandDiff } | null> {
-  for (let i = 0; i < 3; i += 1) {
-    await page.waitForTimeout(2_000);
-    const before = await gameAreaTightPng(page);
-    await page.waitForTimeout(1_600);
+  const deadline = Date.now() + 240_000;
+  let before = await gameAreaTightPng(page);
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(1_200);
     const atRest = await gameAreaTightPng(page);
     const drift = bandDiff(before, atRest);
     if (drift.pct < 1) return { before, atRest, drift };
+    before = atRest; // the animation moved: the next pair brackets the *new* state
   }
   return null;
+}
+
+/**
+ * The picture has stopped changing (or `budgetMs` ran out): the settled frame the
+ * move is measured against. Mice Men repaints the column it is animating for a few
+ * hundred ms after a key, and on a loaded box `waitForTimeout(1_400)` was measured
+ * catching that animation half way through — a half-animated board is what made a
+ * full run report `no move` on a turn that had in fact happened.
+ */
+async function waitSettled(page: Page, budgetMs = 25_000): Promise<Buffer> {
+  const deadline = Date.now() + budgetMs;
+  let previous = await gameAreaTightPng(page);
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(800);
+    const shot = await gameAreaTightPng(page);
+    if (bandDiff(previous, shot).pct < 1) return shot;
+    previous = shot;
+  }
+  return previous;
 }

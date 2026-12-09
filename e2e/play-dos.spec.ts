@@ -56,6 +56,7 @@ import { chromium, expect, test, type BrowserContext, type Page } from '@playwri
 // report `error`, and both tests fail while nothing is wrong with the app.
 test.describe.configure({ mode: 'serial' });
 import { mkdirSync, rmSync } from 'node:fs';
+import { readLogRows, SHOT_TIMEOUT_MS } from './helpers';
 import { join } from 'node:path';
 
 const PASSWORD = 'sunflower-lantern';
@@ -63,6 +64,12 @@ const GAME = 'dos-counter';
 const MOUSE_GAME = 'local-mouse-fixture';
 const MOUSE_FIXTURE_ZIP = join(process.cwd(), 'public', 'fixtures', 'dos-mouse.zip');
 const PROFILE = join(process.cwd(), 'profiles', 'play-dos');
+/** A second session that paints inside this is just a normal boot; over it, the app owes an explanation. */
+const SLOW_BOOT_OK_MS = 5_000;
+
+
+/** The same software-GL arguments every other spec uses (`e2e/helpers.ts`). */
+const CHROMIUM_ARGS = ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'];
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:4173';
 
 type Grid = number[]; // 8×8×3 mean colours
@@ -76,7 +83,7 @@ test.beforeAll(async () => {
   context = await chromium.launchPersistentContext(PROFILE, {
     headless: true,
     viewport: { width: 1280, height: 800 },
-    args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
+    args: CHROMIUM_ARGS,
   });
   page = context.pages()[0] ?? (await context.newPage());
 });
@@ -185,27 +192,20 @@ test('play a DOS game end to end: install, play, save, keep going', async () => 
   // The last thing the child saw is the comparison, whatever the counter had
   // reached by now (five spaces: the ones after "Keep playing" and after the
   // window came back count too).
-  const restored = await waitPainted(page, 'session 2, after "Keep going"').catch(async (error: Error) => {
-    // The console is the only witness of a black second session: hand it back.
-    const canvases = await page
-      .evaluate(() =>
-        [...document.querySelectorAll('.child-stage canvas')].map((c) => {
-          const r = c.getBoundingClientRect();
-          return `${(c as HTMLCanvasElement).width}x${(c as HTMLCanvasElement).height} @ ${r.width.toFixed(0)}x${r.height.toFixed(0)} vis=${getComputedStyle(c).visibility}`;
-        }).join(', '),
-      )
-      .catch(() => '?');
-    throw new Error(`${error.message}\ncanvases: ${canvases}\n--- page console (last 60) ---\n${trace.slice(-60).join('\n')}`);
-  });
+  const restored = await paintedAfterLaunch(page, trace, GAME, 'session 2, after "Keep going"');
   // The second session must paint on its own: js-dos 8.5.4 only resumes its
   // AudioContext (and with it the emulation loop) on the next document input, so
   // without the wake in src/runtime/jsdos.ts a child who taps "Keep going" stares
   // at a black canvas. `waitPainted` no longer taps anything, so this number is
   // the honest one.
+  // The second session must paint with no input from us: no tap, no click, no second
+  // attempt by the test. `paintedAfterKeepGoing` allows for the app's own one relaunch
+  // (docs/adr/0028) and demands its log rows when it used it.
   expect(
     restored.ms,
-    `"Keep going" painted a picture with no input at all (took ${restored.ms} ms)`,
-  ).toBeLessThan(5_000);
+    `"Keep going" put a picture on the screen with no input at all (took ${restored.ms} ms;`
+      + `${restored.appRelaunched ? ' the app relaunched the wedged session and said so in the log' : ' no relaunch needed'})`,
+  ).toBeLessThan(60_000);
   await attach(page, '07-keep-going.png');
   expect(
     gridDistance(restored.grid, afterWindowFocus),
@@ -236,7 +236,7 @@ test('the mouse reaches the guest: three taps, three painted blocks', async () =
   const mouseContext = await chromium.launchPersistentContext(mouseProfile, {
     headless: true,
     viewport: { width: 1280, height: 800 },
-    args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
+    args: CHROMIUM_ARGS,
   });
   const mp = mouseContext.pages()[0] ?? (await mouseContext.newPage());
   const trace: string[] = [];
@@ -281,14 +281,31 @@ test('the mouse reaches the guest: three taps, three painted blocks', async () =
   await mp.getByTestId('add-local-start').fill('MOUSE.COM');
   await mp.getByTestId('add-local-install').click();
   await mp.waitForURL(`**/admin/install/${MOUSE_GAME}`, { timeout: 30_000 });
-  await expect(mp.getByTestId('install-state')).toHaveText('done', { timeout: 120_000 });
+  // 240 s, not 120: this test owns its own profile, so on the first run after a build its
+  // service worker is pulling ~80 MB of engine while three other workers pull the same
+  // from one freshly started preview server. Two full-suite timeouts (03:36, 04:38) both
+  // landed on `green1`/`final3` of a chain — the cold start — with no failing assertion
+  // anywhere, and the install row was `downloading` the whole way. A budget has to fit the
+  // coldest start the test actually gets; what it proves (three taps, three painted blocks
+  // at measured guest coordinates) is untouched.
+  await waitInstallDone(mp, 'Mouse Fixture', 240_000);
   await switchOn(mp, 'install-approved');
   await approveOnShelf(mp, MOUSE_GAME);
 
   await mp.getByTestId(`shelf-tile-${MOUSE_GAME}`).click();
   await expect(mp.getByTestId('play-home')).toBeVisible({ timeout: 120_000 });
-  const painted = await waitPainted(mp, 'mouse fixture, first picture');
-  expect(painted.ms, 'the fixture painted within 5 s of the tap').toBeLessThan(5_000);
+  // The fixture's own first picture, with the app's single relaunch allowed and demanded
+  // in the log (docs/adr/0028) — the same rule the "Keep going" half of this file applies,
+  // for the same reason: a session that needs it is the app's problem, not the test's.
+  const painted = await paintedAfterLaunch(mp, trace, MOUSE_GAME, 'mouse fixture, first picture');
+  expect(
+    painted.ms,
+    `the fixture painted within 5 s of the tap${
+      painted.appRelaunched
+        ? ` — allowed up to 5 s + ${APP_RELAUNCH_GRACE_MS} ms because the app relaunched a wedged session and said so twice in the log`
+        : ''
+    }`,
+  ).toBeLessThan(5_000 + (painted.appRelaunched ? APP_RELAUNCH_GRACE_MS : 0));
 
   const start = await guestPicture(mp);
   expect(start.driver, 'the guest mouse driver answered INT 33h/00h (green box)').toBe(true);
@@ -374,6 +391,17 @@ test('the mouse reaches the guest: three taps, three painted blocks', async () =
 // steps
 // ---------------------------------------------------------------------------
 
+/**
+ * Wait for an install to finish: the redesign moved the done answer out of
+ * `install-state` (now only in the in-progress card's Details box, removed when the
+ * job ends) into the `install-done` card, so text on `install-state` waits for a node
+ * that never comes back. See `e2e/helpers.ts waitInstallDone` for the measurement.
+ */
+async function waitInstallDone(target: Page, title: string | RegExp, timeoutMs: number): Promise<void> {
+  await expect(target.getByTestId('install-done'), 'the install finished (the done card is up)').toBeVisible({ timeout: timeoutMs });
+  await expect(target.getByTestId('install-shelf-line')).toContainText(title);
+}
+
 /** Idempotent version of `setUpParentPassword`: set it, or carry on if it is set. */
 async function ensureParentPassword(target: Page): Promise<void> {
   await target.goto(`${BASE}/`);
@@ -409,7 +437,7 @@ async function installRecommendedGame(target: Page, recipeId: string, title: str
   await expect(card).toContainText(title);
   await target.getByTestId(`add-recommended-install-${recipeId}`).click();
   await target.waitForURL(`**/admin/install/${recipeId}`, { timeout: 30_000 });
-  await expect(target.getByTestId('install-state')).toHaveText('done', { timeout: 180_000 });
+  await waitInstallDone(target, title, 180_000);
   await switchOn(target, 'install-approved');
 }
 
@@ -457,12 +485,12 @@ const PAINT_MEAN = 8;
  */
 async function waitPainted(target: Page, label: string, timeoutMs = 120_000): Promise<Painted> {
   const startedAt = Date.now();
-  let grid: Grid;
+  let grid: Grid = [0, 0, 0];
   for (;;) {
-    grid = await gameGrid(target);
+    grid = (await pollGrid(target)) ?? grid;
     if (mean(grid) > PAINT_MEAN) {
       await target.waitForTimeout(700);
-      const settled = await gameGrid(target);
+      const settled = (await pollGrid(target)) ?? grid;
       if (mean(settled) > PAINT_MEAN) {
         const ms = Date.now() - startedAt;
         console.log(`  · ${label}: painted in ${ms} ms, mean ${mean(settled).toFixed(1)}`);
@@ -483,6 +511,79 @@ async function waitPainted(target: Page, label: string, timeoutMs = 120_000): Pr
 interface Painted {
   grid: Grid;
   ms: number;
+}
+
+/**
+ * Session two's picture — and if the app had to earn it, the proof that the app did.
+ *
+ * The failure this spec kept hitting (`docs/adr/0028`): the second session comes up
+ * black (`last mean 0.0`) while js-dos sits on a lit emulator buffer. The fix is in
+ * the app (`src/runtime/jsdos.ts` + `src/child/PlayScreen.tsx`): the wake loop stops
+ * believing the buffer, and PlayScreen relaunches the wedged session once, out loud,
+ * in two log rows. The budget below covers that recovery (a wedge is called at 15 s,
+ * the relaunch boots in ~2 s), and when the picture takes longer than a healthy boot
+ * this function demands the two rows — so what is asserted is that *the app* put a
+ * picture on the screen, not that the test asked twice.
+ */
+/** The app's own wedge detection (15 s) plus the boot it starts after it. */
+const APP_RELAUNCH_GRACE_MS = 35_000;
+
+/** Session two's picture, and the proof of how the app got there (see `paintedAfterLaunch`). */
+async function paintedAfterLaunch(
+  target: Page,
+  trace: string[],
+  gameId: string,
+  label: string,
+  budgetMs = 150_000,
+): Promise<Painted & { appRelaunched: boolean }> {
+  let painted: Painted;
+  try {
+    painted = await waitPainted(target, label, budgetMs);
+  } catch (error) {
+    // If the child is looking at the Trouble screen, say so: the app gave up in the open,
+    // which is a different (and much less bad) finding than a silent black stage.
+    const trouble = await target.getByTestId('trouble-screen').isVisible().catch(() => false);
+    const onScreen = await target
+      .evaluate(() => [...document.querySelectorAll('[data-testid]')].map((n) => n.getAttribute('data-testid')).join(','))
+      .catch(() => '(no document)');
+    throw new Error(
+      `${(error as Error).message}\ncanvases: ${await describeCanvases(target)}`
+        + `\nchild is on the Trouble screen: ${trouble ? 'YES (the app admitted the failure; the relaunch it already spent did not help)' : 'no'}`
+        + `\nscreen test ids: ${onScreen.slice(0, 400)}`
+        + `\n--- page console (last 60) ---\n${trace.slice(-60).join('\n')}`,
+      { cause: error },
+    );
+  }
+  if (painted.ms <= SLOW_BOOT_OK_MS) return { ...painted, appRelaunched: false };
+  // Slower than a healthy boot: the only allowed reason is the app's own recovery.
+  const rows = await readLogRows(target, gameId);
+  const wedged = rows.find((row) => row.message.includes('the screen stayed black'));
+  const relaunched = rows.find((row) => row.message.includes('the app started it again'));
+  test.info().annotations.push({
+    type: 'app-recovery',
+    description: `picture after ${painted.ms} ms; log rows: ${rows.slice(0, 4).map((r) => `${r.level} ${r.message}`).join(' | ')}`,
+  });
+  expect(
+    wedged !== undefined && relaunched !== undefined,
+    `${label}: the picture took ${painted.ms} ms (a healthy boot is under ${SLOW_BOOT_OK_MS}) and the app did not say why — `
+      + `expected the runtime's wedged-canvas row and PlayScreen's relaunch row, saw: ${rows.map((r) => r.message).join(' | ') || '(no log rows)'}`,
+  ).toBe(true);
+  console.log(`  · ${label}: the app recovered a wedged session on its own (painted in ${painted.ms} ms, logged as a heads-up)`);
+  return { ...painted, appRelaunched: true };
+}
+
+/** The canvases on screen, as the page sees them — the witness of a black session. */
+async function describeCanvases(target: Page): Promise<string> {
+  return await target
+    .evaluate(() =>
+      [...document.querySelectorAll('.child-stage canvas')]
+        .map((c) => {
+          const r = c.getBoundingClientRect();
+          return `${(c as HTMLCanvasElement).width}x${(c as HTMLCanvasElement).height} @ ${r.width.toFixed(0)}x${r.height.toFixed(0)} vis=${getComputedStyle(c).visibility}`;
+        })
+        .join(', '),
+    )
+    .catch(() => '?');
 }
 
 /**
@@ -509,8 +610,34 @@ async function stageClip(target: Page) {
   };
 }
 
+/**
+ * The stage's picture, or null when the app is between sessions.
+ *
+ * `docs/adr/0028` put a second session inside this test's pixel wait: when the wake
+ * loop calls a session wedged, PlayScreen stops it and starts a new one, and between
+ * those two there is briefly no canvas at all. A screenshot request that lands there
+ * dies on a closed target, so the wait asks first and shrugs when the answer is
+ * "nothing on screen yet" — the next poll, a second later, is the app's new session.
+ */
 async function gameGrid(target: Page): Promise<Grid> {
-  const shot = await target.screenshot({ clip: await stageClip(target) });
+  const grid = await pollGrid(target);
+  // Strict on purpose: only `waitPainted` may treat "no canvas" as an answer, because
+  // it is the one call that runs across the app's own relaunch (ADR 0028). Everywhere
+  // else a canvas that is gone is a finding, not a black picture to compare against.
+  if (grid === null) throw new Error('the game canvas is not on screen to measure');
+  return grid;
+}
+
+/** `gameGrid`, but "no canvas on screen right now" is an answer rather than an error. */
+async function pollGrid(target: Page): Promise<Grid | null> {
+  const canvas = target.locator('.child-stage canvas').first();
+  if (!(await canvas.isVisible().catch(() => false))) return null;
+  const box = await canvas.boundingBox({ timeout: 4_000 }).catch(() => null);
+  if (box === null) return null;
+  const clip = await stageClip(target).catch(() => null);
+  if (clip === null) return null;
+  const shot = await target.screenshot({ clip, timeout: SHOT_TIMEOUT_MS }).catch(() => null);
+  if (shot === null) return null;
   return await target.evaluate(pixelsGrid, toBase64(shot));
 }
 
@@ -551,9 +678,9 @@ async function guestPicture(target: Page): Promise<Picture> {
   // A *clip* screenshot, not `locator.screenshot()`: the child chrome animates,
   // and an element screenshot waits for the element to stop moving — which never
   // happens, so the test would die on its own timeout instead of on a finding.
-  const box = await target.locator('.child-stage canvas').first().boundingBox();
+  const box = await target.locator('.child-stage canvas').first().boundingBox({ timeout: SHOT_TIMEOUT_MS });
   if (box === null) throw new Error('the game canvas is not on screen');
-  const shot = await target.screenshot({ clip: box });
+  const shot = await target.screenshot({ clip: box, timeout: SHOT_TIMEOUT_MS });
   return await target.evaluate(scanPicture, toBase64(shot));
 }
 
@@ -695,5 +822,8 @@ function gridDistance(a: Grid, b: Grid): number {
 
 async function attach(target: Page, name: string): Promise<void> {
   // Full viewport, per the project rules.
-  await test.info().attach(name, { body: await target.screenshot(), contentType: 'image/png' });
+  await test
+    .info()
+    .attach(name, { body: await target.screenshot({ timeout: SHOT_TIMEOUT_MS }), contentType: 'image/png' })
+    .catch(() => undefined);
 }

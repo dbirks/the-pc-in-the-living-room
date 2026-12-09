@@ -51,7 +51,7 @@ import { expect, test, type BrowserContext, type CDPSession, type Page } from '@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { join } from 'node:path';
-import { BASE, approveGame, openProfile, setUpParentPassword, switchOn, unlockParent, type Profile } from './helpers';
+import { BASE, approveGame, openProfile, setUpParentPassword, SHOT_TIMEOUT_MS, switchOn, unlockParent, waitInstallDone, type Profile } from './helpers';
 
 const GAME = 'dos-counter';
 const PROFILE_BASE = join(process.cwd(), 'profiles', 'child-resilience');
@@ -130,6 +130,16 @@ test('a game whose engine bytes do not arrive goes to Trouble, and Home gets out
 
   await test.step('the engine wasm cannot be fetched', async () => {
     await setWatchdogHook(page, WATCHDOG);
+    // Wait for the cache to actually hold the engine before sabotaging it. The install
+    // has finished, but the worker's precache is its own async business, and on the first
+    // run after a build — four workers pulling a ~100 MB precache out of one preview
+    // server at once — it was measured *not* there yet when this was a single look
+    // (`e2e-runs/final2.log`: "the engine was cached at all"). Asserting the precondition
+    // by waiting for it is both honest and the stronger check: the fault is only real if
+    // there were cached bytes to lose.
+    await expect
+      .poll(() => engineCacheCount(page), { timeout: 180_000, message: 'the service worker cached the emulator binary we are about to take away' })
+      .toBeGreaterThan(0);
     expect((await purgeEngineCache(page)).found, 'the engine was cached at all (a fresh install precaches it)')
       .toBeGreaterThan(0);
     await cdp.send('Network.clearBrowserCache');
@@ -305,13 +315,15 @@ async function installRecommendedGame(target: Page, recipeId: string, title: str
   await expect(card).toContainText(title);
   await target.getByTestId(`add-recommended-install-${recipeId}`).click();
   await target.waitForURL(`**/admin/install/${recipeId}`, { timeout: 30_000 });
-  await expect(target.getByTestId('install-state')).toHaveText('done', { timeout: 240_000 });
+  await waitInstallDone(target, title, 240_000);
   await switchOn(target, 'install-approved');
 }
 
 /** One pixel of the page, as the compositor drew it. */
 async function pixelAt(target: Page, x: number, y: number): Promise<number[]> {
-  const png = PNG.sync.read(await target.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } }));
+  const png = PNG.sync.read(
+    await target.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 }, timeout: SHOT_TIMEOUT_MS }),
+  );
   return [png.data[0]!, png.data[1]!, png.data[2]!];
 }
 
@@ -334,6 +346,21 @@ async function setWatchdogHook(target: Page, value: { startMs: number; silenceMs
   await target.evaluate((hook) => {
     Object.defineProperty(window, '__RL_WATCHDOG_MS', { value: hook, configurable: true, writable: true });
   }, value);
+}
+
+/** How many cached copies of the engine the worker holds right now (read-only: no deleting). */
+async function engineCacheCount(target: Page): Promise<number> {
+  return await target.evaluate(async () => {
+    const wanted = ['/vendor/js-dos/emulators/wdosbox.wasm', '/vendor/js-dos/emulators/wdosbox.js'];
+    let found = 0;
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) {
+        if (wanted.some((path) => request.url.includes(path))) found += 1;
+      }
+    }
+    return found;
+  }).catch(() => 0);
 }
 
 /**
@@ -414,7 +441,7 @@ async function readLogRows(
  * docs/screenshots/walk/after/, where the design walk keeps its evidence.
  */
 async function shot(target: Page, name: string, toWalk = false): Promise<void> {
-  const body = await target.screenshot();
+  const body = await target.screenshot({ timeout: SHOT_TIMEOUT_MS });
   await test.info().attach(name, { body, contentType: 'image/png' });
   if (toWalk) {
     mkdirSync(SHOTS, { recursive: true });

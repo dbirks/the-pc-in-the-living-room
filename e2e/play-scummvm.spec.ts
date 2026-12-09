@@ -72,6 +72,9 @@ test.afterAll(async () => {
   await context?.close();
 });
 
+/** A ceiling on screenshots: `page.screenshot()` waits forever on a stalled GL frame. */
+const SHOT_TIMEOUT_MS = 30_000;
+
 test('the Putt-Putt demo installs, plays, animates and pauses', async () => {
   test.setTimeout(INSTALL_TIMEOUT_MS + BOOT_TIMEOUT_MS + 180_000);
   await test.step('parent setup', () => setUpParent(page));
@@ -87,13 +90,13 @@ test('the Putt-Putt demo installs, plays, animates and pauses', async () => {
     const box = await page.locator('iframe.runtime-scummvm').boundingBox();
     expect(box, 'the game fills the stage').not.toBeNull();
     const area = box ?? { x: 0, y: 0, width: 800, height: 600 };
-    const before = await page.screenshot();
+    const before = await page.screenshot({ timeout: SHOT_TIMEOUT_MS });
     for (const [fx, fy] of [[0.5, 0.55], [0.3, 0.4], [0.7, 0.62], [0.5, 0.5], [0.45, 0.75]] as const) {
       await page.mouse.click(area.x + area.width * fx, area.y + area.height * fy);
       await page.waitForTimeout(900);
     }
     await page.waitForTimeout(1500);
-    const changed = await pixelChange(page, before, await page.screenshot());
+    const changed = await pixelChange(page, before, await page.screenshot({ timeout: SHOT_TIMEOUT_MS }));
     expect(changed, 'more than 5 % of the pixels changed while the game was played').toBeGreaterThan(0.05);
   });
 

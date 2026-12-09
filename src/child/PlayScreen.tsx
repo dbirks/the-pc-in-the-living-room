@@ -173,6 +173,20 @@ export interface PlayScreenProps {
  * starts in a page no earlier emulator has touched. Under jsdom (unit tests)
  * there is no navigation, so the router is used there.
  */
+/**
+ * The runtime's "my emulator is up and the child's canvas is black" signal, read off
+ * the error rather than imported: `src/runtime/jsdos.ts` is a lazily loaded module
+ * (docs/ARCHITECTURE.md "Runtime interface") and this screen must not pull it in at
+ * module scope for every engine. See `PictureNeverReachedScreenError` and docs/adr/0028.
+ */
+function pictureNeverReachedScreen(err: unknown): boolean {
+  return (
+    typeof err === 'object'
+    && err !== null
+    && (err as { pictureNeverReachedScreen?: unknown }).pictureNeverReachedScreen === true
+  );
+}
+
 function leaveToShelf(navigate: (to: string) => void): void {
   if (typeof navigator !== 'undefined' && navigator.userAgent.includes('jsdom')) {
     navigate('/');
@@ -223,6 +237,16 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   const runningRef = useRef<RunningGame | null>(null);
   const releaseLockRef = useRef<(() => void) | null>(null);
   const launchedRef = useRef(false);
+  /**
+   * One app-owned relaunch per game the child asked for, spent on a session whose
+   * emulator came up and whose canvas stayed black (docs/adr/0028). A black stage is
+   * not a thing a seven-year-old can act on, and a second session in a clean host
+   * paints (measured: 4 of 4 after the first stayed black), so the app retries the
+   * start it already knows how to do — once — and only then admits it needs a grown-up.
+   */
+  const wedgedRelaunchRef = useRef(false);
+  /** `launch` through a ref, so its own `onTrouble` can call it again. */
+  const launchRef = useRef<((container: HTMLElement, row: GameRecord, restore: SaveRecord | undefined) => Promise<void>) | null>(null);
   const goingHomeRef = useRef(false);
   const failedRef = useRef(false);
   const mountedRef = useRef(true);
@@ -441,6 +465,38 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
             if (mountedRef.current) setProgress(lastProgress);
           },
           onTrouble: (err) => {
+            // The emulator is up and the screen is black: the runtime says so with
+            // `PictureNeverReachedScreenError`, and this is where the child's second
+            // chance lives. One relaunch, out loud in the parent's log; a second wedged
+            // session lands on Trouble like any other failure.
+            // Only relaunch the session the child is actually looking at. This error
+            // arrives from the runtime's background wake loop, which can report a wedge
+            // seconds after the child left (Home, the shelf, an unmount) — relaunching
+            // then would start a game behind their back and hold the runtime Web Lock
+            // from under the next tile they tap.
+            if (
+              pictureNeverReachedScreen(err)
+              && !wedgedRelaunchRef.current
+              && !goingHomeRef.current
+              && mountedRef.current
+              && phaseRef.current === 'playing'
+            ) {
+              wedgedRelaunchRef.current = true;
+              void (async (): Promise<void> => {
+                await logEvent('warn', 'Play: the game came up black, so the app started it again', {
+                  gameId,
+                  detail: `${describe(err)} — one relaunch, no child action needed`,
+                });
+                await stopAndRelease();
+                if (!mountedRef.current || goingHomeRef.current) return;
+                container.replaceChildren();
+                setProgress(null);
+                setSlow(false);
+                goPhase('loading');
+                await launchRef.current?.(container, row, restore);
+              })();
+              return;
+            }
             void failToStart('The game stopped working', err);
           },
         });
@@ -482,8 +538,13 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
         await failToStart('The game could not start', err);
       }
     },
-    [clearLoadingTimers, failToStart, focusGame, gameId, goPhase, holdCover],
+    [clearLoadingTimers, failToStart, focusGame, gameId, goPhase, holdCover, stopAndRelease],
   );
+  // Published through an effect, not during render (react-hooks/refs): the wake
+  // loop's relaunch calls the *current* launch, whatever closure it was built from.
+  useEffect(() => {
+    launchRef.current = launch;
+  }, [launch]);
 
   // -------------------------------------------------------------------------
   // boot: read the game record, then Get Ready or straight into loading
@@ -546,6 +607,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     const container = containerRef.current;
     if (container === null) return;
     launchedRef.current = true;
+    wedgedRelaunchRef.current = false; // a fresh ask from the child gets its own single retry
     void launch(container, gameRef.current, restoreRef.current);
   }, [launchNonce, phase, launch]);
 
@@ -803,6 +865,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
 
   const goReady = (restore: SaveRecord | undefined) => {
     restoreRef.current = restore;
+    wedgedRelaunchRef.current = false; // "Keep going"/"Start over" is a fresh ask
     goPhase('loading');
     setLaunchNonce((n) => n + 1);
   };

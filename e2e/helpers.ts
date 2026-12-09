@@ -127,9 +127,18 @@ export async function stopTracing(
  * the pictures on disk (test-results/<test>/) for whoever has to read a failure
  * the next morning, not only inside the HTML report.
  */
+/**
+ * A ceiling on every screenshot in the suite. `page.screenshot()` has no timeout of its
+ * own, and a stalled software-GL frame then waits forever: two full-suite runs died with
+ * the whole test budget gone and no failing assertion at all (`e2e-runs/final3.log`,
+ * `green1.log` — 7.0 m and 10.0 m timeouts on `play-dos.spec.ts`). A stalled renderer
+ * should report itself as one, not swallow the run.
+ */
+export const SHOT_TIMEOUT_MS = 30_000;
+
 export async function attachShot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   const file = testInfo.outputPath(name);
-  await page.screenshot({ path: file });
+  await page.screenshot({ path: file, timeout: SHOT_TIMEOUT_MS });
   await testInfo.attach(name, { path: file, contentType: 'image/png' });
 }
 
@@ -174,6 +183,27 @@ export async function unlockParent(page: Page): Promise<void> {
   await page.getByTestId('login-password').fill(PASSWORD);
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('admin-screen')).toBeVisible({ timeout: 30_000 });
+}
+
+/**
+ * Wait for an install job to finish, and prove the answer is about *this* game.
+ *
+ * Why not `expect(getByTestId('install-state')).toHaveText('done')` any more: the
+ * parent-area redesign (`design/handoff/README.md` §03 "Installing / done") moved
+ * `install-state` into the in-progress card's Details box and replaced the done
+ * line with a done card, so the span is **removed** when the job completes. Measured
+ * with a probe against this build: `downloading` at +2.3 s, the span gone at +32.7 s
+ * with the page reading "Ready!" — an assertion on its text then waits forever for a
+ * node that will never come back (that one selector failed four specs at once in a
+ * full run, while the installs themselves finished in half a minute).
+ *
+ * `install-done` is the card `src/admin/InstallProgress.tsx` renders exactly when the
+ * row's state is `done` (its `const done = state === 'done' || …`), so this proves the
+ * same fact the old text proved — and the title check proves it is our game's card.
+ */
+export async function waitInstallDone(page: Page, title: string | RegExp, timeoutMs = 300_000): Promise<void> {
+  await expect(page.getByTestId('install-done'), 'the install finished (the done card is up)').toBeVisible({ timeout: timeoutMs });
+  await expect(page.getByTestId('install-shelf-line')).toContainText(title);
 }
 
 /** The Library "Show to kids" switch is a Dexie-backed controlled input. */
@@ -406,6 +436,34 @@ export async function readSaveRows(page: Page, gameId: string): Promise<SaveRow[
   }, gameId).catch(() => []);
 }
 
+/** Rows of `db.logs` for one game, newest first: what the parent's Diagnostics screen shows. */
+export async function readLogRows(
+  page: Page,
+  gameId: string,
+): Promise<Array<{ message: string; detail: unknown; level: string; at: number }>> {
+  return await page.evaluate(async (game) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('retro-learning');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error ?? new Error('cannot open retro-learning'));
+    });
+    try {
+      const rows = await new Promise<Array<Record<string, unknown>>>((resolve, reject) => {
+        const store = database.transaction('logs', 'readonly').objectStore('logs');
+        const request = store.getAll();
+        request.onsuccess = () => resolve(request.result as Array<Record<string, unknown>>);
+        request.onerror = () => reject(request.error ?? new Error('cannot read logs'));
+      });
+      return rows
+        .filter((row) => row['gameId'] === game)
+        .sort((a, b) => Number(b['at']) - Number(a['at']))
+        .map((row) => ({ message: String(row['message']), detail: row['detail'], level: String(row['level']), at: Number(row['at']) }));
+    } finally {
+      database.close();
+    }
+  }, gameId).catch(() => []);
+}
+
 // ---------------------------------------------------------------------------
 // pixels — "canvas exists" is not "the game ran"
 // ---------------------------------------------------------------------------
@@ -434,7 +492,7 @@ export async function gameClip(page: Page): Promise<{ x: number; y: number; widt
 
 /** PNG bytes of the tight game area. */
 export async function gameAreaTightPng(page: Page): Promise<Buffer> {
-  return await page.screenshot({ clip: await gameClip(page) });
+  return await page.screenshot({ clip: await gameClip(page), timeout: SHOT_TIMEOUT_MS });
 }
 
 /** Clip of the game area, inside the letterbox and clear of the Home button. */
@@ -451,7 +509,7 @@ export async function stageClip(page: Page): Promise<{ x: number; y: number; wid
 
 /** PNG bytes of the game area (full colour, for the pngjs diff). */
 export async function gameAreaPng(page: Page): Promise<Buffer> {
-  return await page.screenshot({ clip: await stageClip(page) });
+  return await page.screenshot({ clip: await stageClip(page), timeout: SHOT_TIMEOUT_MS });
 }
 
 

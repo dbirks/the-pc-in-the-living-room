@@ -36,6 +36,7 @@ import type { LaunchConfig, SaveRecord } from '../lib/types';
 import { addSave, readSave } from '../lib/saves';
 import { logEvent } from '../lib/log';
 import { launchStepKeys, parseLaunchSteps, type JsdosLaunchStep } from './jsdos-builder';
+import { frameProofOf, installFrameProof } from './frame-proof';
 import { registerRuntime } from './index';
 import type { LaunchScriptOutcome, RunningGame, RunningLaunchScript, Runtime, StartOptions } from './types';
 
@@ -407,8 +408,73 @@ const WAKE_TIMES_MS = [250, 700, 1_500, 3_000, 6_000, 12_000, 30_000, 60_000];
 /** When `settle` wakes again after the first lit frame, in ms from that frame. */
 const SETTLE_WAKES_MS = [0, 400, 1_000, 2_000, 3_500];
 
-function wakeUntilPainted(wake: () => void, ci: CommandInterfaceLike, timeoutMs = 120_000): Promise<boolean> {
-  return wakeAt(wake, ci, Date.now() + timeoutMs, Date.now() + 20_000);
+/**
+ * How long a session may hold a lit emulator buffer without ever drawing to the
+ * canvas before the app calls it wedged and takes the child out of it (ADR 0028).
+ * Measured: a healthy session draws inside the first 3 s; every wedged session of
+ * 2026-12-09 was still at zero draws a minute in.
+ */
+export const WEDGE_AFTER_MS = 15_000;
+
+/**
+ * The wake loop's one decision, split out so a unit test can hold it (ADR 0028).
+ *
+ *  * `bufferLit` — what the emulator says it has ready.
+ *  * `draws`     — what the canvas in front of the child actually received.
+ *
+ * Only both together mean "the game is on screen". A lit buffer with no draws is the
+ * wedge (`'wedged'`), and it is *not* the same thing as a black picture with a live
+ * renderer (`'dark'`): Busytown inflates a 440 MB CD out of a 354 MB bundle and sits
+ * on a black screen for minutes (docs/adr/0017 measured ~150 s), and a game that is
+ * drawing a black boot screen is a game that may still arrive. Saying "wedged" about
+ * that would take a working game away from a child, so the two are kept apart and
+ * only the first gets the app's relaunch and the Trouble screen.
+ */
+export type WakeVerdict = 'waiting' | 'on-screen' | 'dark' | 'wedged';
+
+export function wakeDecision(input: {
+  bufferLit: boolean;
+  draws: number;
+  msSinceCiReady: number;
+  wedgeAfterMs: number;
+  budgetOver: boolean;
+}): WakeVerdict {
+  if (input.draws > 0 && input.bufferLit) return 'on-screen';
+  if (input.draws > 0) return input.budgetOver ? 'dark' : 'waiting';
+  if (input.msSinceCiReady >= input.wedgeAfterMs) return 'wedged';
+  if (input.budgetOver) return 'wedged'; // the budget ended and the canvas has never drawn at all
+  return 'waiting';
+}
+
+/**
+ * The emulator answered and holds a frame; the canvas in front of the child never
+ * received one (ADR 0028). A distinct error because the screen's answer is different
+ * from "the game did not start": this one is worth trying again, so PlayScreen
+ * relaunches the session once before it shows Trouble.
+ */
+export class PictureNeverReachedScreenError extends Error {
+  /** Marker PlayScreen matches on without importing this module. */
+  readonly pictureNeverReachedScreen = true;
+
+  constructor() {
+    super('the game was ready but the screen stayed black');
+    this.name = 'PictureNeverReachedScreenError';
+  }
+}
+
+/** The marker, read off an unknown error (PlayScreen may receive anything). */
+export function pictureNeverReachedScreen(err: unknown): boolean {
+  return (
+    typeof err === 'object'
+    && err !== null
+    && (err as { pictureNeverReachedScreen?: unknown }).pictureNeverReachedScreen === true
+  );
+}
+
+type WakeOutcome = WakeVerdict;
+
+function wakeUntilPainted(wake: () => void, ci: CommandInterfaceLike, host: HTMLElement, timeoutMs = 120_000): Promise<Exclude<WakeOutcome, 'waiting'>> {
+  return wakeAt(wake, ci, host, Date.now() + timeoutMs, Date.now() + 20_000);
 }
 
 /**
@@ -416,26 +482,77 @@ function wakeUntilPainted(wake: () => void, ci: CommandInterfaceLike, timeoutMs 
  * 20 s are when a healthy picture arrives, and the slow tail is there so a child
  * on a slow machine still gets a game instead of a black canvas.
  */
-async function wakeAt(wake: () => void, ci: CommandInterfaceLike, until: number, fastUntil: number): Promise<boolean> {
+async function wakeAt(
+  wake: () => void,
+  ci: CommandInterfaceLike,
+  host: HTMLElement,
+  until: number,
+  fastUntil: number,
+): Promise<Exclude<WakeOutcome, 'waiting'>> {
   // The first four scheduled wakes are unconditional (the 250 ms one is what makes
-  // js-dos re-measure its letterbox and start drawing). A frame sitting in the emulator's
-  // buffer is not a picture on the child's screen — the canvas is sized against
-  // its parent by js-dos (`rc`), and the re-measure only happens on the events we
-  // send — so stopping at the first buffer frame once left the DOM black forever.
+  // js-dos re-measure its letterbox and start drawing). Since ADR 0028 the loop asks the
+  // *screen* as well as the emulator: a frame sitting in the emulator's buffer is not a
+  // picture a child is looking at, and saying otherwise is what left a black stage up
+  // with the wake loop stopped.
   const startedAt = Date.now();
   for (let index = 0; index < WAKE_TIMES_MS.length; index += 1) {
     const waitMs = WAKE_TIMES_MS[index]! - (Date.now() - startedAt);
     if (waitMs > 0) await new Promise((resolve) => window.setTimeout(resolve, waitMs));
     wake();
-    if (index >= 3 && (await pictureIsLit(ci))) return settle(wake);
+    if (index >= 3) {
+      const verdict = await frameVerdict(wake, ci, host, startedAt, until);
+      if (verdict !== 'waiting') return verdict;
+    }
   }
   for (;;) {
-    if (await pictureIsLit(ci)) return settle(wake);
-    if (Date.now() > until) return false;
+    const verdict = await frameVerdict(wake, ci, host, startedAt, until);
+    if (verdict !== 'waiting') return verdict;
     wake();
     const pauseMs = Date.now() < fastUntil ? 1_000 : 5_000;
     await new Promise((resolve) => window.setTimeout(resolve, pauseMs));
   }
+}
+
+/** One round of the wake loop's question: the emulator's buffer and the child's screen. */
+async function frameVerdict(
+  wake: () => void,
+  ci: CommandInterfaceLike,
+  host: HTMLElement,
+  startedAt: number,
+  until: number,
+): Promise<WakeVerdict> {
+  const verdict = wakeDecision(await frameSignals(ci, host, startedAt, until));
+  // ADR 0014's settle tail stays, but it has to survive itself now: after the tail's
+  // wakes the picture must *still* be on the screen, or what we had was a frame in the
+  // emulator's buffer and nothing on the child's canvas.
+  if (verdict !== 'on-screen') return verdict;
+  await settle(wake, host);
+  return wakeDecision(await frameSignals(ci, host, startedAt, until, true));
+}
+
+/** The two signals `wakeDecision` works from, read once. */
+async function frameSignals(
+  ci: CommandInterfaceLike,
+  host: HTMLElement,
+  startedAt: number,
+  until: number,
+  budgetOver = false,
+): Promise<{ bufferLit: boolean; draws: number; msSinceCiReady: number; wedgeAfterMs: number; budgetOver: boolean }> {
+  const draws = frameProofOf(host);
+  return {
+    // Ask the emulator for a frame **only once the canvas has started drawing**. Ordering
+    // this the other way round (read the buffer, then look at the canvas) is what made the
+    // wedge worse instead of better: `ci.screenshot()` is a `readPixels`, the wedge *is* a
+    // stalled software-GL pipeline (`GPU stall due to ReadPixels` in the page console of
+    // every wedged session of 2026-12-09), and a wake loop that hammers readbacks at a
+    // stalled GPU once a second for two minutes is pouring on the fire. A session with no
+    // draws is decided on the clock; a session that has drawn is asked what it has.
+    bufferLit: draws > 0 && (await pictureIsLit(ci)),
+    draws: frameProofOf(host),
+    msSinceCiReady: Date.now() - startedAt,
+    wedgeAfterMs: WEDGE_AFTER_MS,
+    budgetOver: budgetOver || Date.now() > until,
+  };
 }
 
 /**
@@ -446,8 +563,9 @@ async function wakeAt(wake: () => void, ci: CommandInterfaceLike, until: number,
  * it exists: two wakes 400 ms apart still left it black in about half the runs on
  * a loaded machine (2026-12-08, swap full), so the tail now reaches 3.5 s.
  */
-async function settle(wake: () => void): Promise<true> {
+async function settle(wake: () => void, host: HTMLElement): Promise<boolean> {
   console.debug('js-dos: first lit frame, settling the picture');
+  const before = frameProofOf(host);
   let previous = 0;
   for (const atMs of SETTLE_WAKES_MS) {
     const pauseMs = atMs - previous;
@@ -455,7 +573,9 @@ async function settle(wake: () => void): Promise<true> {
     if (pauseMs > 0) await new Promise((resolve) => window.setTimeout(resolve, pauseMs));
     wake();
   }
-  return true;
+  // The settle tail exists to give js-dos the resize it needs to *show* a frame it holds;
+  // if it never drew during all of that, the picture is still only in the buffer.
+  return frameProofOf(host) > before || before > 0;
 }
 
 /** True once the emulator hands out a frame that is not black. */
@@ -1483,6 +1603,9 @@ async function start(options: StartOptions): Promise<RunningGame> {
   // js-dos needs in order to run the AudioContext it is about to build. Arm now so
   // the context we create inside this start() is resumed on the spot.
   armAudioContext();
+  // ADR 0028: count what the canvas receives, so the wake loop can tell a picture on the
+  // screen from a frame sitting in the emulator's buffer. Patched before `Dos()` exists.
+  installFrameProof();
 
   let settled = false;
   const forwardProgress = progressListener(url, onProgress ?? (() => undefined));
@@ -1676,7 +1799,9 @@ async function start(options: StartOptions): Promise<RunningGame> {
     });
   };
   let painted = false;
-  void wakeUntilPainted(wake, command).then((lit) => {
+  const startedAtMs = Date.now();
+  void wakeUntilPainted(wake, command, host).then((outcome) => {
+    const lit = outcome === 'on-screen';
     painted = lit;
     if (lit) {
       startLaunchSteps();
@@ -1689,10 +1814,19 @@ async function start(options: StartOptions): Promise<RunningGame> {
       revealPicture();
     }
     if (lit || running.halted) return;
-    void logEvent('warn', 'js-dos: the picture was still black after the wake', {
+    // Wedged: the emulator had a picture, the child's screen never got one. Say so in
+    // the parent's log, and hand the child the screen that has a way out — PlayScreen
+    // relaunches the session once for this error (ADR 0028) and shows Trouble if the
+    // second session is black too. A black stage with no Home is not an outcome.
+    void logEvent('warn', outcome === 'wedged'
+      ? 'js-dos: the emulator was ready and the screen stayed black'
+      : 'js-dos: the picture was still black after the wake', {
       gameId: game.id,
-      detail: 'still black after 2 min of waking',
+      detail: `${Math.round((Date.now() - startedAtMs) / 1000)} s of waking, ${frameProofOf(host)} draws on the canvas`
+        + (outcome === 'wedged' ? ' — wedged, the app will start the game again' : ' — the guest is drawing a black screen'),
     });
+    if (outcome === 'dark') return; // a live renderer holding a black screen: the child's own clocks decide
+    onTrouble?.(new PictureNeverReachedScreenError());
   });
   // The emulator thread can die mid-game (a wasm trap: `RuntimeError: unreachable`,
   // `null function`), measured on msb-ocean and math-blaster-6-9 under load. js-dos

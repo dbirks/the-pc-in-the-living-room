@@ -37,7 +37,9 @@ import {
   openProfile,
   resourceTransfers,
   setUpParentPassword,
+  SHOT_TIMEOUT_MS,
   tapCanvas,
+  waitInstallDone,
   type Profile,
 } from './helpers';
 
@@ -179,7 +181,7 @@ test('offline: cold boot, DOS fixture plays, ScummVM engine boots @network', asy
   await page.getByTestId(`shelf-tile-${SCS_GAME}`).click();
   await expect(page.getByTestId('play-home')).toBeVisible({ timeout: 300_000 });
   await attachShot(page, testInfo, '05-scummvm-offline-booted.png');
-  const frame = await page.screenshot();
+  const frame = await page.screenshot({ timeout: SHOT_TIMEOUT_MS });
   expect(frame.length, 'the offline ScummVM stage has pixels').toBeGreaterThan(1000);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('done-overlay')).toBeVisible({ timeout: 20_000 });
@@ -278,7 +280,7 @@ async function installRecipe(page: Page, recipeId: string, title: string): Promi
   await expect(card).toContainText(title);
   await page.getByTestId(`add-recommended-install-${recipeId}`).click();
   await page.waitForURL(`**/admin/install/${recipeId}`, { timeout: 30_000 });
-  await expect(page.getByTestId('install-state')).toHaveText('done', { timeout: INSTALL_TIMEOUT });
+  await waitInstallDone(page, title, INSTALL_TIMEOUT);
 }
 
 interface CacheState {
