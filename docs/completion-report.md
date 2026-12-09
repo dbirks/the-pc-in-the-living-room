@@ -78,15 +78,21 @@ These were run by hand with `pnpx @playwright/cli` against the production build:
 - **Two-tab install:** tab B made 0 download requests, and tab A's bar ran 60 → 78 → 85 → 92 → 98.
 
 Every grown-up screen was shot at 1366×900, 1024×768 and 600 px wide into `docs/screenshots/walk/final/`. The
-"before" shots are `design/handoff/before/`, and the target is `design/handoff/screens/`. **Screen by screen against `design/handoff/screens/`** (my 1366 shot beside the target, each pair looked at; the
-1024 and 600 shots were checked for the same layout reflowing). The data differs because the walk used a fresh
+"before" shots are `design/handoff/before/`, and the target is `design/handoff/screens/`. **Screen by screen against `design/handoff/screens/`** (my 1366 shot beside the target, each pair looked at;
+then every 1024 and 600 shot of `walk/final/` on contact sheets). At 1024 every screen keeps the 240px side menu
+and the 1366 layout with narrower cards. At 600 the menu stacks above the content with its links wrapping in
+three columns, as the handoff's layout note asks, and every screen goes to one column (Settings' three password
+fields wrap two plus one; Setup and the lock card fill the width). The seeded states the handoff's walk step asks
+for (installing, error with "Try again", save-point rows, the ⋯ menu, "Needs attention") are in the worker's walk,
+`docs/screenshots/walk/redesign/`, and were compared too: `03-installing-*`, `03-error-1366`, `06-saves-1366`,
+`01-library-menu-open-1366` match targets 03, 06 and 01. The data differs because the walk used a fresh
 profile with Word Rescue and Cosmo, not the mock's four games; layout, copy and controls are what was compared.
 
 | Target | Walk shot | Result |
 |---|---|---|
 | 01 Library | `01-library-*` | Matches: side menu, header with count and "+ Add games", cover cards, the "On the kids' shelf" switch, Test play and ⋯. The tray and card for an install in progress show only during an install, and the walk had none running then. |
 | 02 Archive.org search | `02-search-*`, `02-link-paste-download-1366` | Matches: tabs, search box with the link hint, result rows with real Archive covers, honest chips ("Tested here", "Can't install yet") and sizes. The side-by-side detail opens on click or a pasted link (the link-paste shot); the target shows it already open. |
-| 03 Installing and done | `03-done-*` | "When it's done" matches: cover, "Ready!", "… is on the kids' shelf.", Test play and Back to library, "Not for the kids yet? Take it off the shelf". "While it installs" was watched live in the two-tab check (bar, steps, Pause and Cancel) but not shot in this walk. |
+| 03 Installing and done | `03-done-*` | "When it's done" matches: cover, "Ready!", "… is on the kids' shelf.", Test play and Back to library, "Not for the kids yet? Take it off the shelf". "While it installs" was watched live in the two-tab check and is shot, seeded, as `walk/redesign/03-installing-*` (bar, steps, Pause, Cancel, Details), matching the target. |
 | 04 Recommended → Shortlist | `04-shortlist-*` | Matches the target's cards (cover, maker, year and platform, a tested chip, an honest line, Install with size). It goes beyond the target as the goal asked: the tab is "Shortlist" with "Tested here" and "Worth a try" headings. A cover can be blank for a moment while covers load a few at a time. |
 | 05 From this computer | `05-local-*` | Matches: dashed drop zone, Choose file…, Name on the kids' shelf, Program to start (DOS) with its hint, the sand note. Install stays disabled until a file is chosen, and the fields are narrower than the mock's full width. |
 | 06 Saves & backups | `06-saves-*` | Matches: backup bar (Download backup, Restore from a file…) and per-game cards with Delete saves. These games keep no saves of their own, so the walk shows "This game has no saves of its own. Nothing to back up." rather than save-point rows; the rows are covered by `tests/unit/admin-screens-678.test.tsx`. |
