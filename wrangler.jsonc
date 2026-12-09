@@ -12,5 +12,6 @@
     // Every request goes through the Worker so every response gets the COOP/COEP/CSP set.
     "run_worker_first": true
   },
-  "observability": { "enabled": true }
+  // Off: setup promises "nothing is sent to us", and request logs would record which games a home downloads.
+  "observability": { "enabled": false }
 }
