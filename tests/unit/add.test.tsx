@@ -11,7 +11,7 @@ import type { Recipe } from '../../src/catalog/types';
 import type { ArchiveItemMetadata, ArchiveSearchHit } from '../../src/lib/archive';
 import type { GameRecord, InstallFileRecord, InstallRecord } from '../../src/lib/types';
 import { clearAllTables, db } from '../../src/lib/db';
-import AddGames from '../../src/admin/AddGames';
+import AddGames, { publisherFromEdition } from '../../src/admin/AddGames';
 import InstallProgress from '../../src/admin/InstallProgress';
 
 const mockRecipes = vi.hoisted(() => [] as unknown[]);
@@ -37,7 +37,12 @@ vi.mock('../../src/catalog/recipes', () => ({
   recipes: mockRecipes,
   getRecipe: (id: string) => (mockRecipes as Recipe[]).find((r) => r.id === id),
 }));
-vi.mock('../../src/lib/archive', () => archive);
+// The network functions are fakes; the pure helpers (parseArchiveLink and friends) are
+// the real ones, because the Search tab calls them and the link-paste path is what they are.
+vi.mock('../../src/lib/archive', async () => {
+  const actual = await vi.importActual<typeof import('../../src/lib/archive')>('../../src/lib/archive');
+  return { ...actual, ...archive };
+});
 // The install row's `unverified` flags are read through the real helper; only the
 // pipeline functions are fakes here (installer.ts is exercised by its own tests).
 vi.mock('../../src/lib/installer', async () => {
@@ -84,6 +89,10 @@ const HIT: ArchiveSearchHit = {
   year: '1993',
   mediatype: 'software',
   downloads: 5_000,
+  creator: 'Novotrade',
+  publisher: 'Paramount Interactive',
+  itemSize: 371_500_000,
+  emulator: 'dosbox',
 };
 
 function game(overrides: Partial<GameRecord> & { id: string }): GameRecord {
@@ -157,7 +166,27 @@ describe('AddGames / Recommended', () => {
     for (const tab of ['recommended', 'search', 'local'] as const) {
       expect(screen.getByTestId(`add-tab-${tab}`)).toBeTruthy();
     }
-    expect(await screen.findByText('No recommended games yet.')).toBeTruthy();
+    // Screen 04 renames the curated tab; the test ids stay `add-tab-recommended`.
+    expect(screen.getByTestId('add-tab-recommended').textContent).toBe('Shortlist');
+    expect(screen.getByTestId('add-tab-search').textContent).toBe('Archive.org');
+    expect(await screen.findByText('No games on the shortlist yet.')).toBeTruthy();
+  });
+
+  it('puts C5+ recipes under “Tested here” and everything else under “Worth a try”', async () => {
+    mockRecipes.push(curatedRecipe());
+    mockRecipes.push(
+      curatedRecipe({ id: 'dk', title: 'DK: Great Race', compat: { level: 'C2', saves: 'unknown', summary: 'Boot only' } }),
+    );
+    // A pipeline check is not a game: it belongs to Diagnostics, never to the shortlist.
+    mockRecipes.push(curatedRecipe({ id: 'dos-counter', title: 'Counter Test', testOnly: true }));
+    renderAt('/admin/add');
+    const tested = await screen.findByTestId('add-shortlist-tested');
+    const tryIt = screen.getByTestId('add-shortlist-try');
+    expect(tested.textContent).toMatch(/^Tested herePlays, and saving was checked here\./);
+    expect(tryIt.textContent).toMatch(/^Worth a tryStarts here, but less tested\. It might need a grown-up\./);
+    expect(tested.querySelector('[data-testid="add-recommended-msb3"]')).not.toBeNull();
+    expect(tryIt.querySelector('[data-testid="add-recommended-dk"]')).not.toBeNull();
+    expect(screen.queryByTestId('add-recommended-dos-counter')).toBeNull();
   });
 
   it('renders a card per recipe with badge, size and an Install that navigates', async () => {
@@ -165,10 +194,11 @@ describe('AddGames / Recommended', () => {
     mockRecipes.push(curatedRecipe({ id: 'dk', title: 'DK: Great Race', compat: { level: 'C2', saves: 'unknown', summary: 'Boot only' } }));
     renderAt('/admin/add');
     const card = await screen.findByTestId('add-recommended-msb3');
-    expect(card.textContent).toMatch(/Tested: plays \+ saves/);
+    expect(card.textContent).toMatch(/✓ Tested: plays \+ saves/);
     expect(card.textContent).toMatch(/1994 · DOS/);
-    expect(card.textContent).toMatch(/600 MB/);
-    expect((await screen.findByTestId('add-recommended-dk')).textContent).toMatch(/Not tested yet/);
+    expect(card.textContent).toMatch(/Install · 600 MB/);
+    // C2 is not “tested”: the amber badge carries the group, the summary carries the truth.
+    expect((await screen.findByTestId('add-recommended-dk')).textContent).toMatch(/Worth a try/);
     fireEvent.click(screen.getByTestId('add-recommended-install-msb3'));
     await waitFor(() => expect(installer.startInstall).toHaveBeenCalledTimes(1));
     expect(installer.startInstall.mock.calls[0]?.[0]).toMatchObject({ id: 'msb3' });
@@ -218,16 +248,55 @@ describe('AddGames / Recommended', () => {
   });
 });
 
+describe('publisherFromEdition (the shortlist card’s “Publisher · year · platform” line)', () => {
+  /** The real edition lines in src/catalog/recipes.ts, so this fails if one is rewritten. */
+  const editions: Array<[string, string, number, string | null]> = [
+    ['putt', 'Putt-Putt Goes to the Moon (DOS, Humongous Entertainment 1993, Archive.org PUTTMOON-DOS)', 1993, 'Humongous Entertainment'],
+    ['busy', "Richard Scarry's Busytown v1.3 (Novotrade / Paramount Interactive 1993, DOS CD-ROM) — Archive.org msdos_Richard_Scarrys_Busytown_1993", 1993, 'Novotrade / Paramount Interactive'],
+    ['solar', 'The Magic School Bus Explores the Solar System (Scholastic / Microsoft Mean Street, 1994) — Windows 3.1 CD-ROM via Archive.org MSBSOLAR (data ISO)', 1994, 'Scholastic / Microsoft Mean Street'],
+    ['ocean', 'The Magic School Bus Explores the Ocean (Scholastic / Music Pen, 1995) — Windows 3.1 CD-ROM, data track via Archive.org TheMagicSchoolBusExploresTheOcean (v1.01)', 1995, 'Scholastic / Music Pen'],
+    ['dk', 'The Ultimate Human Body v1.0 (Dorling Kindersley Multimedia, 1994), Windows 3.1 edition, via Archive.org DKMMTUHB', 1994, 'Dorling Kindersley Multimedia'],
+    ['mb46', 'Math Blaster Ages 4-6 (Mindscape 1996, Windows 3.1 CD-ROM) — retail disc via Archive.org math-blaster-ages-4-6', 1996, 'Mindscape'],
+    // The 2001 sits outside the parentheses, so nothing is claimed rather than guessed.
+    ['mb69', 'Math Blaster Ages 6-9 — the 2001 Davidson re-master of Mega Math Blaster (1996), Windows 3.1 edition, via Archive.org Math_Blaster_Age6-9_-_Windows95_Eng', 2001, null],
+    ['local', 'From this computer (game.zip)', 1993, null],
+  ];
+  for (const [id, edition, year, want] of editions) {
+    it(`${id} → ${want ?? 'no publisher'}`, () => {
+      expect(publisherFromEdition(curatedRecipe({ id, edition, year }))).toBe(want);
+    });
+  }
+});
+
 describe('AddGames / Search Archive.org', () => {
-  it('searches and lists results', async () => {
+  it('searches and lists results with a badge and a size chip', async () => {
     renderAt('/admin/add');
     await switchToTab('search');
     fireEvent.change(screen.getByTestId('add-search-input'), { target: { value: 'busytown' } });
     fireEvent.click(screen.getByTestId('add-search-submit'));
     const row = await screen.findByTestId('add-search-result-msdos_Richard_Scarrys_Busytown_1993');
     expect(archive.searchArchive.mock.calls[0]?.[0]).toContain('busytown');
-    expect(row.textContent).toMatch(/1993/);
-    expect(row.textContent).toMatch(/software/);
+    // Screen 02: “year · creator · platform”, not the raw mediatype.
+    expect(row.textContent).toMatch(/1993 · Novotrade · DOS/);
+    expect(row.textContent).toMatch(/Installs automatically/);
+    expect(row.textContent).toMatch(/354 MB/);
+    expect(screen.getByTestId('add-search-results-count').textContent).toBe('1 game found · software only');
+  });
+
+  it('opens a pasted link straight away, with no search at all', async () => {
+    renderAt('/admin/add');
+    await switchToTab('search');
+    fireEvent.change(screen.getByTestId('add-search-input'), {
+      target: { value: 'https://archive.org/details/msdos_Richard_Scarrys_Busytown_1993' },
+    });
+    fireEvent.click(screen.getByTestId('add-search-submit'));
+    const detail = await screen.findByTestId('add-detail-msdos_Richard_Scarrys_Busytown_1993');
+    expect(detail.textContent).toMatch(/Richard Scarry's Busytown/);
+    expect(archive.searchArchive).not.toHaveBeenCalled();
+    expect(archive.getItemMetadata).toHaveBeenCalledWith('msdos_Richard_Scarrys_Busytown_1993');
+    // No results list, and nothing about “found”. The line under the box is a promise kept.
+    expect(screen.queryByTestId('add-search-results')).toBeNull();
+    expect(screen.queryByTestId('add-search-results-count')).toBeNull();
   });
 
   it('opens a detail panel that offers Install for emulated items', async () => {
@@ -238,8 +307,17 @@ describe('AddGames / Search Archive.org', () => {
     fireEvent.click(await screen.findByTestId('add-search-result-msdos_Richard_Scarrys_Busytown_1993'));
     const detail = await screen.findByTestId('add-detail-msdos_Richard_Scarrys_Busytown_1993');
     expect(detail.textContent).toMatch(/An adventure in Busytown/); // HTML stripped
-    expect(detail.textContent).toMatch(/Richard_Scarrys_Busytown_1993\.zip/);
     expect(detail.textContent).toMatch(/Ready to install \(Archive runs it in DOSBox\)/);
+    // Screen 02: the facts are on the card, the file list sits behind “Show files”.
+    expect(detail.textContent).toMatch(/Download/);
+    expect(detail.textContent).toMatch(/1\.5 MB · 2 files/);
+    expect(detail.textContent).not.toMatch(/Richard_Scarrys_Busytown_1993\.zip/);
+    fireEvent.click(screen.getByRole('button', { name: 'Show files' }));
+    expect(detail.textContent).toMatch(/Richard_Scarrys_Busytown_1993\.zip/);
+    expect(detail.textContent).toMatch(/It goes on the kids' shelf as soon as it's installed\./);
+    expect(screen.getByTestId('add-install-msdos_Richard_Scarrys_Busytown_1993').textContent).toMatch(
+      /^Install · 1\.4 MB$/,
+    );
     fireEvent.click(screen.getByTestId('add-install-msdos_Richard_Scarrys_Busytown_1993'));
     await waitFor(() => expect(installer.startInstall).toHaveBeenCalledTimes(1));
     expect(installer.startInstall.mock.calls[0]?.[0]).toMatchObject({ id: 'ia-msdos-richard-scarrys-busytown-1993' });
@@ -382,19 +460,21 @@ describe('InstallProgress', () => {
     renderAt('/admin/install/busy');
     expect(await screen.findByTestId('install-done')).toBeTruthy();
     expect(screen.getByTestId('admin-install').textContent).toMatch(/Ready!/);
-    // Row 28: the little checkbox is a button now — same test id, same code path,
-    // and it says "on the kids' shelf" once it has been pressed.
+    // Note 8/9: the shelf switch keeps the same test id and the same code path, but
+    // its label now says what pressing it does, and it is a role=switch (e2e helpers
+    // read it with isChecked()). This row was seeded unapproved, so the card says so.
     const approve = screen.getByTestId('install-approved');
     expect(approve.getAttribute('aria-checked')).toBe('false');
-    expect(approve.textContent).toBe('Show to kids');
+    expect(approve.textContent).toBe('Put it on the kids’ shelf');
+    expect(screen.getByTestId('install-shelf-line').textContent).toBe('busy is not on the kids’ shelf.');
     fireEvent.click(approve);
     await waitFor(async () => expect((await db.games.get('busy'))?.approved).toBe(true));
     // The db write lands before React re-renders from the live query: wait for the screen too.
     await waitFor(() => expect(screen.getByTestId('install-approved').getAttribute('aria-checked')).toBe('true'));
-    const on = screen.getByTestId('install-approved');
-    expect(on.textContent).toContain('the kids');
-    // …and the small Hide button takes it back off the shelf through the same path.
-    fireEvent.click(screen.getByTestId('install-approved-hide'));
+    expect(screen.getByTestId('install-approved').textContent).toBe('Take it off the shelf');
+    expect(screen.getByTestId('install-shelf-line').textContent).toBe('busy is on the kids’ shelf.');
+    // …and pressing the same switch again takes it back off the shelf.
+    fireEvent.click(screen.getByTestId('install-approved'));
     await waitFor(async () => expect((await db.games.get('busy'))?.approved).toBe(false));
     fireEvent.click(screen.getByTestId('test-play-link'));
     await waitFor(() => expect(screen.getByTestId('stub-play')).toBeTruthy());

@@ -1,204 +1,547 @@
 /*
- * Add games + Install progress. Same plain parent-side language as admin.css
- * (white surface, small type, dense rows); these classes only cover the bits
- * Library.tsx has no equivalent of: tabs, cards, badges, the file table and
- * the step list. Progress bars reuse .admin__bar / .admin__bar-fill.
+ * Add games (design/handoff/README.md screens 02, 04, 05 — look "A · Toy box") plus the
+ * classes InstallProgress.tsx shares with this file (the bottom block: steps, file rows,
+ * the Done card). Colours come only from the --pa-* tokens in admin.css; buttons are flat
+ * (note 13), cards carry the soft shadow. Class names are prefixed `add__`.
  */
+
+.add {
+  font-family: var(--pa-font);
+  color: var(--pa-ink);
+}
+
+.add :focus-visible {
+  outline: 3px solid var(--pa-blue);
+  outline-offset: 2px;
+}
+
+/* ---------- tabs (pills) ---------- */
 
 .add__tabs {
   display: flex;
-  gap: 4px;
-  border-bottom: 1px solid #e5e7eb;
-  margin: 0 0 20px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 24px;
 }
 
-/* `.admin button` in admin.css wins over single-class selectors, so the tab
-   and result-button overrides below need the `.admin` prefix too. */
-
+/* The `.admin button` rules in admin.css weigh (0,3,1) on hover, so component
+   rules here carry the same `.admin` prefix rather than losing to them. */
 .admin .add__tab {
-  border: 1px solid transparent;
-  border-bottom: none;
-  background: none;
-  border-radius: 10px 10px 0 0;
-  min-height: 40px;
-  padding: 8px 16px;
-  color: #6b7280;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 2px solid var(--pa-line);
+  background: var(--pa-card);
+  font-weight: 800;
+  font-size: 15px;
+  color: #4a4033;
   cursor: pointer;
+  box-shadow: none;
 }
 
-.admin .add__tab:hover {
-  background: #f3f4f6;
+.admin .add__tab:hover:not([aria-selected='true']) {
+  background: var(--pa-sand);
+  border-color: var(--pa-muted);
 }
 
 .admin .add__tab[aria-selected='true'] {
-  border-color: #e5e7eb;
-  background: #ffffff;
-  color: #1f2933;
-  font-weight: 650;
-  position: relative;
-  top: 1px;
+  border-color: var(--pa-ink);
+  background: var(--pa-ink);
+  color: var(--pa-card);
 }
 
 .add__tabpanel {
   min-width: 0;
 }
 
-/* ---------- recommended cards ---------- */
+.add__label {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--pa-ink);
+}
+
+.add__label-quiet {
+  color: var(--pa-muted);
+  font-weight: 700;
+}
+
+.add__hint {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
+
+/* Shared primary pill: Search, Install, the Done card's play button. */
+.admin .add__cta,
+.setup .add__cta {
+  min-height: 52px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pa-blue);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.admin .add__cta:hover:not(:disabled),
+.setup .add__cta:hover:not(:disabled) {
+  background: var(--pa-blue-dark);
+  color: #ffffff;
+}
+
+.admin .add__cta:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Secondary pill: Show files, Choose file… */
+.admin .add__ghost {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 2px solid var(--pa-line);
+  background: var(--pa-card);
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--pa-ink);
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.admin .add__ghost:hover:not(:disabled) {
+  background: var(--pa-sand);
+  border-color: var(--pa-muted);
+}
+
+.add__link {
+  color: var(--pa-blue);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font-size: inherit;
+}
+
+.add__link:hover {
+  color: var(--pa-blue-dark);
+}
+
+.add__input {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  border: 2px solid var(--pa-blue);
+  border-radius: var(--pa-radius-input);
+  padding: 0 18px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--pa-ink);
+  background: var(--pa-card);
+}
+
+.add__input::placeholder {
+  color: var(--pa-muted);
+  opacity: 1;
+}
+
+.add__input--mono {
+  font-family: ui-monospace, "SFMono-Regular", "Menlo", monospace;
+}
+
+/* ---------- shortlist (screen 04) ---------- */
+
+.add__group {
+  margin: 0 0 32px;
+}
+
+.add__group-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--pa-ink);
+}
+
+.add__group-note {
+  margin: 2px 0 14px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
 
 .add__cards {
   display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 22px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 }
 
 .add__card {
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  align-items: flex-start;
+  gap: 12px;
+  background: var(--pa-card);
+  border: 0;
+  border-radius: var(--pa-radius-card);
+  box-shadow: 0 5px 0 var(--pa-shadow);
+  padding: 14px;
 }
 
-/* Cover picture and text side by side; the card keeps its column below. */
-.add__card-head {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
+/* The Archive item tile, or the letter placeholder when it cannot load (no coverFrom,
+   an offline box, an item without a tile). Same box either way. */
+.add__card-cover {
   width: 100%;
+  aspect-ratio: 4 / 3;
+  /* The <img> carries width/height attributes as a hint; without this the hint's 84 px
+     wins over aspect-ratio and the cover is a thin banner (orchestrator review). */
+  height: auto;
+  object-fit: cover;
+  border-radius: 16px;
+  background: var(--pa-sand);
+}
+
+.add__cover--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pa-muted);
+  font-size: 44px;
+  font-weight: 900;
 }
 
 .add__card-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  padding: 0 4px;
   min-width: 0;
 }
 
-/* The Archive item tile, or the letter placeholder when it cannot load (no
-   coverFrom, an offline box, an item without a tile). Same box either way. */
-.add__card-cover {
-  flex: 0 0 auto;
-  width: 96px;
-  height: 72px;
-  object-fit: cover;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  background: #f1f2f4;
-}
-
-.add__card-cover--empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #9aa1a9;
-  font-size: 26px;
-  font-weight: 700;
-}
-
 .add__card-title {
-  font-size: 16px;
-  font-weight: 650;
   margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.2;
 }
 
-.add__card-sub {
-  font-size: 13px;
-  color: #6b7280;
+.add__card-meta {
   margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
+
+.add__card-summary {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: #374151;
 }
 
 .add__badge {
+  align-self: flex-start;
   display: inline-block;
-  padding: 2px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 800;
   white-space: nowrap;
 }
 
 .add__badge--green {
-  background: #e3f6ea;
-  color: #276b3f;
+  background: var(--pa-green-soft);
+  color: var(--pa-green-ink);
 }
 
-.add__badge--blue {
-  background: #e3eefb;
-  color: #2b6cb0;
-}
-
-.add__badge--grey {
-  background: #f1f2f4;
-  color: #6b7280;
+.add__badge--amber {
+  background: var(--pa-amber-soft);
+  color: var(--pa-amber-ink);
 }
 
 .add__card-actions {
-  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px 4px;
+  margin-top: auto;
 }
 
-/* ---------- search ---------- */
+.add__card-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.add__card-installed {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--pa-green-ink);
+}
+
+/* ---------- Archive.org search (screen 02) ---------- */
+
+.add__search {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 24px;
+}
 
 .add__search-row {
   display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.add__search-row input[type='text'] {
-  max-width: 480px;
+.add__search-row .add__input {
+  flex: 1 1 380px;
+  max-width: none;
+}
+
+.add__split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.add__results-col {
+  flex: 1 1 440px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.add__found {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--pa-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .add__results {
   list-style: none;
-  margin: 0 0 24px;
+  margin: 0;
   padding: 0;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.add__results li + li {
-  border-top: 1px solid #f1f2f4;
-}
-
-.admin .add__result-btn {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  min-height: 48px;
-  border: none;
-  border-radius: 0;
-  background: none;
-  padding: 10px 14px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.admin .add__result-btn:hover {
-  background: #f3f4f6;
-}
-
-.add__result-title {
-  font-weight: 600;
-}
-
-.add__result-meta {
-  font-size: 13px;
-  color: #6b7280;
-  white-space: nowrap;
-}
-
-.add__detail {
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.admin .add__result {
+  display: flex;
+  gap: 14px;
   align-items: flex-start;
-  max-width: 760px;
+  text-align: left;
+  width: 100%;
+  padding: 12px;
+  border-radius: 20px;
+  border: 3px solid transparent;
+  background: var(--pa-card);
+  box-shadow: 0 4px 0 var(--pa-shadow);
+  cursor: pointer;
+  color: var(--pa-ink);
+}
+
+.admin .add__result:hover {
+  background: var(--pa-card);
+  border-color: var(--pa-line);
+}
+
+.admin .add__result--selected,
+.admin .add__result--selected:hover {
+  border-color: var(--pa-blue);
+}
+
+.add__result-cover {
+  flex: 0 0 112px;
+  width: 112px;
+}
+
+.add__result-img {
+  display: block;
+  width: 112px;
+  aspect-ratio: 4 / 3;
+  height: auto;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--pa-sand);
+}
+
+.add__result-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.add__result-title {
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.add__result-meta {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
+
+.add__result-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.add__chip-badge,
+.add__chip-size {
+  font-size: 13px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.add__chip-badge--green {
+  background: var(--pa-green-soft);
+  color: var(--pa-green-ink);
+}
+
+.add__chip-badge--blue {
+  background: var(--pa-blue-soft);
+  color: var(--pa-blue-dark);
+}
+
+.add__chip-badge--sand {
+  background: var(--pa-sand);
+  color: var(--pa-muted);
+}
+
+.add__chip-size {
+  background: var(--pa-sand);
+  color: #4a4033;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.add__detail {
+  flex: 1 1 380px;
+  /* A pasted link opens the panel alone; uncapped it would stretch to the full page width
+     and its 4:3 cover to ~760 px tall. The design draws it as a card. */
+  max-width: 640px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-start;
+  background: var(--pa-card);
+  border-radius: 28px;
+  box-shadow: 0 6px 0 var(--pa-shadow);
+  padding: 20px;
+}
+
+.add__detail-cover {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  height: auto;
+  object-fit: cover;
+  border-radius: 18px;
+  background: var(--pa-sand);
+}
+
+.add__detail-cover.add__cover--empty {
+  font-size: 64px;
+}
+
+.add__detail-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.add__detail-meta {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
+
+.add__detail-about {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: #374151;
+}
+
+.add__more {
+  font-size: 15px;
+}
+
+.add__facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 8px 12px;
+  font-size: 15px;
+  width: 100%;
+}
+
+.add__facts dt {
+  color: var(--pa-muted);
+  font-weight: 800;
+}
+
+.add__facts dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.add__status {
+  margin: 0;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.add__status--blue {
+  background: var(--pa-blue-soft);
+  color: var(--pa-blue-dark);
+}
+
+.add__status--sand {
+  background: var(--pa-sand);
+  color: var(--pa-muted);
+}
+
+.add__detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.add__shelf-note {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted);
 }
 
 .add__filetable {
@@ -212,14 +555,14 @@
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #6b7280;
+  color: var(--pa-muted);
   padding: 4px 12px 4px 0;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 2px solid var(--pa-line);
 }
 
 .add__filetable td {
   padding: 6px 12px 6px 0;
-  border-bottom: 1px solid #f1f2f4;
+  border-bottom: 1px solid var(--pa-track);
   overflow-wrap: anywhere;
 }
 
@@ -230,187 +573,102 @@
   padding-right: 0;
 }
 
-.add__ready-line {
-  color: #276b3f;
-  font-weight: 600;
+/* ---------- from this computer (screen 05) ---------- */
+
+.add__local {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: var(--pa-card);
+  border-radius: 28px;
+  box-shadow: 0 6px 0 var(--pa-shadow);
+  padding: 24px;
+}
+
+.add__drop {
+  border: 3px dashed var(--pa-line);
+  border-radius: 20px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  background: #fffdf8;
+  position: relative;
+}
+
+.add__drop--over {
+  border-color: var(--pa-blue);
+  background: var(--pa-blue-soft);
+}
+
+.add__drop-icon {
+  color: var(--pa-blue);
+}
+
+.add__drop-title {
   margin: 0;
+  font-size: 18px;
+  font-weight: 900;
 }
 
-.add__not-ready-line {
-  color: #6b7280;
-  margin: 0;
+/* The real file input, kept in the layout (so "Choose file…" and Playwright can both
+   reach it) but visually replaced by the drop zone's own button. */
+.add__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
-/* ---------- install progress ---------- */
-
-/* One quiet line under the file list: what "installed" could not be proven with.
-   See unverifiedFilesOf() in src/lib/installer.ts (SEC-INST-HASH). */
-.add__unverified {
-  font-size: 13px;
-  color: #6b7280;
-  margin: 10px 0 0;
-}
-
-.add__state {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: #f1f2f4;
-  color: #6b7280;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.add__steps {
-  list-style: none;
-  margin: 0 0 24px;
-  padding: 0;
+.add__field {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.add__step {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #94a3b8;
+.add__local .add__cta {
+  align-self: flex-start;
 }
 
-.add__step--done {
-  color: #276b3f;
-}
-
-.add__step--active {
-  color: #1f2933;
-  font-weight: 600;
-}
-
-.add__step-mark {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1px solid #d1d5db;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  flex: 0 0 22px;
-  background: #ffffff;
-}
-
-.add__step--done .add__step-mark {
-  background: #276b3f;
-  border-color: #276b3f;
-  color: #ffffff;
-}
-
-.add__step--active .add__step-mark {
-  border-color: #2b6cb0;
-  color: #2b6cb0;
-}
-
-.add__progress-overall {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 16px;
-  max-width: 520px;
-}
-
-.add__progress-overall .admin__bar {
-  flex: 1 1 auto;
-}
-
-.add__file {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px 140px;
-  gap: 12px;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid #f1f2f4;
-  font-size: 14px;
-}
-
-.add__file-name {
-  overflow-wrap: anywhere;
-}
-
-.add__file-num {
-  font-variant-numeric: tabular-nums;
-  color: #6b7280;
-  white-space: nowrap;
-  text-align: right;
-}
-
-.add__done-card {
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  align-items: flex-start;
-}
-
-.add__done-title {
-  font-size: 26px;
-  font-weight: 700;
+.add__note {
   margin: 0;
-  color: #276b3f;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--pa-sand);
+  font-size: 15px;
+  font-weight: 700;
+  color: #4a4033;
 }
-
-/* ---------- the Ready card's approval step (review row 28) ---------- */
 
 /*
-  The yes has to be bigger than the thing it replaces (a 18 px checkbox) and has to
-  answer when it is pressed. OFF = a solid green primary button, the same shape and
-  weight as the card's own "Test play"; ON = a filled-in state in the same greens the
-  Library's "Ready" chip uses, so it reads as *already done* rather than *press me*.
+ * InstallProgress.tsx used to share this file. Since the screen 03 rebuild it carries its
+ * own install.css (`.inst__*`), so nothing outside Add games uses these classes.
+ */
 
-  The generic `.admin button` rule in admin.css sets `background:#fff` on every
-  button in the subtree (its :not() exclusions sit inside :where(), so it weighs
-  only (0,1,1)); the long prefix here is belt and braces, not a necessity.
-*/
-.add__approve {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
+/* ---------- motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .add *,
+  .add *::before,
+  .add *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
-.admin .add__done-card .add__approve button.add__approve-btn {
-  min-height: 56px;
-  padding: 0 28px;
-  border: 1px solid #276b3f;
-  border-radius: 12px;
-  background: #276b3f;
-  color: #ffffff;
-  font-size: 18px;
-  font-weight: 700;
-}
+/* Narrow screens (a 600-wide tablet in portrait): the search column and the
+   detail panel stack, since both are `flex: 1 1 …` they already wrap. */
+@media (max-width: 720px) {
+  .add__facts {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
 
-.admin .add__done-card .add__approve button.add__approve-btn:hover:not(:disabled) {
-  background: #2f8048;
-}
-
-.admin .add__done-card .add__approve button.add__approve-btn[aria-checked='true'] {
-  background: #e3f6ea;
-  border-color: #8fcfab;
-  color: #276b3f;
-}
-
-.admin .add__done-card .add__approve button.add__approve-btn[aria-checked='true']:hover:not(:disabled) {
-  background: #d3efdd;
-}
-
-.add__approve-hide {
-  color: #6b7280;
-}
-
-.add__approve-hint {
-  flex: 1 1 100%;
-  margin: 0;
-  font-size: 14px;
-  color: #6b7280;
+  .add__drop {
+    padding: 20px 14px;
+  }
 }

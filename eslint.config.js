@@ -21,6 +21,7 @@ export default defineConfig(
       'spikes/**',
       'research/**',
       '**/dist/**',
+      'dist-*/**', // private build dirs (vite build --outDir dist-xyz)
       '**/.vendor/**',
       '.cf-dist/**', // scripts/cf-prepare.mjs staging copy of dist/
       '.wrangler/**',

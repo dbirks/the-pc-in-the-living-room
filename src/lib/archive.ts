@@ -14,6 +14,10 @@
  *
  * Search hits can include items that were withdrawn afterwards; the metadata API then answers
  * 200 with `{}` (no `files`), which we report as `empty: true` rather than "no such item".
+ *
+ * `parseArchiveLink()` is for the paste-a-link path in Add games
+ * (design/handoff/README.md screen 02): a parent copies the address out of Archive's own
+ * window, so details/download/embed URLs all have to land on the same item.
  */
 
 const API_ROOT = 'https://archive.org';
@@ -33,6 +37,14 @@ export interface ArchiveSearchHit {
   year?: string;
   mediatype: string;
   downloads: number;
+  /** Who made it, as Archive spells it (`creator`); often several names in one string. */
+  creator?: string;
+  /** `publisher` — present on most software items, missing on repacks. */
+  publisher?: string;
+  /** Total item size in bytes (`item_size`); 0 when the index did not send it. */
+  itemSize: number;
+  /** Archive's own emulation hint, e.g. `dosbox`. `dosbox` means we can install it. */
+  emulator?: string;
 }
 
 export interface ArchiveFileEntry {
@@ -65,6 +77,38 @@ export interface ArchiveItemMetadata {
   empty: boolean;
   /** IA's own access flag; we refuse to install from restricted items. */
   accessRestricted: boolean;
+}
+
+/** An Archive.org identifier: what `/details/`, `/metadata/` and `/download/` take. */
+const IDENTIFIER_RE = /^[A-Za-z0-9._-]{1,100}$/;
+
+/** Same rule `getItemMetadata()` and `relayUrl()` check with. */
+export function isArchiveIdentifier(value: string): boolean {
+  return IDENTIFIER_RE.test(value);
+}
+
+/**
+ * A link a parent pasted into the search box, or null when the text is not one.
+ *
+ * Accepted (case-insensitive host, scheme and `www.` optional):
+ *   archive.org/details/<id>          and anything after it
+ *   archive.org/download/<id>/<file>  the file path of an item
+ *   archive.org/embed/<id>            the embed frame
+ *   web.archive.org/web/<stamp>/archive.org/details/<id>  a wayback copy
+ * The identifier must still pass `isArchiveIdentifier`, so a pasted path like
+ * `archive.org/details/..%2F..` is refused here exactly as it is at the relay.
+ */
+export function parseArchiveLink(input: string): string | null {
+  const text = input.trim();
+  if (text === '') return null;
+  const match = text.match(
+    /^(?:(?:https?|ftp):\/\/)?(?:web\.archive\.org\/web\/(?:[0-9imks]*|latest)\/(?:https?:\/\/|ftp:\/\/)?)?(?:www\.)?archive\.org\/(details|download|embed)\/([^/?#]+)(?:[/?#].*)?$/i,
+  );
+  if (match === null) return null;
+  const identifier = match[2] ?? '';
+  // `%XX` would decode to something the relay then rejects; better to say "not a link".
+  if (identifier.includes('%')) return null;
+  return isArchiveIdentifier(identifier) ? identifier : null;
 }
 
 function numOr(value: unknown, fallback: number): number {
@@ -104,7 +148,19 @@ export async function searchArchive(
   const sortField = params.sortField ?? 'downloads';
   const url = new URL(`${API_ROOT}/advancedsearch.php`);
   url.searchParams.set('q', query.trim() === '' ? '*' : query.trim());
-  for (const field of ['identifier', 'title', 'year', 'mediatype', 'downloads']) {
+  // The extra fields are what screen 02 of the redesign shows (year · creator · platform,
+  // a size chip, and the badge rule that reads Archive's `emulator` hint).
+  for (const field of [
+    'identifier',
+    'title',
+    'year',
+    'mediatype',
+    'downloads',
+    'creator',
+    'publisher',
+    'item_size',
+    'emulator',
+  ]) {
     url.searchParams.append('fl[]', field);
   }
   url.searchParams.set('page', String(page));
@@ -129,6 +185,10 @@ export async function searchArchive(
       year: firstOfString(doc.year),
       mediatype: firstOfString(doc.mediatype) ?? 'unknown',
       downloads: numOr(doc.downloads, 0),
+      creator: firstOfString(doc.creator),
+      publisher: firstOfString(doc.publisher),
+      itemSize: numOr(doc.item_size, 0),
+      emulator: firstOfString(doc.emulator),
     };
     return [hit];
   });
@@ -139,7 +199,7 @@ export async function getItemMetadata(
   identifier: string,
   params: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
 ): Promise<ArchiveItemMetadata> {
-  if (!/^[A-Za-z0-9._-]{1,100}$/.test(identifier)) throw new Error(`invalid identifier: ${identifier}`);
+  if (!isArchiveIdentifier(identifier)) throw new Error(`invalid identifier: ${identifier}`);
   const fetchImpl = params.fetchImpl ?? fetch;
   const response = await fetchImpl(`${API_ROOT}/metadata/${encodeURIComponent(identifier)}`, {
     signal: params.signal,
@@ -189,7 +249,7 @@ export function findFile(files: ArchiveFileEntry[], name: string): ArchiveFileEn
  * (`subdir/file.zip`); every segment is escaped, so nothing can climb out of the item.
  */
 export function relayUrl(identifier: string, fileName: string): string {
-  if (!/^[A-Za-z0-9._-]{1,100}$/.test(identifier)) throw new Error(`invalid identifier: ${identifier}`);
+  if (!isArchiveIdentifier(identifier)) throw new Error(`invalid identifier: ${identifier}`);
   const segments = fileName.split('/').filter((s) => s !== '' && s !== '.');
   if (segments.length === 0 || segments.some((s) => s === '..')) {
     throw new Error(`invalid file name: ${fileName}`);

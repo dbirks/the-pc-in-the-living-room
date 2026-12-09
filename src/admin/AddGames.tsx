@@ -1,14 +1,15 @@
 /**
- * Add games (/admin/add): three tabs.
- *  - Recommended: the curated recipes (src/catalog/recipes.ts), each card showing
- *    its cover picture (the Archive item tile through the relay; see
- *    RecommendedCover below).
- *  - Search Archive.org: live search; an item that carries Archive's own
- *    DOSBox emulation hints installs through recipeFromArchiveItem.
- *  - From this computer: install a locally supplied file via the installer's
- *    `localFiles` option (docs/ARCHITECTURE.md "Install pipeline").
- * Install always routes to /admin/install/<gameId>; plain admin styling
- * (admin.css) plus the tab/card classes in add.css.
+ * Add games (/admin/add): three pills — Shortlist · Archive.org · From this computer
+ * (design/handoff/README.md screens 02, 04, 05; look "A · Toy box").
+ *  - Shortlist: the curated recipes (src/catalog/recipes.ts) in two groups, "Tested here"
+ *    (C5+) and "Worth a try". `testOnly` recipes are pipeline checks and live under
+ *    Diagnostics › Test games instead (handoff note 1); they keep the same test ids there.
+ *  - Archive.org: live search, or a pasted archive.org link that opens one item straight
+ *    away (parseArchiveLink in lib/archive.ts).
+ *  - From this computer: install a locally supplied file via the installer's `localFiles`
+ *    option (docs/ARCHITECTURE.md "Install pipeline").
+ * Install always routes to /admin/install/<gameId>. Own styling in add.css on top of the
+ * shared shell in admin.css.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -19,6 +20,7 @@ import { recipeFromArchiveItem } from '../catalog/fromArchive';
 import type { Recipe } from '../catalog/types';
 import {
   getItemMetadata,
+  parseArchiveLink,
   parentSearchQuery,
   searchArchive,
   thumbnailRelayUrl,
@@ -31,12 +33,18 @@ import './add.css';
 
 const NETWORK_ERROR = "Couldn't reach Archive.org. Check the internet connection.";
 const NOT_READY_LINE = "This one can't be installed automatically yet";
+/** Screen 02: what the hint line under the input promises. */
+const LINK_HINT =
+  'A link like archive.org/details/HUMANBODY_WIN opens that game straight away, even when search can’t find it.';
+/** Screen 02: the line under Install, and the reason we can promise it (note 9). */
+const SHELF_NOTE = "It goes on the kids' shelf as soon as it's installed.";
 
 type Tab = 'recommended' | 'search' | 'local';
 
+/** Tab ids stay `recommended`/`search`/`local`: e2e and unit tests address `add-tab-*`. */
 const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'recommended', label: 'Recommended' },
-  { id: 'search', label: 'Search Archive.org' },
+  { id: 'recommended', label: 'Shortlist' },
+  { id: 'search', label: 'Archive.org' },
   { id: 'local', label: 'From this computer' },
 ];
 
@@ -49,22 +57,22 @@ export function formatSize(bytes: number): string {
   return `${mb.toFixed(1)} MB`;
 }
 
+/** "Win3.1" reads as a shrug; the screen says "Windows 3.1". */
+export function platformLabel(platform: Recipe['platform']): string {
+  switch (platform) {
+    case 'DOS':
+      return 'DOS';
+    case 'Win3.1':
+      return 'Windows 3.1';
+    case 'Win95':
+      return 'Windows 95';
+    case 'Win98':
+      return 'Windows 98';
+  }
+}
+
 function totalRecipeSize(recipe: Recipe): number {
   return recipe.sources.reduce((sum, source) => sum + source.size, 0);
-}
-
-/** Badge colour + honest wording per compat level (design.md "Add games"). */
-function compatBadge(recipe: Recipe): ReactNode {
-  const level = Number(recipe.compat.level.slice(1));
-  const cls =
-    level >= 5 ? 'add__badge add__badge--green' : level >= 3 ? 'add__badge add__badge--blue' : 'add__badge add__badge--grey';
-  const label =
-    level >= 5 ? 'Tested: plays + saves' : level >= 3 ? 'Starts — not fully tested' : 'Not tested yet';
-  return <span className={cls}>{label}</span>;
-}
-
-function yearLabel(recipe: Recipe): string {
-  return metaLine(recipe.year, recipe.platform);
 }
 
 /**
@@ -80,19 +88,88 @@ function metaLine(...parts: Array<string | number | null | undefined>): string {
 }
 
 /**
- * One slot, shared by every Recommended card. The relay refuses a third concurrent
- * stream from this client (`maxStreamsPerClient = 2` in server/archive-relay.mjs, and an
- * install in flight already holds one), so a card grid that asked for all five covers in
- * one frame would answer 503 — and could starve the install next to it. Covers therefore
- * load one at a time: a card claims the slot, paints, gives it back, and whoever is
- * waiting wakes up to claim it. Nothing is ever queued by a card that has gone away, so
- * the slot cannot leak.
+ * The publisher for a curated card. `Recipe` has no publisher field (it is not load-bearing
+ * for the install), so this reads it back out of the edition line, which every curated recipe
+ * writes as "<title> (<publisher> <year>, …)": the segment that carries the year, minus the
+ * year and the format words. Null when the edition says nothing of the sort (Math Blaster 6-9,
+ * whose year sits outside the parentheses) — the card then just shows a shorter line.
+ * Follow-up: a real `publisher` on Recipe would retire this.
+ */
+export function publisherFromEdition(recipe: Recipe): string | null {
+  const year = recipe.year === null ? null : String(recipe.year);
+  if (year === null) return null;
+  for (const group of recipe.edition.match(/\(([^()]*)\)/g) ?? []) {
+    const inner = group.slice(1, -1);
+    if (!new RegExp(`\\b${year}\\b`).test(inner)) continue;
+    for (const segment of inner.split(',')) {
+      const publisher = segment
+        .replace(new RegExp(`\\b${year}\\b`, 'g'), ' ')
+        // Archive's own words about the file, not about who made the game.
+        .replace(/\b(DOS|Windows(?: ?(?:3\.1|95|98|32|NT))?|CD-?ROM|Archive\.org\s*\S*|official|demo|repack|data|ISO|edition)\b/gi, ' ')
+        .replace(/\s*\/\s*/g, ' / ') // a shared credit stays "Novotrade / Paramount"
+        .replace(/\s+/g, ' ')
+        .replace(/^[-–(),]+|[-–(),]+$/g, '')
+        .trim();
+      if (publisher.length >= 3 && /[A-Za-z]{3}/.test(publisher)) return publisher;
+    }
+  }
+  return null;
+}
+
+/** "✓ Tested: plays + saves" — the short form of what the C5+ evidence says. */
+function testedShort(recipe: Recipe): string {
+  switch (recipe.compat.saves) {
+    case 'native-fs':
+      return 'plays + saves';
+    case 'snapshot':
+      return 'plays + keeps its place';
+    default:
+      return 'plays';
+  }
+}
+
+/** An IA metadata field: usually a string, sometimes a one-element array. */
+function metaString(meta: ArchiveItemMetadata, key: string): string | undefined {
+  const value = meta.metadata[key];
+  const first = Array.isArray(value) ? value[0] : value;
+  if (typeof first !== 'string') return undefined;
+  const text = first.trim();
+  return text === '' ? undefined : text;
+}
+
+/** The four-digit year out of whatever date the item carries. */
+function yearFromMeta(meta: ArchiveItemMetadata): string | undefined {
+  const year = metaString(meta, 'year');
+  if (year !== undefined && /\d{4}/.test(year)) return year.match(/\d{4}/)?.[0];
+  const date = metaString(meta, 'date');
+  return date?.match(/\d{4}/)?.[0];
+}
+
+/** Sentence case after a colon: "✓ Tested here: plays and keeps its place". */
+function soften(summary: string): string {
+  return summary === '' ? summary : summary.charAt(0).toLowerCase() + summary.slice(1);
+}
+
+/** Screen 04: the group a recipe belongs to. C5 and up were played *and* restarted here. */
+function shortlistGroup(recipe: Recipe): 'tested' | 'try' {
+  const level = Number(recipe.compat.level.slice(1));
+  return level >= 5 ? 'tested' : 'try';
+}
+
+/**
+ * One slot, shared by every cover on this screen — shortlist cards, result rows and the
+ * detail panel. The relay gives this client two streams and an install in flight already
+ * holds one (`maxStreamsPerClient = 2` in server/archive-relay.mjs), so a grid that asked
+ * for thirty pictures in one frame would answer 503 — and could starve that install.
+ * Covers therefore load one at a time: a card claims the slot, paints, gives it back, and
+ * whoever is waiting wakes up to claim it. Nothing is queued by a card that has gone away,
+ * so the slot cannot leak.
  */
 const coverSlot = (() => {
   let busy = false;
   const sleepers = new Set<() => void>();
   return {
-    /** Claim the slot; false means another card holds it. */
+    /** Claim the slot; false means another cover holds it. */
     claim(): boolean {
       if (busy) return false;
       busy = true;
@@ -103,7 +180,7 @@ const coverSlot = (() => {
       busy = false;
       for (const wake of [...sleepers]) wake();
     },
-    /** Register a card as waiting; the returned function unregisters it. */
+    /** Register a cover as waiting; the returned function unregisters it. */
     watch(wake: () => void): () => void {
       sleepers.add(wake);
       return () => sleepers.delete(wake);
@@ -112,75 +189,114 @@ const coverSlot = (() => {
 })();
 
 /**
- * The cover picture on a Recommended card: the item's own tile
- * (`__ia_thumb.jpg`) through the same-origin relay, which is exactly what the
- * installer later stores as `games/<id>/cover.jpg`. It is a convenience before the
- * install, so it must never spoil the card: no `coverFrom`, a refused or offline relay
- * call, or an item without a tile all fall back to the same letter placeholder the
- * child's shelf uses.
+ * An Archive.org item's own tile (`__ia_thumb.jpg`) through the same-origin relay — covers
+ * are same-origin only, because the app is cross-origin isolated (README "Things to watch").
+ * It is a convenience before the install, so it must never spoil the card: no identifier, a
+ * refused or offline relay call, or an item without a tile all fall back to the same letter
+ * placeholder the child's shelf uses.
  */
-function RecommendedCover({ recipe }: { recipe: Recipe }): ReactNode {
+function ItemCover({
+  identifier,
+  title,
+  testId,
+  className,
+}: {
+  identifier: string | undefined;
+  title: string;
+  testId: string;
+  className: string;
+}): ReactNode {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  /** Handed back on load, on error or on unmount; idempotent while mounted. */
-  const release = useRef<() => void>(() => undefined);
+  /** The current claim on the slot, if this cover holds one. `keep` answers the question
+   * the cleanup cannot: was the effect re-run for the same tile (React StrictMode re-runs
+   * effects once, on purpose, without unmounting anything)? */
+  const hold = useRef<{ tile: string; keep: boolean; giveBack: () => void } | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
-    const identifier = recipe.coverFrom;
-    if (identifier === undefined) return undefined; // the card is a letter from the start
+    if (identifier === undefined) return undefined; // the cover is a letter from the start
+    const live = hold.current;
+    if (live !== null && live.tile === identifier) {
+      live.keep = true; // still ours from the run before: one request, one slot
+      return undefined;
+    }
+    if (live !== null) live.giveBack();
+
     let cancelled = false;
-    let holding = false;
+    let unwatch = (): void => undefined;
 
     const attempt = (): void => {
-      if (cancelled || holding) return;
+      if (cancelled || hold.current !== null) return;
       if (!coverSlot.claim()) return;
-      holding = true;
+      const entry: { tile: string; keep: boolean; giveBack: () => void } = {
+        tile: identifier,
+        keep: true,
+        giveBack: () => undefined,
+      };
+      entry.giveBack = (): void => {
+        if (hold.current !== entry) return;
+        hold.current = null;
+        unwatch();
+        coverSlot.release();
+      };
+      hold.current = entry;
       setUrl(thumbnailRelayUrl(identifier));
     };
-    const unwatch = coverSlot.watch(attempt);
+    unwatch = coverSlot.watch(attempt);
     attempt();
-
-    const giveBack = (): void => {
-      if (!holding) return;
-      holding = false;
-      unwatch(); // this card has asked its last question: loaded, failed or going away
-      coverSlot.release();
-    };
-    release.current = giveBack;
 
     return () => {
       cancelled = true;
-      giveBack(); // painted or not, a card that goes away gives the slot back
       unwatch();
-      release.current = () => undefined;
+      const entry = hold.current;
+      if (entry === null || entry.tile !== identifier) return;
+      entry.keep = false;
+      // A StrictMode re-run sets `keep` back before this timer can fire; a real unmount
+      // lets it, and the slot moves on to the next cover.
+      setTimeout(() => {
+        if (!entry.keep) entry.giveBack();
+      }, 0);
     };
-  }, [recipe.id, recipe.coverFrom]);
+  }, [identifier, title]);
 
-  const letter = (recipe.title.trim().slice(0, 1) || '?').toUpperCase();
-  if (recipe.coverFrom === undefined || url === null || failed) {
+  /** Painted, refused or gone: hand the slot back, once. */
+  const finish = (): void => hold.current?.giveBack();
+
+  // A cache hit can finish before React attaches `onLoad`, and an image that is never
+  // shown (a lazy load behind the fold) never fires either — without this the slot would
+  // sit on one cover and starve the ones behind it.
+  useEffect(() => {
+    if (url === null) return undefined;
+    const timer = setTimeout(() => {
+      const img = imgRef.current;
+      if (img === null || !img.complete) return;
+      finish();
+      if (img.naturalWidth === 0) setFailed(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [url, failed]);
+
+  const letter = (title.trim().slice(0, 1) || '?').toUpperCase();
+  if (identifier === undefined || url === null || failed) {
     return (
-      <span
-        className="add__card-cover add__card-cover--empty"
-        data-testid={`add-recommended-cover-${recipe.id}`}
-        aria-hidden="true"
-      >
+      <span className={`${className} add__cover--empty`} data-testid={testId} aria-hidden="true">
         {letter}
       </span>
     );
   }
-  const done = (): void => release.current();
   return (
     <img
-      className="add__card-cover"
-      data-testid={`add-recommended-cover-${recipe.id}`}
+      ref={imgRef}
+      className={className}
+      data-testid={testId}
       src={url}
       alt=""
-      width={96}
-      height={72}
-      loading="lazy"
-      onLoad={done}
+      width={112}
+      height={84}
+      onLoad={finish}
       onError={() => {
-        done();
+        finish();
         setFailed(true);
       }}
     />
@@ -203,10 +319,46 @@ export function stripHtml(html: string, limit = 400): string {
 /** Identifier-shaped queries open the item directly (search hides some items). */
 const IDENTIFIER_RE = /^[A-Za-z0-9._-]{1,100}$/;
 
+/** A curated recipe that ships this exact Archive item, if one exists. */
+function curatedRecipeFor(identifier: string): Recipe | undefined {
+  return recipes.find(
+    (recipe) =>
+      recipe.sources.some((source) => source.identifier === identifier) || recipe.coverFrom === identifier,
+  );
+}
+
+/** Badge for a search row: what do we know about installing this, before we open it? */
+function hitBadge(hit: ArchiveSearchHit): { label: string; className: string } {
+  if (curatedRecipeFor(hit.identifier) !== undefined) {
+    return { label: 'Tested here', className: 'add__chip-badge add__chip-badge--green' };
+  }
+  if ((hit.emulator ?? '').toLowerCase() === 'dosbox') {
+    return { label: 'Installs automatically', className: 'add__chip-badge add__chip-badge--blue' };
+  }
+  return { label: "Can't install yet", className: 'add__chip-badge add__chip-badge--sand' };
+}
+
+/** Best guess at a platform for a search row, from the item's own naming habits. */
+function hitPlatform(hit: ArchiveSearchHit): string | null {
+  const id = hit.identifier.toLowerCase();
+  if (/(^|[-_])msdos|(^|[-_])dos[-_]|ibmpc/.test(id)) return 'DOS';
+  if (/win(dows)?[-_]?(3\.?1|95|98|32)?[-_]?(win)?$|[-_]win([-_]|$)|_win\b/.test(id)) return 'Windows';
+  if ((hit.title ?? '').toLowerCase().includes('windows 3.1')) return 'Windows 3.1';
+  if ((hit.title ?? '').toLowerCase().includes('windows 9')) return 'Windows';
+  return null;
+}
+
 interface Detail {
-  hit: ArchiveSearchHit;
+  identifier: string;
+  title: string;
   meta: ArchiveItemMetadata;
+  /** What we install: the curated recipe when one ships this item, else Archive's hints. */
   recipe: Recipe | null;
+  curated: Recipe | null;
+  /** The search row's own strings, so the header can agree with it. */
+  creator?: string;
+  publisher?: string;
+  year?: string;
 }
 
 export default function AddGames() {
@@ -229,64 +381,109 @@ export default function AddGames() {
     }
   };
 
-  // ---------- recommended ----------
+  // ---------- shortlist (screen 04) ----------
+
+  const renderCardActions = (recipe: Recipe): ReactNode => {
+    const row = games?.find((game) => game.id === recipe.id);
+    if (row === undefined) {
+      return (
+        <button
+          type="button"
+          className="add__cta"
+          data-testid={`add-recommended-install-${recipe.id}`}
+          disabled={installingId !== null}
+          onClick={() => void install(recipe)}
+        >
+          {installingId === recipe.id ? 'Starting…' : `Install · ${formatSize(totalRecipeSize(recipe))}`}
+        </button>
+      );
+    }
+    if (row.status === 'ready') {
+      return (
+        <span className="add__card-done">
+          <span className="add__card-installed">✓ Installed</span>{' '}
+          <Link className="add__link" to="/admin/library">
+            Open in Library
+          </Link>
+        </span>
+      );
+    }
+    return (
+      <Link className="add__link" to={`/admin/install/${row.id}`}>
+        Installing…
+      </Link>
+    );
+  };
+
+  const renderShortlistCard = (recipe: Recipe, group: 'tested' | 'try'): ReactNode => (
+    <article className="add__card" data-testid={`add-recommended-${recipe.id}`} key={recipe.id}>
+      <ItemCover
+        className="add__card-cover"
+        identifier={recipe.coverFrom}
+        title={recipe.title}
+        testId={`add-recommended-cover-${recipe.id}`}
+      />
+      <div className="add__card-body">
+        <h2 className="add__card-title">{recipe.title}</h2>
+        <p className="add__card-meta">{metaLine(publisherFromEdition(recipe), recipe.year, platformLabel(recipe.platform))}</p>
+        {group === 'tested' ? (
+          <span className="add__badge add__badge--green">{`✓ Tested: ${testedShort(recipe)}`}</span>
+        ) : (
+          <span className="add__badge add__badge--amber">Worth a try</span>
+        )}
+        <p className="add__card-summary">{recipe.compat.summary}</p>
+      </div>
+      <div className="add__card-actions">{renderCardActions(recipe)}</div>
+    </article>
+  );
+
+  const renderGroup = (
+    id: string,
+    heading: string,
+    note: string,
+    group: 'tested' | 'try',
+    list: Recipe[],
+  ): ReactNode =>
+    list.length === 0 ? null : (
+      <section className="add__group" data-testid={`add-shortlist-${id}`}>
+        <h2 className="add__group-title">{heading}</h2>
+        <p className="add__group-note">{note}</p>
+        <div className="add__cards">{list.map((recipe) => renderShortlistCard(recipe, group))}</div>
+      </section>
+    );
 
   const renderRecommended = (): ReactNode => {
     if (games === undefined) return <p className="admin__lede">Loading…</p>;
-    if (recipes.length === 0) {
+    const listed = recipes.filter((recipe) => recipe.testOnly !== true);
+    if (listed.length === 0) {
       return (
         <div className="admin__empty" data-testid="add-recommended-empty">
-          <p className="admin__lede">No recommended games yet.</p>
+          <p className="admin__lede">No games on the shortlist yet.</p>
         </div>
       );
     }
     return (
-      <div className="add__cards">
-        {recipes.map((recipe) => {
-          const row = games.find((game) => game.id === recipe.id);
-          return (
-            <article className="add__card" data-testid={`add-recommended-${recipe.id}`} key={recipe.id}>
-              <div className="add__card-head">
-                <RecommendedCover recipe={recipe} />
-                <div className="add__card-body">
-                  <h2 className="add__card-title">{recipe.title}</h2>
-                  <p className="add__card-sub">
-                    {metaLine(recipe.edition, yearLabel(recipe), formatSize(totalRecipeSize(recipe)))}
-                  </p>
-                  <p className="add__card-sub">
-                    {compatBadge(recipe)} {recipe.compat.summary}
-                  </p>
-                </div>
-              </div>
-              <div className="add__card-actions admin__actions">
-                {row === undefined ? (
-                  <button
-                    type="button"
-                    className="admin__button admin__button--primary"
-                    data-testid={`add-recommended-install-${recipe.id}`}
-                    disabled={installingId !== null}
-                    onClick={() => void install(recipe)}
-                  >
-                    {installingId === recipe.id ? 'Starting…' : 'Install'}
-                  </button>
-                ) : row.status === 'ready' ? (
-                  <Link className="admin__button admin__link-button" to="/admin/library">
-                    Installed
-                  </Link>
-                ) : (
-                  <Link className="admin__button admin__link-button" to={`/admin/install/${row.id}`}>
-                    Installing…
-                  </Link>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </div>
+      <>
+        {installError !== null ? <p className="admin__error">{installError}</p> : null}
+        {renderGroup(
+          'tested',
+          'Tested here',
+          'Plays, and saving was checked here.',
+          'tested',
+          listed.filter((recipe) => shortlistGroup(recipe) === 'tested'),
+        )}
+        {renderGroup(
+          'try',
+          'Worth a try',
+          'Starts here, but less tested. It might need a grown-up.',
+          'try',
+          listed.filter((recipe) => shortlistGroup(recipe) === 'try'),
+        )}
+      </>
     );
   };
 
-  // ---------- search ----------
+  // ---------- Archive.org (screen 02) ----------
 
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -296,17 +493,69 @@ export default function AddGames() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [showFiles, setShowFiles] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [lastQuery, setLastQuery] = useState('');
+
+  /**
+   * Open one item's detail. `seed` is the search row it came from (its title and creator
+   * are already on screen); a pasted link has none, so the header is built from the item.
+   */
+  const openItem = async (identifier: string, seed?: ArchiveSearchHit): Promise<void> => {
+    setSelected(identifier);
+    setDetail(null);
+    setDetailError(null);
+    setShowFiles(false);
+    setDescriptionOpen(false);
+    setDetailLoading(true);
+    try {
+      const meta = await getItemMetadata(identifier);
+      const curated = curatedRecipeFor(identifier) ?? null;
+      const recipe = curated ?? (await recipeFromArchiveItem(identifier, meta));
+      const rawTitle = meta.metadata.title ?? seed?.title ?? identifier;
+      const metaYear = yearFromMeta(meta) ?? seed?.year;
+      const creator = seed?.creator ?? metaString(meta, 'creator');
+      const publisher = metaString(meta, 'publisher');
+      setDetail({
+        identifier,
+        title: typeof rawTitle === 'string' ? rawTitle : identifier,
+        meta,
+        recipe,
+        curated,
+        creator,
+        publisher,
+        year: metaYear,
+      });
+    } catch {
+      setDetailError(NETWORK_ERROR);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const openDetail = async (hit: ArchiveSearchHit): Promise<void> => {
+    await openItem(hit.identifier, hit);
+  };
 
   const runSearch = async (rawQuery: string): Promise<void> => {
     const q = rawQuery.trim();
     if (q === '' || searching) return;
+    // A pasted link is not a search: open that item and say nothing about "found".
+    const linked = parseArchiveLink(q);
+    if (linked !== null) {
+      setHits(null);
+      setLastQuery('');
+      setSearchError(null);
+      await openItem(linked);
+      return;
+    }
     setLastQuery(q);
     setSearching(true);
     setSearchError(null);
     setDetail(null);
     setDetailError(null);
     setSelected(null);
+    setShowFiles(false);
     try {
       let found = await searchArchive(parentSearchQuery(q), { rows: 30 });
       if (found.length === 0 && parentSearchQuery(q) !== q) {
@@ -321,6 +570,8 @@ export default function AddGames() {
           // of a soundtrack, which must not jump to the top of a game search.
           const probedType = typeof probed.metadata.mediatype === 'string' ? probed.metadata.mediatype : 'unknown';
           const isSoftware = probedType === 'software' || probedType === 'unknown';
+          const emulator = typeof probed.metadata.emulator === 'string' ? probed.metadata.emulator : undefined;
+          const creator = typeof probed.metadata.creator === 'string' ? probed.metadata.creator : undefined;
           if (!probed.empty && isSoftware && !found.some((hit) => hit.identifier === probed.identifier)) {
             found.unshift({
               identifier: probed.identifier,
@@ -328,6 +579,9 @@ export default function AddGames() {
               year: typeof probed.metadata.year === 'string' ? probed.metadata.year : undefined,
               mediatype: probedType,
               downloads: 0,
+              creator,
+              itemSize: probed.files.reduce((sum, file) => sum + file.size, 0),
+              emulator,
             });
           }
         } catch {
@@ -343,46 +597,169 @@ export default function AddGames() {
     }
   };
 
-  const openDetail = async (hit: ArchiveSearchHit): Promise<void> => {
-    setSelected(hit.identifier);
-    setDetail(null);
-    setDetailError(null);
-    setDetailLoading(true);
-    try {
-      const meta = await getItemMetadata(hit.identifier);
-      const recipe = await recipeFromArchiveItem(hit.identifier, meta);
-      setDetail({ hit, meta, recipe });
-    } catch {
-      setDetailError(NETWORK_ERROR);
-    } finally {
-      setDetailLoading(false);
+  /** "191 MB · 3 files" — what the download will cost, straight off the manifest. */
+  const downloadLine = (meta: ArchiveItemMetadata): string =>
+    meta.empty
+      ? 'No files on this item'
+      : `${formatSize(meta.files.reduce((sum, file) => sum + file.size, 0))} · ${meta.files.length} ${
+          meta.files.length === 1 ? 'file' : 'files'
+        }`;
+
+  /** "Windows 3.1 in DOSBox" — what will actually run it here. */
+  const runsOnLine = (detail: Detail): string => {
+    if (detail.recipe !== null) {
+      const runtime = detail.recipe.runtime === 'scummvm' ? 'ScummVM' : 'DOSBox';
+      return `${platformLabel(detail.recipe.platform)} in ${runtime}`;
     }
+    const platform = metaString(detail.meta, 'platform');
+    const emulator = metaString(detail.meta, 'emulator');
+    const words = metaLine(platform ?? null, emulator !== undefined ? `in ${emulator}` : null);
+    return words === '' ? 'Not sure yet' : words;
+  };
+
+  const renderDetail = (detail: Detail): ReactNode => {
+    const publisher = detail.publisher ?? null;
+    const rawDescription = metaString(detail.meta, 'description') ?? '';
+    const description = rawDescription === '' ? '' : stripHtml(rawDescription, descriptionOpen ? 4000 : 260);
+    const installable = detail.recipe !== null && !detail.meta.accessRestricted && !detail.meta.empty;
+    const sizeText = detail.recipe === null ? '' : formatSize(totalRecipeSize(detail.recipe));
+    return (
+      <aside
+        className="add__detail"
+        key={detail.identifier}
+        aria-label="Selected game"
+        data-testid={`add-detail-${detail.identifier}`}
+      >
+        <ItemCover
+          className="add__detail-cover"
+          identifier={detail.identifier}
+          title={detail.title}
+          testId={`add-detail-cover-${detail.identifier}`}
+        />
+        <h2 className="add__detail-title">{detail.title}</h2>
+        <p className="add__detail-meta">{metaLine(publisher, detail.creator, detail.year, runsOnLine(detail))}</p>
+        {description === '' ? null : (
+          <p className="add__detail-about">
+            {description}{' '}
+            {description.length >= 260 && !descriptionOpen ? (
+              <button type="button" className="add__link add__more" onClick={() => setDescriptionOpen(true)}>
+                More
+              </button>
+            ) : null}
+          </p>
+        )}
+        <dl className="add__facts">
+          <dt>Publisher</dt>
+          <dd>{publisher ?? detail.creator ?? 'Not recorded'}</dd>
+          <dt>Year</dt>
+          <dd>{detail.year ?? 'Not recorded'}</dd>
+          <dt>Runs on</dt>
+          <dd>{runsOnLine(detail)}</dd>
+          <dt>Download</dt>
+          <dd>{downloadLine(detail.meta)}</dd>
+          <dt>Archive item</dt>
+          <dd>
+            <a className="add__link" href={`https://archive.org/details/${detail.identifier}`} target="_blank" rel="noopener noreferrer">
+              {detail.identifier} ↗
+            </a>
+          </dd>
+        </dl>
+        {detail.meta.accessRestricted ? (
+          <p className="add__status add__status--sand" data-testid="add-not-ready">
+            This item is access-restricted on Archive.org, so it can&apos;t be installed from here.
+          </p>
+        ) : detail.meta.empty ? (
+          <p className="add__status add__status--sand" data-testid="add-not-ready">
+            {NOT_READY_LINE}: the item publishes no files.
+          </p>
+        ) : detail.curated !== null ? (
+          <p className="add__status add__status--blue">
+            {`✓ Tested here: ${soften(detail.curated.compat.summary)}`}
+          </p>
+        ) : installable ? (
+          <p className="add__status add__status--blue">Ready to install (Archive runs it in DOSBox)</p>
+        ) : (
+          <p className="add__status add__status--sand" data-testid="add-not-ready">
+            {NOT_READY_LINE}.
+          </p>
+        )}
+        {installable ? (
+          <>
+            <div className="add__detail-actions">
+              <button
+                type="button"
+                className="add__cta"
+                data-testid={`add-install-${detail.identifier}`}
+                disabled={installingId !== null}
+                onClick={() => void install(detail.recipe as Recipe)}
+              >
+                {installingId === (detail.recipe as Recipe).id ? 'Starting…' : `Install · ${sizeText}`}
+              </button>
+              <button
+                type="button"
+                className="add__ghost"
+                aria-expanded={showFiles}
+                onClick={() => setShowFiles((open) => !open)}
+              >
+                {showFiles ? 'Hide files' : 'Show files'}
+              </button>
+            </div>
+            {showFiles ? (
+              <table className="add__filetable">
+                <thead>
+                  <tr>
+                    <th scope="col">File</th>
+                    <th scope="col">Size</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.meta.files.map((file) => (
+                    <tr key={file.name}>
+                      <td>{file.name}</td>
+                      <td>{formatSize(file.size)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+            <p className="add__shelf-note">{SHELF_NOTE}</p>
+          </>
+        ) : null}
+      </aside>
+    );
   };
 
   const renderSearch = (): ReactNode => (
     <>
-      <div className="add__search-row">
-        <input
-          type="text"
-          className="admin__input"
-          data-testid="add-search-input"
-          placeholder="Search Archive.org, e.g. busytown"
-          aria-label="Search Archive.org"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') void runSearch(query);
-          }}
-        />
-        <button
-          type="button"
-          className="admin__button admin__button--primary"
-          data-testid="add-search-submit"
-          disabled={searching || query.trim() === ''}
-          onClick={() => void runSearch(query)}
-        >
-          {searching ? 'Searching…' : 'Search'}
-        </button>
+      <div className="add__search">
+        <label className="add__label" htmlFor="add-search-input">
+          Search Archive.org, or paste a link to a game
+        </label>
+        <div className="add__search-row">
+          <input
+            id="add-search-input"
+            type="text"
+            className="add__input"
+            data-testid="add-search-input"
+            placeholder="magic school bus"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void runSearch(query);
+            }}
+          />
+          <button
+            type="button"
+            className="add__cta"
+            data-testid="add-search-submit"
+            disabled={searching || query.trim() === ''}
+            onClick={() => void runSearch(query)}
+          >
+            {searching ? 'Searching…' : 'Search'}
+          </button>
+        </div>
+        <p className="add__hint">{LINK_HINT}</p>
       </div>
       {installError !== null ? <p className="admin__error">{installError}</p> : null}
       {searching ? <p className="admin__lede">Searching…</p> : null}
@@ -399,95 +776,79 @@ export default function AddGames() {
           Nothing found for “{lastQuery}”.
         </p>
       ) : null}
-      {hits !== null && hits.length > 0 ? (
-        <ul className="add__results" data-testid="add-search-results">
-          {hits.map((hit) => (
-            <li key={hit.identifier}>
-              <button
-                type="button"
-                className="add__result-btn"
-                data-testid={`add-search-result-${hit.identifier}`}
-                onClick={() => void openDetail(hit)}
-              >
-                <span className="add__result-title">{hit.title}</span>
-                <span className="add__result-meta">{metaLine(hit.year, hit.mediatype)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {selected !== null && detailLoading ? <p className="admin__lede">Loading item…</p> : null}
-      {detailError !== null ? (
-        <p className="admin__error" data-testid="add-detail-error">
-          {detailError}{' '}
-          <button
-            type="button"
-            className="admin__button admin__button--sm"
-            onClick={() => {
-              const hit = hits?.find((candidate) => candidate.identifier === selected);
-              if (hit) void openDetail(hit);
-            }}
-          >
-            Retry
-          </button>
-        </p>
-      ) : null}
-      {detail !== null ? (
-        <div className="add__detail" data-testid={`add-detail-${detail.hit.identifier}`}>
-          <h2 className="admin__h2" style={{ margin: 0 }}>
-            {detail.meta.metadata.title ?? detail.hit.title}
-          </h2>
-          {typeof detail.meta.metadata.description === 'string' ? (
-            <p className="add__card-sub">{stripHtml(detail.meta.metadata.description)}</p>
-          ) : null}
-          <table className="add__filetable">
-            <thead>
-              <tr>
-                <th scope="col">File</th>
-                <th scope="col">Size</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.meta.files.map((file) => (
-                <tr key={file.name}>
-                  <td>{file.name}</td>
-                  <td>{formatSize(file.size)}</td>
-                </tr>
+      <div className="add__split">
+        {hits !== null && hits.length > 0 ? (
+          <div className="add__results-col">
+            <p className="add__found" data-testid="add-search-results-count">
+              {hits.length} {hits.length === 1 ? 'game' : 'games'} found · software only
+            </p>
+            <ul className="add__results" data-testid="add-search-results">
+              {hits.map((hit) => (
+                <li key={hit.identifier}>
+                  <button
+                    type="button"
+                    className={`add__result${selected === hit.identifier ? ' add__result--selected' : ''}`}
+                    data-testid={`add-search-result-${hit.identifier}`}
+                    onClick={() => void openDetail(hit)}
+                  >
+                    <span className="add__result-cover">
+                      <ItemCover
+                        className="add__result-img"
+                        identifier={hit.identifier}
+                        title={hit.title}
+                        testId={`add-result-cover-${hit.identifier}`}
+                      />
+                    </span>
+                    <span className="add__result-body">
+                      <span className="add__result-title">{hit.title}</span>
+                      <span className="add__result-meta">
+                        {metaLine(hit.year, hit.creator ?? hit.publisher, hitPlatform(hit))}
+                      </span>
+                      <span className="add__result-chips">
+                        <span className={hitBadge(hit).className}>{hitBadge(hit).label}</span>
+                        {hit.itemSize > 0 ? <span className="add__chip-size">{formatSize(hit.itemSize)}</span> : null}
+                      </span>
+                    </span>
+                  </button>
+                </li>
               ))}
-            </tbody>
-          </table>
-          {detail.meta.accessRestricted ? (
-            <p className="add__not-ready-line" data-testid="add-not-ready">
-              This item is access-restricted on Archive.org, so it can&apos;t be installed from here.
-            </p>
-          ) : detail.recipe !== null ? (
-            <>
-              <p className="add__ready-line">Ready to install (Archive runs it in DOSBox)</p>
-              <button
-                type="button"
-                className="admin__button admin__button--primary"
-                data-testid={`add-install-${detail.hit.identifier}`}
-                disabled={installingId !== null}
-                onClick={() => void install(detail.recipe as Recipe)}
-              >
-                {installingId === detail.recipe.id ? 'Starting…' : 'Install'}
-              </button>
-            </>
-          ) : (
-            <p className="add__not-ready-line" data-testid="add-not-ready">
-              {NOT_READY_LINE}.
-            </p>
-          )}
-        </div>
-      ) : null}
+            </ul>
+          </div>
+        ) : null}
+        {selected !== null && detailLoading ? <p className="admin__lede">Loading item…</p> : null}
+        {detailError !== null ? (
+          <p className="admin__error" data-testid="add-detail-error">
+            {detailError}{' '}
+            <button
+              type="button"
+              className="admin__button admin__button--sm"
+              onClick={() => {
+                const hit = hits?.find((candidate) => candidate.identifier === selected);
+                if (hit) void openDetail(hit);
+                else if (selected !== null) void openItem(selected);
+              }}
+            >
+              Retry
+            </button>
+          </p>
+        ) : null}
+        {detail !== null ? renderDetail(detail) : null}
+      </div>
     </>
   );
 
-  // ---------- from this computer ----------
+  // ---------- from this computer (screen 05) ----------
 
   const [localFiles, setLocalFiles] = useState<File[]>([]);
   const [localName, setLocalName] = useState('');
   const [localStart, setLocalStart] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const addFiles = (list: FileList | File[] | null): void => {
+    const picked = Array.from(list ?? []);
+    if (picked.length > 0) setLocalFiles(picked);
+  };
 
   const installLocal = async (): Promise<void> => {
     const title = localName.trim();
@@ -513,64 +874,92 @@ export default function AddGames() {
   };
 
   const renderLocal = (): ReactNode => (
-    <div style={{ maxWidth: 480 }}>
-      <div className="admin__field">
-        <label className="admin__label" htmlFor="add-local-file">
-          Game file (zip / iso / cue + bin / img)
-        </label>
+    <div className="add__local">
+      <div
+        className={`add__drop${dragging ? ' add__drop--over' : ''}`}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          addFiles(event.dataTransfer.files);
+        }}
+      >
+        <svg
+          className="add__drop-icon"
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 16V4M7 9l5-5 5 5" />
+          <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+        </svg>
+        <p className="add__drop-title">Drop a game file here</p>
+        <p className="add__hint">zip, iso, cue + bin or img · it stays on this computer</p>
         <input
+          ref={fileInput}
           id="add-local-file"
           type="file"
+          className="add__file-input"
           accept=".zip,.iso,.cue,.bin,.img"
           multiple
           data-testid="add-local-file"
-          onChange={(event) => setLocalFiles(Array.from(event.target.files ?? []))}
+          onChange={(event) => addFiles(event.target.files)}
         />
+        <button type="button" className="add__ghost" onClick={() => fileInput.current?.click()}>
+          Choose file…
+        </button>
         {localFiles.length > 0 ? (
-          <p className="admin__hint" data-testid="add-local-files">
+          <p className="add__hint" data-testid="add-local-files">
             {localFiles.map((file) => `${file.name} (${formatSize(file.size)})`).join(', ')}
           </p>
-        ) : (
-          <p className="admin__hint">Nothing selected yet. The file stays on this computer.</p>
-        )}
+        ) : null}
       </div>
-      <div className="admin__field">
-        <label className="admin__label" htmlFor="add-local-name">
-          Name
+      <div className="add__field">
+        <label className="add__label" htmlFor="add-local-name">
+          Name on the kids&apos; shelf
         </label>
         <input
           id="add-local-name"
           type="text"
+          className="add__input"
           data-testid="add-local-name"
           value={localName}
           onChange={(event) => setLocalName(event.target.value)}
           placeholder="Math Blaster"
         />
       </div>
-      <div className="admin__field">
-        <label className="admin__label" htmlFor="add-local-start">
-          Start command
+      <div className="add__field">
+        <label className="add__label" htmlFor="add-local-start">
+          Program to start <span className="add__label-quiet">(DOS)</span>
         </label>
         <input
           id="add-local-start"
           type="text"
+          className="add__input add__input--mono"
           data-testid="add-local-start"
           value={localStart}
           onChange={(event) => setLocalStart(event.target.value)}
           placeholder="GAME.EXE"
         />
-        <span className="admin__hint">What DOSBox runs after mounting the file as C:.</span>
+        <span className="add__hint">
+          What DOSBox runs after it opens the file as drive C:. Leave it empty to land at the C:\&gt; prompt.
+        </span>
       </div>
-      <div className="admin__field">
-        <span className="admin__label">Platform</span>
-        <p className="admin__hint" data-testid="add-local-platform">
-          DOS
-        </p>
-      </div>
+      <p className="add__note">Games added by hand haven&apos;t been tested here. If one doesn&apos;t start, Diagnostics shows why.</p>
       {installError !== null ? <p className="admin__error">{installError}</p> : null}
       <button
         type="button"
-        className="admin__button admin__button--primary"
+        className="add__cta"
         data-testid="add-local-install"
         disabled={localFiles.length === 0 || localName.trim() === '' || installingId !== null}
         onClick={() => void installLocal()}
@@ -583,9 +972,9 @@ export default function AddGames() {
   // ---------- shell ----------
 
   return (
-    <section className="admin__section" data-testid="admin-add">
+    <section className="admin__section add" data-testid="admin-add">
       <h1 className="admin__h1">Add games</h1>
-      <p className="admin__lede">Install a curated game, search Archive.org, or use a file from this computer.</p>
+      <p className="admin__lede">Games we&apos;ve tested here, anything on Archive.org, or a file from this computer.</p>
       <div className="add__tabs" role="tablist" aria-label="Add games">
         {TABS.map((entry) => (
           <button
