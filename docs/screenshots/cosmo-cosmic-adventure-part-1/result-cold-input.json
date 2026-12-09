@@ -1,0 +1,56 @@
+{
+  "game": "cosmo-cosmic-adventure-part-1",
+  "phase": "cold",
+  "at": "2026-12-09T04:05:36.866Z",
+  "shots": [
+    {
+      "name": "80-cold-open",
+      "desc": "first picture on a cold browser after Keep going",
+      "colours": 37,
+      "mean": 91.4,
+      "bytes": 34343
+    },
+    {
+      "name": "03-save",
+      "desc": "R on the cold session's main menu: the game's own Restore a Game",
+      "colours": 37,
+      "mean": 94.4,
+      "bytes": 29985
+    },
+    {
+      "name": "81-after-restore",
+      "desc": "Enter on the restore list, if one came up",
+      "colours": 33,
+      "mean": 65.9,
+      "bytes": 21987
+    },
+    {
+      "name": "82-right-before",
+      "desc": null,
+      "colours": 33,
+      "mean": 65.9,
+      "bytes": 21987
+    },
+    {
+      "name": "82-right-after",
+      "desc": "after holding ArrowRight 2500 ms",
+      "colours": 24,
+      "mean": 19.1,
+      "bytes": 11143
+    },
+    {
+      "name": "04-after-restart",
+      "desc": "where the cold session stands",
+      "colours": 35,
+      "mean": 96.7,
+      "bytes": 26575
+    }
+  ],
+  "notes": [
+    "ready overlay: keep-going",
+    "hold ArrowRight 2500 ms → 69.58 % of the picture changed",
+    "saves dir: [{\"name\":\"_opfs_games_cosmo-cosmic-adventure-part-1_bundle_game.jsdos.changes\",\"size\":226}]",
+    "guest tree: c/ 0 | c/COSMO1.SVT 24"
+  ],
+  "errors": []
+}

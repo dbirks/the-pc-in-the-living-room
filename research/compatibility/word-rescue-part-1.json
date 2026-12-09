@@ -1,0 +1,85 @@
+{
+  "gameId": "word-rescue-part-1",
+  "title": "Word Rescue — Part 1 (shareware, 1992, FormGen / Apogee, DOS)",
+  "edition": {
+    "name": "Word Rescue Part 1 v1.0 (shareware episode)",
+    "year": 1992,
+    "platform": "MS-DOS (EGA/VGA, Adlib / Sound Blaster)",
+    "language": "en",
+    "publisher": "FormGen, Inc. (released as Apogee shareware; the title card says 'SHAREWARE BY APOGEE')"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "word-rescue-part-1sw-1992formgen-inc.educational",
+      "files": [
+        {
+          "name": "WordRescue-Part1sw1992formgenInc.educational.zip",
+          "size": 313029,
+          "sha1": "c2861a892614ce1d727775e3ad4048a63d347d4f",
+          "md5": "fb02a81f044f660019416f089465b0be"
+        }
+      ],
+      "notes": "Live metadata read 2026-12-09 from https://archive.org/metadata/word-rescue-part-1sw-1992formgen-inc.educational — the zip is the only game file; downloaded once to ~/retro-media/word-rescue-part-1/wr.zip and `sha1sum` returned c2861a892614ce1d727775e3ad4048a63d347d4f, matching the manifest. FLAT zip (no top folder): WR1.EXE 187,359 B + overlays WR1.1-7 + word data WR1.D0-D14 + Adlib sounds WR1.S0-S14 + file_id.diz, all dated 1992-03-18. file_id.diz: 'Name:Word Rescue- Part 1 / Version:1.0 / Flags:Shareware / Year:1992 / Publisher:FormGen, Inc.'. The item carries NO Emularity hints (no emulator/emulator_start/dosbox_drive_d), so `recipeFromArchiveItem` returns null for it and the Search tab offers no Install button — the curated card is the only path in."
+    }
+  ],
+  "runtime": {
+    "candidate": "jsdos-dosbox",
+    "guestOs": "DOS",
+    "notes": "Plain real-mode DOS COM/EXE game on the Apogee WGRID engine (the same family as Duke Nukem 1, which the item's own description says). Built-in `dosbox` backend, default `cycles: auto`, `memsize: 16`, default absolute pointer wire — none of it needed tuning; the game is keyboard-only."
+  },
+  "install": {
+    "steps": [
+      "No installer: the zip IS the installed tree. C: = the zip, `[autoexec]` = mount c c, c:, WR1.EXE (recipe build.mounts + build.start).",
+      "Verified through the app 2026-12-09: parent setup → Add games → Recommended card → Install → done in 32 s, 0 retries, library approve switch set, tile appeared on the shelf (docs/screenshots/word-rescue-part-1/00-library.png).",
+      "Total download 313,029 B — the cheapest install in the catalog by two orders of magnitude."
+    ],
+    "executable": "WR1.EXE"
+  },
+  "saves": {
+    "native": "none",
+    "location": "the guest writes C:\\HIGH.WR1 (its high-score table) — read out of OPFS twice, and it is 0 bytes",
+    "notes": "No progress survives a restart. The intro asks 'What is your name?' on every boot, including after a full browser-process close and Home (docs/screenshots/word-rescue-part-1/52-name-prompt.png is byte-identical to the first prompt, so the field was empty). `--phase changes` read the js-dos filesystem save both before and after that restart: `_opfs_games_word-rescue-part-1_bundle_game.jsdos.changes` 198 B, 2 entries, `c/` and `c/HIGH.WR1 0`."
+  },
+  "level": "C4",
+  "evidence": [
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "RECIPE ADDED AND INSTALLED THROUGH THE APP. Production build (`pnpm exec vite build --outDir dist-ng`), served by `node server/serve.mjs --port 8816 --dir dist-ng`, fresh profile ~/.cache/rl-work/ng-new-games/p1 driven by the committed spike driver `spikes/c5-sweep/run.mjs` (setup → Add games → Recommended → Install → Library approve). Install finished in 32 s with no relay retries; the card read 'Ready! ✓ On the kids' shelf'; the library row was approved and the tile was on /."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "IT BOOTS AND IT IS THE GAME, NOT AN EMULATOR SHELL. 12-14 s after tapping the tile the guest paints its own art: 'Hello. I'm Benny Bookworm. / What is your name?' with a green snake with an umbrella and a blinking caret in a teal field (01-title.png, colours 28, mean 142.8) and the title card 'WORD RESCUE PART 1 — SHAREWARE BY APOGEE' (11-boot.png, colours 39, mean 137.3; also 01b-title-card.png). Typing ADA moved 0.19 % of the picture (the glyphs in the field, 33-name-typed.png vs 32-name-prompt.png) and Enter moved 8.38 %, which is the name being taken."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "C4, MEANINGFUL GRAPHICS AND INPUT. One session walked title → story → name → the story briefing pages (31-story.png 'The Story: the mean ol' Gruzzles can't read', 36-story-3.png, 37-story-4.png, 40-right-2.png 'Press the W to see a list of words and their pictures or H for Help'), each Enter moving 13-80 % of the picture against a 0 % idle control. It then reached REAL PLAY: 42-back-to-play.png (copied to the canonical name 02-gameplay.png) is the play field — the girl at the door, three 'bask' crates, two '?' tiles, the house with the red door, and the game's own HUD: the word-slot boxes along the top, a letter tile, and the target word 'cup' in the box at the bottom. Inside that screen `w` opened the game's own word/picture list (41-word-list.png, 70.6 % of the picture, mean 201.7 / white 39.7 % — the list is a light page) and Enter closed it again (42, 90.08 %). Arrow keys changed 13.09-13.6 % each against a 1.19 % idle control (43-idle.png over 10 s), so the picture moves on its own and the keys move it more than that."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "C5 NOT GRANTED — MEASURED, NOT ASSUMED. Home → the app's done overlay → browser PROCESS closed → same profile reopened → 'Keep going' (the overlay was offered, so the install persisted) → title card at 17 s → story → and the game asked 'What is your name?' again with an EMPTY field (52-name-prompt.png, 14,977 B, byte-identical to the very first prompt at 01-title.png). The child lands back at a name prompt, not in play, and `c/HIGH.WR1` is still 0 B (same 198 B / 2-entry changes zip read before the restart), so nothing came back. Level stops at C4 on the C-scale's own wording (C5 = save/restart verified)."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "ONE HARNESS NOTE WORTH FIXING IN THE DRIVER, NOT THE APP: `keyboard.press('Down')` throws 'Unknown key' — the driver's step schema takes Playwright key names, so 'ArrowDown'. It cost one play phase (failure-play.png is that crash). Also `pnpm build -- --outDir dist-ng` silently builds to `dist` (the flag reaches `tsc`, not `vite`), so the correct command is `pnpm exec vite build --outDir dist-ng`."
+    }
+  ],
+  "knownIssues": [
+    "The game wants a name every single launch, and the app has no way to type one for a child who cannot type yet; the parent has to do it, and it is asked again after every Home.",
+    "Sound was not measured this pass (no analyser on this run); the shareware title card and the Adlib sound files (WR1.S0-S14) are in the tree, but 'it has sound' is not something this file claims.",
+    "Shareware episode 1 of 3: the child reaches the later levels only by finishing this one, and no episodes 2-3 exist in this item."
+  ],
+  "blocker": "Nothing blocks C4; it is measured. C5 has nothing to save: the title keeps only an empty C:\\HIGH.WR1, so a C5 claim would be false. If we want C5 for it, the way is to score a high score on purpose and prove `c/HIGH.WR1` is non-empty and comes back through 'Keep going'.",
+  "nextStep": "Ordered. (1) Score once and re-read the changes zip — that is the only route to C5 for this title, and it also tells a parent whether the game rewards play across sessions. (2) Measure audio with the analyser in spikes/jsdos/busytown-game.mjs's shape — the item's description promises Adlib and Sound Blaster and we have not proven either. (3) Consider a `launchSteps` script (ADR 0025) that types a default name, so a 7-year-old who cannot type is not gated at the very first screen; that needs a decision about the name the game will show back to them. (4) Check the same publisher's registered/full release if one turns up on the Archive — Part 1 alone is 3 levels of a spelling game.",
+  "references": [
+    "https://archive.org/details/word-rescue-part-1sw-1992formgen-inc.educational",
+    "https://archive.org/metadata/word-rescue-part-1sw-1992formgen-inc.educational",
+    "https://www.mobygames.com/game/14663/word-rescue/",
+    "file:///home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/"
+  ]
+}

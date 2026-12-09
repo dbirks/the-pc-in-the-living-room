@@ -1440,6 +1440,97 @@ export const recipes: Recipe[] = [
     compat: { level: 'C5', saves: 'native-fs', summary: 'Plays, saves, and keeps its saves after a restart.' },
   },
 
+  {
+    // Word Rescue, episode 1 of the shareware release: a spelling/reading game on
+    // the Apogee (Duke Nukem I) engine, which is why the zip is one EXE plus
+    // overlay/data/sound chunks and nothing else. Item file list read live
+    // 2026-12-09 from https://archive.org/metadata/word-rescue-part-1sw-1992formgen-inc.educational
+    // (the zip is the ONLY game file; sha1/md5 are Archive's own). The zip is flat,
+    // so it mounts straight onto C: and `start` names WR1.EXE — the overlays
+    // (WR1.1-7), word data (WR1.D0-D14) and Adlib sounds (WR1.S0-S14) must sit next
+    // to the EXE, which a folder mount gives them. This item carries NO Emularity
+    // hints (no `emulator`/`emulator_start` in its metadata), so Search would offer
+    // no Install button for it: the curated card is the only way in.
+    id: 'word-rescue-part-1',
+    title: 'Word Rescue',
+    edition:
+      'Word Rescue — Part 1, shareware episode (FormGen 1992, DOS). Freeware shareware: 1 of 3 episodes.',
+    year: 1992,
+    platform: 'DOS',
+    runtime: 'jsdos',
+    sources: [
+      {
+        identifier: 'word-rescue-part-1sw-1992formgen-inc.educational',
+        name: 'WordRescue-Part1sw1992formgenInc.educational.zip',
+        size: 313029,
+        sha1: 'c2861a892614ce1d727775e3ad4048a63d347d4f',
+        md5: 'fb02a81f044f660019416f089465b0be',
+        role: 'game',
+      },
+    ],
+    build: {
+      mounts: [{ drive: 'C', source: 'WordRescue-Part1sw1992formgenInc.educational.zip' }],
+      start: 'WR1.EXE',
+    },
+    coverFrom: 'word-rescue-part-1sw-1992formgen-inc.educational',
+    // Measured through the app 2026-12-09 (research/compatibility/word-rescue-part-1.json):
+    // installed in 32 s, played into the word game (42-back-to-play.png is the play field
+    // with the target word `cup` and the empty letter slots), W opens its own word list,
+    // arrows/Enter all move the picture 8-80 % against a 1.19 % idle control. No save:
+    // the guest tree only ever carries an empty c/HIGH.WR1, and a cold restart asks the
+    // player's name again — so C4, and C5 is NOT claimed on the busytown standard because
+    // the child lands back at a name prompt, not in play.
+    compat: {
+      level: 'C4',
+      saves: 'none',
+      summary: 'Plays; type a name, then arrows and W. It asks the name again every time.',
+    },
+  },
+  {
+    // Cosmo's Cosmic Adventure, episode 1 of the Apogee shareware release. Unlike
+    // Word Rescue this item DOES carry the Emularity hints (`emulator=dosbox`,
+    // `emulator_start=cosmo1.exe`, `emulator_ext=ZIP`), so Search can install it;
+    // the curated card copies exactly what `recipeFromArchiveItem` builds for it
+    // (one C: mount + Archive's start string), the same way busytown-1993 does, so
+    // a parent who finds it by card and a parent who finds it by search get the
+    // same bytes. Flat zip: COSMO1.EXE + its VOL/STN data, plus the registration
+    // nag programs (CATALOG.EXE, DEALERS.EXE) we never start.
+    id: 'cosmo-cosmic-adventure-part-1',
+    title: 'Cosmo\'s Cosmic Adventure',
+    edition:
+      'Cosmo\'s Cosmic Adventure — episode 1, shareware (Apogee 1992, DOS). Shareware: 1 of 3 episodes.',
+    year: 1992,
+    platform: 'DOS',
+    runtime: 'jsdos',
+    sources: [
+      {
+        identifier: 'cosmo1-sw',
+        name: 'cosmo1.zip',
+        size: 508711,
+        sha1: '7792d43e26b3387829d7529fcec3500a5bdf3faf',
+        md5: '86c6d5256820b3ab44c16bf641750b4b',
+        role: 'game',
+      },
+    ],
+    build: {
+      mounts: [{ drive: 'C', source: 'cosmo1.zip' }],
+      start: 'COSMO1.EXE',
+    },
+    coverFrom: 'cosmo1-sw',
+    // Measured through the app 2026-12-09 (research/compatibility/cosmo-cosmic-adventure-part-1.json):
+    // installed in 30 s, main menu reached, B starts the level (04-right.png: the ship, the
+    // platforms and the SCORE/HEALTH/BOMBS/STARS panel), and the game answers HELD keys —
+    // ArrowRight 2500 ms changed 27.7 %, ArrowLeft 27.95 %, ArrowUp 29.42 %, against a 0.02 %
+    // idle control — while a 30 ms tap changes under 0.6 %. It writes c\COSMO1.SVT (24 B) and
+    // its own R)estore a Game answers 'One Moment' on a cold restart (81-after-restore.png),
+    // but nothing non-trivial was in that save, so C5 is not claimed.
+    compat: {
+      level: 'C4',
+      saves: 'native-fs',
+      summary: 'Plays; hold the arrow keys to move (a quick tap is ignored). Shareware episode 1.',
+    },
+  },
+
 ];
 
 export function getRecipe(id: string): Recipe | undefined {

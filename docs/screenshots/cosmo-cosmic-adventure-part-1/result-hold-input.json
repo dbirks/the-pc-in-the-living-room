@@ -1,0 +1,168 @@
+{
+  "game": "cosmo-cosmic-adventure-part-1",
+  "phase": "hold",
+  "at": "2026-12-09T03:59:03.730Z",
+  "shots": [
+    {
+      "name": "60-open",
+      "desc": "where the session opens",
+      "colours": 37,
+      "mean": 91.4,
+      "bytes": 34343
+    },
+    {
+      "name": "61-newgame",
+      "desc": "after B on the main menu",
+      "colours": 37,
+      "mean": 94.5,
+      "bytes": 29960
+    },
+    {
+      "name": "62-level",
+      "desc": "after Enter — the level",
+      "colours": 33,
+      "mean": 65.9,
+      "bytes": 21987
+    },
+    {
+      "name": "62b-help",
+      "desc": "F1 on the level: the game's own help/key chart",
+      "colours": 22,
+      "mean": 8.1,
+      "bytes": 8567
+    },
+    {
+      "name": "63-idle-a",
+      "desc": null,
+      "colours": 35,
+      "mean": 96.7,
+      "bytes": 26575
+    },
+    {
+      "name": "64-idle-b",
+      "desc": "idle control, 6 s after 63",
+      "colours": 35,
+      "mean": 96.6,
+      "bytes": 26601
+    },
+    {
+      "name": "70-right-before",
+      "desc": null,
+      "colours": 35,
+      "mean": 96.6,
+      "bytes": 26478
+    },
+    {
+      "name": "70-right-after",
+      "desc": "after holding ArrowRight 2500 ms",
+      "colours": 35,
+      "mean": 88.4,
+      "bytes": 20699
+    },
+    {
+      "name": "71-right-again-before",
+      "desc": null,
+      "colours": 35,
+      "mean": 88.4,
+      "bytes": 20711
+    },
+    {
+      "name": "71-right-again-after",
+      "desc": "after holding ArrowRight 2500 ms",
+      "colours": 35,
+      "mean": 89.7,
+      "bytes": 21641
+    },
+    {
+      "name": "72-left-before",
+      "desc": null,
+      "colours": 35,
+      "mean": 89.7,
+      "bytes": 21685
+    },
+    {
+      "name": "72-left-after",
+      "desc": "after holding ArrowLeft 2000 ms",
+      "colours": 35,
+      "mean": 96.4,
+      "bytes": 26723
+    },
+    {
+      "name": "73-up-before",
+      "desc": null,
+      "colours": 35,
+      "mean": 96.4,
+      "bytes": 26689
+    },
+    {
+      "name": "73-up-after",
+      "desc": "after holding ArrowUp 1200 ms",
+      "colours": 36,
+      "mean": 98.1,
+      "bytes": 28169
+    },
+    {
+      "name": "74-ctrl-before",
+      "desc": null,
+      "colours": 36,
+      "mean": 98.1,
+      "bytes": 28177
+    },
+    {
+      "name": "74-ctrl-after",
+      "desc": "after holding Control 800 ms",
+      "colours": 36,
+      "mean": 98,
+      "bytes": 28190
+    },
+    {
+      "name": "75-alt-before",
+      "desc": null,
+      "colours": 36,
+      "mean": 98.1,
+      "bytes": 28138
+    },
+    {
+      "name": "75-alt-after",
+      "desc": "after holding Alt 800 ms",
+      "colours": 36,
+      "mean": 94.6,
+      "bytes": 27764
+    },
+    {
+      "name": "76-space-before",
+      "desc": null,
+      "colours": 36,
+      "mean": 94.7,
+      "bytes": 27746
+    },
+    {
+      "name": "76-space-after",
+      "desc": "after holding Space 800 ms",
+      "colours": 36,
+      "mean": 98.1,
+      "bytes": 28210
+    },
+    {
+      "name": "77-end",
+      "desc": "where the session ended",
+      "colours": 36,
+      "mean": 98.1,
+      "bytes": 28169
+    }
+  ],
+  "notes": [
+    "ready overlay: keep-going",
+    "idle 6 s = 0.02 %",
+    "hold ArrowRight 2500 ms → 27.7 % of the picture changed",
+    "hold ArrowRight 2500 ms → 1.86 % of the picture changed",
+    "hold ArrowLeft 2000 ms → 27.95 % of the picture changed",
+    "hold ArrowUp 1200 ms → 29.42 % of the picture changed",
+    "hold Control 800 ms → 0.19 % of the picture changed",
+    "hold Alt 800 ms → 10.14 % of the picture changed",
+    "hold Space 800 ms → 10.01 % of the picture changed",
+    "saves dir: [{\"name\":\"_opfs_games_cosmo-cosmic-adventure-part-1_bundle_game.jsdos.changes\",\"size\":226}]",
+    "guest tree: c/ 0 | c/COSMO1.SVT 24"
+  ],
+  "errors": []
+}

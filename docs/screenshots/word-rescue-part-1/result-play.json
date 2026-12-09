@@ -1,0 +1,188 @@
+{
+  "game": "word-rescue-part-1",
+  "phase": "play",
+  "at": "2026-12-09T03:44:28.193Z",
+  "steps": [
+    "key Enter",
+    "changed 30-boot→31-story: 79.16%",
+    "key Enter",
+    "changed 31-story→32-name-prompt: 61.82%",
+    "type ADA",
+    "changed 32-name-prompt→33-name-typed: 0.19%",
+    "key Enter",
+    "changed 33-name-typed→34-after-name: 8.38%",
+    "key Enter",
+    "changed 34-after-name→35-story-2: 0%",
+    "key Enter",
+    "changed 35-story-2→36-story-3: 80.18%",
+    "key Enter",
+    "changed 36-story-3→37-story-4: 17.51%",
+    "key Enter",
+    "changed 37-story-4→38-play-area: 13.09%",
+    "key ArrowRight",
+    "changed 38-play-area→39-right: 13.6%",
+    "key ArrowRight",
+    "changed 39-right→40-right-2: 13.9%",
+    "key w",
+    "changed 40-right-2→41-word-list: 70.6%",
+    "key Enter",
+    "changed 41-word-list→42-back-to-play: 90.08%",
+    "changed 42-back-to-play→43-idle: 1.19%"
+  ],
+  "shots": [
+    {
+      "name": "30-boot",
+      "desc": "third session: the title card, 14 s after the tile tap",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/30-boot.png",
+      "secs": 16,
+      "bytes": 27905,
+      "colors": 39,
+      "mean": 137.3,
+      "white": 2.5
+    },
+    {
+      "name": "31-story",
+      "desc": null,
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/31-story.png",
+      "secs": 20,
+      "bytes": 13707,
+      "colors": 22,
+      "mean": 175.8,
+      "white": 3.6
+    },
+    {
+      "name": "32-name-prompt",
+      "desc": null,
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/32-name-prompt.png",
+      "secs": 25,
+      "bytes": 14977,
+      "colors": 28,
+      "mean": 142.8,
+      "white": 2.5
+    },
+    {
+      "name": "33-name-typed",
+      "desc": null,
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/33-name-typed.png",
+      "secs": 27,
+      "bytes": 15076,
+      "colors": 28,
+      "mean": 142.9,
+      "white": 2.6
+    },
+    {
+      "name": "34-after-name",
+      "desc": null,
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/34-after-name.png",
+      "secs": 34,
+      "bytes": 16123,
+      "colors": 29,
+      "mean": 144,
+      "white": 3.4
+    },
+    {
+      "name": "35-story-2",
+      "desc": null,
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/35-story-2.png",
+      "secs": 39,
+      "bytes": 16123,
+      "colors": 29,
+      "mean": 144,
+      "white": 3.4
+    },
+    {
+      "name": "36-story-3",
+      "desc": null,
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/36-story-3.png",
+      "secs": 44,
+      "bytes": 19332,
+      "colors": 29,
+      "mean": 161,
+      "white": 6.3
+    },
+    {
+      "name": "37-story-4",
+      "desc": null,
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/37-story-4.png",
+      "secs": 49,
+      "bytes": 17520,
+      "colors": 29,
+      "mean": 167.2,
+      "white": 7.4
+    },
+    {
+      "name": "38-play-area",
+      "desc": "past the story pages — hoped-for play area",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/38-play-area.png",
+      "secs": 56,
+      "bytes": 17228,
+      "colors": 30,
+      "mean": 164,
+      "white": 5.3
+    },
+    {
+      "name": "39-right",
+      "desc": null,
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/39-right.png",
+      "secs": 59,
+      "bytes": 18135,
+      "colors": 30,
+      "mean": 166.1,
+      "white": 6.3
+    },
+    {
+      "name": "40-right-2",
+      "desc": "gameplay: walked right twice",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/40-right-2.png",
+      "secs": 62,
+      "bytes": 19091,
+      "colors": 30,
+      "mean": 163.9,
+      "white": 6.6
+    },
+    {
+      "name": "41-word-list",
+      "desc": "press W: the game's own word list",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/41-word-list.png",
+      "secs": 66,
+      "bytes": 11200,
+      "colors": 21,
+      "mean": 201.7,
+      "white": 39.7
+    },
+    {
+      "name": "42-back-to-play",
+      "desc": null,
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/42-back-to-play.png",
+      "secs": 70,
+      "bytes": 21303,
+      "colors": 38,
+      "mean": 160.9,
+      "white": 15.6
+    },
+    {
+      "name": "43-idle",
+      "desc": "10 s idle control",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/43-idle.png",
+      "secs": 80,
+      "bytes": 21696,
+      "colors": 38,
+      "mean": 160.8,
+      "white": 15.6
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "ready overlay: keep-going"
+  ],
+  "tapAt": "2026-12-09T03:44:30.129Z",
+  "failure": "Error: keyboard.press: Unknown key: \"Down\"",
+  "traps": 0,
+  "counters": {
+    "keys": 11,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

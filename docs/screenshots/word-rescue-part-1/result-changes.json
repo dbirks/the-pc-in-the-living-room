@@ -1,0 +1,20 @@
+{
+  "game": "word-rescue-part-1",
+  "phase": "changes",
+  "at": "2026-12-09T03:50:10.016Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "saves rows: {\"saves\":[{\"id\":2,\"kind\":\"fs\",\"opfsPath\":\"saves/word-rescue-part-1/1796787781160.bin\",\"createdAt\":1796787781160},{\"id\":3,\"kind\":\"fs\",\"opfsPath\":\"saves/word-rescue-part-1/1796787950636.bin\",\"createdAt\":1796787950636},{\"id\":4,\"kind\":\"fs\",\"opfsPath\":\"saves/word-rescue-part-1/1796788104933.bin\",\"createdAt\":1796788104933}],\"games\":[\"word-rescue-part-1:ready\"]}",
+    "_opfs_games_word-rescue-part-1_bundle_game.jsdos.changes: 2 entries, 198 B"
+  ],
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "gameId": "cosmo-cosmic-adventure-part-1",
+  "title": "Cosmo's Cosmic Adventure — Episode 1 (shareware, 1992, Apogee, DOS)",
+  "edition": {
+    "name": "Cosmo's Cosmic Adventure from Outer Space, episode 1 of 3 (shareware, dated 15/04/1992 in the item's own `date`)",
+    "year": 1992,
+    "platform": "MS-DOS (EGA/VGA, Adlib; 286+ per the item's file_id.diz)",
+    "language": "en",
+    "publisher": "Apogee Software"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "cosmo1-sw",
+      "files": [
+        {
+          "name": "cosmo1.zip",
+          "size": 508711,
+          "sha1": "7792d43e26b3387829d7529fcec3500a5bdf3faf",
+          "md5": "86c6d5256820b3ab44c16bf641750b4b"
+        }
+      ],
+      "notes": "Live metadata read 2026-12-09 from https://archive.org/metadata/cosmo1-sw: emulator=dosbox, emulator_ext=ZIP, emulator_start=cosmo1.exe, mobygames https://www.mobygames.com/game/910/cosmos-cosmic-adventure/, from Fatal Distractions CD chapter 12. Downloaded once to ~/retro-media/cosmo1-sw/cosmo1.zip; `sha1sum` = 7792d43e26b3387829d7529fcec3500a5bdf3faf, matching. FLAT zip: COSMO1.EXE 62,081 + COSMO1.VOL 1,359,939 + COSMO1.STN 607,004 (the episode's data) + the registration nag (CATALOG.EXE, DEALERS.EXE, ORDER.FRM, LICENSE.DOC). Because the item carries the Emularity hints, `recipeFromArchiveItem` builds the same recipe from Search; the curated card deliberately copies its mounts+start, the busytown-1993 convention."
+    }
+  ],
+  "runtime": {
+    "candidate": "jsdos-dosbox",
+    "guestOs": "DOS",
+    "notes": "Real-mode DOS EGA/VGA platformer, built-in `dosbox` backend, `cycles: auto`, `memsize: 16`, absolute pointer wire — nothing tuned. Keyboard-only: the game never reads INT 33h for play, so the whole Busytown pointer class does not apply here."
+  },
+  "install": {
+    "steps": [
+      "No installer: the zip IS the installed tree. C: = the zip, `[autoexec]` = mount c c, c:, COSMO1.EXE.",
+      "Verified through the app 2026-12-09: Recommended card → Install → 'Ready! ✓ On the kids' shelf' in 30 s, 0 retries, library approve set (docs/screenshots/cosmo-cosmic-adventure-part-1/00-library.png).",
+      "Total download 508,711 B."
+    ],
+    "executable": "COSMO1.EXE"
+  },
+  "saves": {
+    "native": "native-fs",
+    "location": "the guest writes C:\\COSMO1.SVT (24 B), read out of OPFS as the whole js-dos changes zip",
+    "notes": "The game has its own R)estore a Game on the main menu, and it restores: on a cold browser (separate driver process, so the browser process really exited) the menu's R + Enter painted the game's own 'One Moment' alien card (81-after-restore.png) and put the play field back up (04-after-restart.png, SCORE/HEALTH/BOMBS/STARS, 3 health bars, score 0). What came back was the state as saved — score 0, because we scored nothing — so the save PATH works and the save CONTENT is untested. The same 24-byte c/COSMO1.SVT was present in the changes zip before the restart and after it, so the file itself crossed the browser-restart boundary."
+  },
+  "level": "C4",
+  "evidence": [
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "RECIPE ADDED AND INSTALLED THROUGH THE APP in 30 s on the production build served at 127.0.0.1:8816 (`pnpm exec vite build --outDir dist-ng` + `node server/serve.mjs --port 8816 --dir dist-ng`), profile ~/.cache/rl-work/ng-new-games/p2, driven by `spikes/c5-sweep/run.mjs --phase install`."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "IT BOOTS INTO ITS OWN FRONT DOOR. 14 s after the tile tap: 01-title.png is the disc's own title picture, read in full — the ship on the hill, Cosmo walking the path, the signboard 'FORBIDDEN PLANET / ADVENTURE 1 OF 3', and along the bottom 'PUBLISHED BY APOGEE' and 'THIS IS SHAREWARE' (colours 37, mean 91.4, 34,343 B — the same bytes the cold session came back to, so the boot is deterministic). One Enter opens the game's MAIN MENU (11-help.png, also 03-save.png — that file is the menu with its R)ESTORE A GAME line, not a save panel): 'MAIN MENU / B)EGIN NEW GAME / R)ESTORE A GAME / S)TORY / I)NSTRUCTIONS / A)IGH SCORES / G)AME REDEFINE / O)RDERING INFO / F)OREIGN ORDERS / A)POGEE'S BBS / D)EMO / C)REDITS / T)ITLE SCREEN / Q)UIT GAME'. So the shareware episode boundary is the game's own words, 'ADVENTURE 1 OF 3', which is what the card should say."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "C4, AND THE WAY IT ANSWERS THE KEYBOARD IS THE FINDING. B begins the level and 04-right.png (copied to the canonical name 02-gameplay.png) is real play: Cosmo's ship on the left, the alien landscape, the pink creature, and the game's own HUD — SCORE 0, four HEALTH bars (three full), BOMBS 0, STARS 0, 'PRESS F1 FOR HELP'. First measurement said the arrows did nothing: 25-50 ms taps changed 0.02-0.62 % of the picture against a 0.02-0.55 % idle control (05-right-more, 06-up, 07-fire-x, 08-fire-ctrl, 13-left-3, 14-right-4), which is why an earlier entry here nearly called this title unplayable. It is not a dead game, it is a HELD-key game: with `keyboard.down(key)` held 2.5 s (spikes-independent driver at ~/.cache/rl-work/ng-new-games/cosmo-input.mjs, --phase hold), ArrowRight changed 27.70 % of the picture and the next ArrowRight hold 1.86 % (he had reached the edge of the ledge), ArrowLeft 27.95 %, ArrowUp 29.42 %, Alt 10.14 %, Space 10.01 %, Control 0.19 %, against an idle control of 0.02 % over 6 s (63-idle-a/64-idle-b). 70-right-after.png is the game's own 'COSHIC HINT! THESE HINT GLOBES WILL HELP VO… / PRESS SPACE TO HURRY OR PRESS ANY KEY TO EXIT' card — i.e. the walk landed him on a hint globe, which is interaction, not noise. So: meaningful input, verified, and the child must HOLD the arrow key, which the app's key path already does (a press in the page becomes a held key while the key is physically down)."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "SAVE/RESTART LEG RUN AND WHY IT STOPS AT C4. Home (the app's done overlay, then Home) → the driver process exits → a NEW process reopens the SAME profile → 'Keep going' (the overlay was offered, so the install persisted) → the picture 8 s in is the game's own title/menu (80-cold-open.png, colours 37 mean 91.4, bytes 34,343 — identical bytes to the first session's 01-title.png, so the boot is deterministic) → R + Enter → the game's 'One Moment' restore card (81-after-restore.png, mean 65.9) → 04-after-restart.png is the level with SCORE 0 and three health bars, and a 2.5 s ArrowRight hold there moved 69.58 % of the picture, so the restored session plays. The changes zip read after this phase is the same 226 B / 2 entries with c/COSMO1.SVT 24 B. We never scored a point, so nothing distinguishes 'restored my progress' from 'started episode 1 at zero' — hence C4, and the C5 claim is deferred rather than assumed. `saves: native-fs` is the honest field: a native file exists, is written by the game, crosses the restart, and the game's own Restore screen uses it."
+    }
+  ],
+  "knownIssues": [
+    "A quick tap of an arrow does nothing measurable; play needs a held key. A 7-year-old taps; expect them to think the game is broken for the first second or two. Worth one measured child test.",
+    "The game's own G)AME REDEFINE menu was not touched, so we do not know whether its keys can be changed to something friendlier.",
+    "Sound was not measured this pass; the Adlib claim from the item's file_id.diz ('9 AD LIB theme songs') is unverified here.",
+    "The item is the Fatal Distractions CD chapter-12 repack of the episode-1 shareware disk, not the publisher's own distributor archive, so a different (registered or full-episode) image may exist under another identifier.",
+    "The first pass of this task recorded 'arrow keys do nothing on this title' from tap-shaped presses only; that entry is superseded by the held-key numbers above. Left in place because the mistake (a test harness that can only tap) is the interesting part."
+  ],
+  "blocker": "Nothing blocks C4 — it is measured with held keys. C5 needs one thing: score a point (or die) on purpose, go Home, restart, and prove SCORE came back non-zero out of c/COSMO1.SVT. Until that number moves, 'saves work' would be a claim about the file, not about the game.",
+  "nextStep": "Ordered. (1) Score ≥ 1 point, Home, cold restart, R → read the SCORE digits off the screenshot; that is the whole C5 test and it is ~6 minutes. (2) Audio analyser measurement (the same shape as spikes/jsdos/busytown-game.mjs). (3) A held-key test on a real tablet/touch: the app's own key buttons (if any) must be hold-able, and a tap-shaped on-screen arrow would reproduce exactly the nothing-happens experience measured here. (4) If the shelf wants the full game, look for `cosmo2`/registered images on the Archive — but the episode-1 shareware is freely distributable and the registered set is not, so the honest card is the shareware one.",
+  "references": [
+    "https://archive.org/details/cosmo1-sw",
+    "https://archive.org/metadata/cosmo1-sw",
+    "https://www.mobygames.com/game/910/cosmos-cosmic-adventure/",
+    "https://downunder.apogee1.com/games/cosmic1",
+    "file:///home/david/.cache/rl-work/ng-tree/docs/screenshots/cosmo-cosmic-adventure-part-1/"
+  ]
+}

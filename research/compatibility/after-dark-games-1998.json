@@ -1,0 +1,78 @@
+{
+  "gameId": "after-dark-games-1998",
+  "title": "After Dark Games (1998, Berkeley Systems / Sierra On-Line, Mac/PC hybrid CD-ROM)",
+  "edition": {
+    "name": "After Dark Games (1998)(Berkeley Systems)[Mac-PC] — retail CD-ROM, ISO image",
+    "year": 1998,
+    "platform": "Windows 95 (32-bit PE; the disc also carries a Macintosh/HFS partition)",
+    "language": "en",
+    "publisher": "Berkeley Systems (Sierra On-Line; SIERRA.INF ProductID 70571, Version 1.0)"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "after-dark-games-1998-berkeley-systems-mac-pc",
+      "files": [
+        {
+          "name": "After Dark Games (1998)(Berkeley Systems)[Mac-PC].iso",
+          "size": 320499712,
+          "sha1": "fd36287844f38ea0411bb6126b578a49f15b8489",
+          "md5": "1a9d27fea6b6779fc2ed84647986b445"
+        }
+      ],
+      "notes": "Metadata read 2026-12-09 from https://archive.org/metadata/after-dark-games-1998-berkeley-systems-mac-pc. One 320,499,712 B ISO, format 'ISO Image', no Emularity hints (no emulator/emulator_start), collection `clearancebin_unsorted` (an uncurated uploader, not softwarelibrary). THE SHA1 WAS NEVER CHECKED LOCALLY: the file was not downloaded (disk at 5.1 G free, this task's own stop line is 3 G, and no runtime here could use it), so this is a C1 media identification, not a C2 import."
+    }
+  ],
+  "runtime": {
+    "candidate": "v86 (ADR 0009/0012) — not implemented in the app",
+    "guestOs": "Windows 95/98 SE",
+    "notes": "ADR 0009 chose v86 with `save_state()` slots for the Win9x slice and rejected js-dos/DOSBox-X for a booted OS on persistence grounds (ADR 0009 option B/B2, measured). ADR 0012 got an installer running inside the browser Windows but says play needs a 256-colour + 1:1-pointer guest built off-device, and ADR 0016 ends with '256 colours still not achieved in-browser'. The app itself registers two builders only — src/runtime/register.ts registers jsdos and scummvm, and src/lib/installer.ts:516-517 throws `NoBuilder('No runtime for v86 yet')` for anything else — so a v86 recipe cannot even be installed today."
+  },
+  "install": {
+    "steps": [
+      "NOT ATTEMPTED (no Win9x runtime in the app). The disc's own route, read off the ISO without downloading it: AUTORUN.INF '[autorun] OPEN=SETUP.EXE', SETUP.EXE 59,904 B (InstallShield 4/5 Win9x stub — its PE header sits at file offset 3,584), with _INST32I.EX_ 320,127 B, _SETUP.DLL, _ISDEL.EXE, _SYS1.CAB, _USER1.CAB, SIGSPAT.EXE 637,440 B, SUTIL32.EXE 911,360 B and SETUP.INI '[Startup] AppName=After Dark Games / FreeDiskSpace=1473 / EnableLangDlg=Y' beside it.",
+      "If a Win9x guest ever exists: install into the guest, set 640x480x256 (SIERRA.INF '[System Test] ScreenWidth=640 / ScreenHeight=480 / Colors=256 / MemKB=7168 / WinVer=395 / Wave=1' is the disc's own minimum), then launch the game's own AFTERDAR.EXE front end."
+    ],
+    "executable": "SETUP.EXE (then AFTERDAR.EXE / ROOFRATS / TOASTERR / ZAPPER / … per the installed game)"
+  },
+  "saves": {
+    "native": "unknown",
+    "location": "unexamined — the title was never booted",
+    "notes": "Win9x titles of this vintage keep their state in the Windows registry plus files under the install folder, which for this app would mean a whole-machine v86 `save_state()` slot, not a file copy (ADR 0009's reason for the slot model). Nothing measured."
+  },
+  "level": "C1",
+  "evidence": [
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "C1: the item is identified and its media characterised, WITHOUT downloading 320 MB. ISO 9660 read over HTTP range requests (Python/Node against the Archive download URL, Range: bytes=32768-34815): the primary volume descriptor is valid — type 1, 'CD001', volume id 'ADGAMES', volume descriptor 2 and 255 present at LBAs 17/18, so this is a single-session ISO 9660 disc, and the root directory record gives extent LBA 21, size 24 B. The root directory was then parsed out of the first 3 MB (~1,220 entries read): SETUP.EXE 59,904, AFTERDAR.EXE 67,584, AFTERDAR.SCR 303,616, ADGHOPPE.EXE 25,088, REDIRECT.EXE 30,240, SIGSPAT.EXE 637,440, SUTIL32.EXE 911,360, UTDEL32.EXE 711,680, OLEAUT32.DLL 492,304, WININET.DLL 291,600, CPUINF32.DLL 19,968, EREG/EREG3201 (InstallShield registry engines), a DIRECTX\\ subdirectory (DDRAW.DLL, D3DIM.DLL, D3DRM.DLL and the D3DRG* render-hal sets, DDHELP.EXE, DIJOY.HLP), the games' own .ADZ/.SRF data (TOASTERR.ADZ/TOST.SRF 6,167,794, ROOFRATS.ADZ/ROD.SRF, ZAPPER.ADZ/ZAPR.SRF, FISHSHTI, MOOSHUTI, MOWINMAN, HULAGIRL, BADDOG91, FOGGYBOX, OUTER.SRF, SOLT.SRF, WORD.SRF, MUSH.SRF, HULA.SRF, MOWN.SRF 2,507,949) and README.TXT 10,280 B headed 'After Dark Games / Readme File / 9/25/98'. Scripts: ~/.cache/rl-work/ng-new-games/adg-pe.mjs, adg-forensics.mjs."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "IT IS NOT A WINDOWS 3.1 TITLE, so the MSB/DK/Math-Blaster route (Win3.1 + `win31_nonshell.zip` + the ADR 0020 integration driver) cannot carry it. Read the PE headers of the game's own binaries out of the 3 MB head of the disc: AFTERDAR.EXE 'MZ … PE machine=0x14c (i386) magic=0x10b (PE32) 32BIT_MACHINE=true' and ADGHOPPE.EXE (the Hopalong Toaster game) the same. A PE32/i386 image with IMAGE_FILE_32BIT_MACHINE cannot load under Windows 3.1 (Win32s is not present and the loaders are different), and the disc's own minimum in SIERRA.INF says WinVer=395 (a Windows 95 build number) with 7,168 KB RAM and 256 colours, plus a DIRECTX\\ payload — 1998 Win95 shelfware. There is no DOS or 16-bit fallback on the disc (nothing else executable except InstallShield machinery)."
+    },
+    {
+      "date": "2026-12-09",
+      "by": "ng-new-games worker",
+      "what": "STOPPED HERE ON PURPOSE, per the task's 'one reasonable try, then write the blocker'. No recipe was added for this game: an entry with `runtime: 'v86'` would render an Install button on the Recommended tab that dies on `NoBuilder('No runtime for v86 yet')` (src/lib/installer.ts:517, since src/runtime/register.ts registers only jsdos and scummvm) — a broken card for a parent is worse than no card, and tests/unit/recipes.test.ts asserts every curated card is installable-shaped data. No 320 MB download either: `df -h /home` read 5.1 G free against this task's own 3 G stop line, and the bytes would be dead weight until a Win9x runtime exists."
+    }
+  ],
+  "knownIssues": [
+    "The app has no Windows 9x runtime, so no Win95 title can be on the shelf at all — this is one title asking for a runtime milestone, not one title's compat problem (it also gates math-blaster-6-9's and dk-human-body's Win95 editions, which ADR 0012 measured as Win9x payloads and worked around with 16-bit engines on Win 3.1 discs).",
+    "Uncurated source: `clearancebin_unsorted` uploader, one ISO, no emulator hints, no verified checksum on our side, and no second copy of the disc. Even with a Win9x runtime this wants a provenance pass before it goes near a child.",
+    "Content unscreened for a 7-8-year-old. The 1998 After Dark collection is the screensaver family's desktop games (The Tornado, Roach Rally, Hopalong Toaster, Fishy, Zap 'Em, Martian Memorabilia, Wilderness Soup, Word Soup) with Sierra-era humour; nothing was run, so nothing was judged. A shelf card needs a human to look at it first.",
+    "320 MB ISO + a Win95 install (SETUP.INI asks for 1,473 KB free in the guest, but the installed game with its .SRF art is far bigger) plus a v86 `save_state()` slot per child: this is the heaviest install class in the catalog, and ADR 0009 measured a merely-mounted image reappearing in every save."
+  ],
+  "blocker": "BLOCKER 1 (hard, and not this title's fault): no Win9x runtime in the app. src/runtime/ has jsdos + scummvm adapters and builders only; ADR 0009 chose v86 with state-slot persistence and ADR 0012 lists the two build-time prerequisites (a 256-colour guest with the vmdisp9x driver fixed for v86's PCI ids, and 1:1 pointer motion) which ADR 0016 leaves unmet in-browser. Until that spike ships, no Win95 recipe is installable. BLOCKER 2: media provenance — one unverified 320 MB ISO from an uncurated collection; the sha1 was read from Archive's manifest, never checked against bytes we hold.",
+  "nextStep": "Ordered. (1) Do not revisit this title before the v86 runtime exists. When it does, the milestone is the ADR 0012/0016 guest build (256 colours + 1:1 pointer) and it should be proven on a title we already understand — Mega Math Blaster — not on this one. (2) If an owner wants After Dark specifically, first re-fetch the ISO and verify sha1 fd36287844f38ea0411bb6126b578a49f15b8489 into ~/retro-media/after-dark-games-1998/ (needs ≥ 4 G free; `df -h /home` read 5.1 G on 2026-12-09), then mount it in a native Windows 98/ME box or v86 with QEMU-built state per ADR 0009 option E and run SETUP.EXE, before any app recipe. (3) Run the content screen (play each game once, write down what a 7-year-old would see) as part of that same session, and record it here as C3/C4 evidence. (4) If it survives all that, its recipe is a `win9x` build block: one CD mount + the generated C:\\W9XAPP.BAT launcher, the shape ADR 0012 says the builder must add — not a Win3.1 `files`/`patches` block.",
+  "references": [
+    "https://archive.org/details/after-dark-games-1998-berkeley-systems-mac-pc",
+    "https://archive.org/metadata/after-dark-games-1998-berkeley-systems-mac-pc",
+    "https://www.mobygames.com/game/11205/after-dark-games/",
+    "https://en.wikipedia.org/wiki/After_Dark_Games",
+    "file:///home/david/.cache/rl-work/ng-tree/docs/adr/0009-win9x.md",
+    "file:///home/david/.cache/rl-work/ng-tree/docs/adr/0012-win9x-install.md",
+    "file:///home/david/.cache/rl-work/ng-tree/docs/adr/0016-win9x-display.md"
+  ]
+}

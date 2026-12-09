@@ -1,0 +1,134 @@
+{
+  "game": "cosmo-cosmic-adventure-part-1",
+  "phase": "play",
+  "at": "2026-12-09T03:55:30.692Z",
+  "steps": [
+    "key F1",
+    "changed 10-boot→11-help: 38.6%",
+    "key F1",
+    "key Escape",
+    "key ArrowLeft",
+    "key ArrowLeft",
+    "key ArrowLeft",
+    "changed 12-back→13-left-3: 0.04%",
+    "key ArrowRight",
+    "key ArrowRight",
+    "key ArrowRight",
+    "key ArrowRight",
+    "changed 13-left-3→14-right-4: 0.04%",
+    "key Space",
+    "changed 14-right-4→15-space: 89.33%",
+    "key Alt",
+    "changed 15-space→16-alt: 70.96%",
+    "key ArrowUp",
+    "key ArrowUp",
+    "changed 16-alt→17-jump: 80.64%",
+    "changed 17-jump→18-idle: 0.55%"
+  ],
+  "shots": [
+    {
+      "name": "10-boot",
+      "desc": "second session: where the game opens (the level, resumed by the app)",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/cosmo-cosmic-adventure-part-1/10-boot.png",
+      "secs": 16,
+      "bytes": 34343,
+      "colors": 37,
+      "mean": 91.4,
+      "white": 3.3
+    },
+    {
+      "name": "11-help",
+      "desc": "the game's help screen — read the key chart here",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/cosmo-cosmic-adventure-part-1/11-help.png",
+      "secs": 20,
+      "bytes": 29985,
+      "colors": 37,
+      "mean": 94.4,
+      "white": 7.3
+    },
+    {
+      "name": "12-back",
+      "desc": "back on the level (the app pause card may be up; the driver dismisses it)",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/cosmo-cosmic-adventure-part-1/12-back.png",
+      "secs": 26,
+      "bytes": 29960,
+      "colors": 37,
+      "mean": 94.5,
+      "white": 7.3
+    },
+    {
+      "name": "13-left-3",
+      "desc": "after three left-arrows",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/cosmo-cosmic-adventure-part-1/13-left-3.png",
+      "secs": 31,
+      "bytes": 29985,
+      "colors": 37,
+      "mean": 94.4,
+      "white": 7.3
+    },
+    {
+      "name": "14-right-4",
+      "desc": "after four right-arrows",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/cosmo-cosmic-adventure-part-1/14-right-4.png",
+      "secs": 37,
+      "bytes": 29971,
+      "colors": 37,
+      "mean": 94.4,
+      "white": 7.3
+    },
+    {
+      "name": "15-space",
+      "desc": "Space (fire?)",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/cosmo-cosmic-adventure-part-1/15-space.png",
+      "secs": 40,
+      "bytes": 21987,
+      "colors": 33,
+      "mean": 65.9,
+      "white": 4
+    },
+    {
+      "name": "16-alt",
+      "desc": "Alt (fire?)",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/cosmo-cosmic-adventure-part-1/16-alt.png",
+      "secs": 43,
+      "bytes": 8331,
+      "colors": 22,
+      "mean": 7.9,
+      "white": 0.5
+    },
+    {
+      "name": "17-jump",
+      "desc": "two Up presses (jump)",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/cosmo-cosmic-adventure-part-1/17-jump.png",
+      "secs": 47,
+      "bytes": 26669,
+      "colors": 35,
+      "mean": 96.7,
+      "white": 3.2
+    },
+    {
+      "name": "18-idle",
+      "desc": "8 s idle control",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/cosmo-cosmic-adventure-part-1/18-idle.png",
+      "secs": 55,
+      "bytes": 26533,
+      "colors": 35,
+      "mean": 96.6,
+      "white": 3.2
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "ready overlay: keep-going",
+    "dismissed the app pause card 1x"
+  ],
+  "tapAt": "2026-12-09T03:55:32.722Z",
+  "traps": 0,
+  "counters": {
+    "keys": 14,
+    "clicks": 0,
+    "pauseCards": 1
+  }
+}

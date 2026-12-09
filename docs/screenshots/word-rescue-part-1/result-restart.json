@@ -1,0 +1,83 @@
+{
+  "game": "word-rescue-part-1",
+  "phase": "restart",
+  "at": "2026-12-09T03:47:32.874Z",
+  "steps": [
+    "key Enter",
+    "changed 50-cold-boot→51-story: 79.16%",
+    "key Enter",
+    "changed 51-story→52-name-prompt: 61.82%",
+    "type ADA",
+    "key Enter",
+    "key Enter",
+    "key Enter",
+    "key Enter",
+    "key ArrowRight",
+    "changed 04-after-restart→53-move: 13.09%"
+  ],
+  "shots": [
+    {
+      "name": "50-cold-boot",
+      "desc": "15 s after Keep going on a cold browser: the title card",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/50-cold-boot.png",
+      "secs": 17,
+      "bytes": 27905,
+      "colors": 39,
+      "mean": 137.3,
+      "white": 2.5
+    },
+    {
+      "name": "51-story",
+      "desc": null,
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/51-story.png",
+      "secs": 21,
+      "bytes": 13707,
+      "colors": 22,
+      "mean": 175.8,
+      "white": 3.6
+    },
+    {
+      "name": "52-name-prompt",
+      "desc": "the name prompt on a cold boot — does it remember ADA?",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/52-name-prompt.png",
+      "secs": 25,
+      "bytes": 14977,
+      "colors": 28,
+      "mean": 142.8,
+      "white": 2.5
+    },
+    {
+      "name": "04-after-restart",
+      "desc": "back in play after a full browser restart",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/04-after-restart.png",
+      "secs": 47,
+      "bytes": 17520,
+      "colors": 29,
+      "mean": 167.2,
+      "white": 7.4
+    },
+    {
+      "name": "53-move",
+      "desc": "the game answers the arrow after the restart",
+      "file": "/home/david/.cache/rl-work/ng-tree/docs/screenshots/word-rescue-part-1/53-move.png",
+      "secs": 50,
+      "bytes": 17228,
+      "colors": 30,
+      "mean": 164,
+      "white": 5.3
+    }
+  ],
+  "errors": [],
+  "pageerrors": [],
+  "install": null,
+  "notes": [
+    "ready overlay: keep-going"
+  ],
+  "tapAt": "2026-12-09T03:47:34.824Z",
+  "traps": 0,
+  "counters": {
+    "keys": 7,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}

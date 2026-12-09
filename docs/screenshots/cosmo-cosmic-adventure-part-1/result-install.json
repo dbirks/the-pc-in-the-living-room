@@ -1,0 +1,25 @@
+{
+  "game": "cosmo-cosmic-adventure-part-1",
+  "phase": "install",
+  "at": "2026-12-09T03:50:38.094Z",
+  "steps": [],
+  "shots": [],
+  "errors": [],
+  "pageerrors": [],
+  "install": {
+    "retries": 0,
+    "done": true,
+    "card": "Ready!✓ On the kids’ shelfHideThe game is on the shelf. Hide takes it off again.Test playBack to library",
+    "seconds": 30
+  },
+  "notes": [
+    "storage persist: {\"before\":false,\"granted\":false,\"after\":false}",
+    "approved: true"
+  ],
+  "traps": 0,
+  "counters": {
+    "keys": 0,
+    "clicks": 0,
+    "pauseCards": 0
+  }
+}
