@@ -564,6 +564,20 @@ describe('PlayScreen', () => {
     expect(await screen.findByTestId('trouble-screen')).toBeTruthy();
   });
 
+  it("plays a game off the kids' shelf for a grown-up's Test play while the grown-up area is unlocked", async () => {
+    await db.games.add(makeGame({ id: 'secret', approved: false }));
+    const { start } = useFakeRuntime(makeRunning());
+    sessionStorage.setItem('unlockedUntil', String(Date.now() + 60_000));
+    try {
+      renderPlay('secret');
+      await screen.findByTestId('play-home');
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('trouble-screen')).toBeNull();
+    } finally {
+      sessionStorage.removeItem('unlockedUntil');
+    }
+  });
+
   it('shows Trouble when no runtime is registered for the game', async () => {
     clearRuntimes();
     renderPlayWithHomeStub('msb');

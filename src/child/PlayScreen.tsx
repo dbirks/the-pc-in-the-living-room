@@ -45,6 +45,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { getRecipe } from '../catalog/recipes';
 import { db, markPlayed } from '../lib/db';
+import { isUnlocked } from '../lib/auth';
 import { latestSave } from '../lib/saves';
 import { logEvent } from '../lib/log';
 import { fileUrl } from '../lib/opfs';
@@ -501,7 +502,11 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
       }
       if (cancelled) return;
 
-      if (!row || row.status !== 'ready' || row.approved !== true) {
+      // A game off the kids' shelf (a test game, or one a grown-up took off) still
+      // plays from the grown-up area's Test play while that area is unlocked; a child
+      // can't reach it, because the shelf lists approved games only and the unlock
+      // window is the grown-up's (design/handoff note 1, src/lib/auth.ts).
+      if (!row || row.status !== 'ready' || (row.approved !== true && !isUnlocked())) {
         await failToStart(
           `Game "${gameId}" is not ready to play`,
           new Error(row ? `status=${row.status}, approved=${String(row.approved)}` : 'no such game record'),

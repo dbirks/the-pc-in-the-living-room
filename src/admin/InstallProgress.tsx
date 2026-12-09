@@ -222,7 +222,7 @@ export default function InstallProgress() {
                 </Link>
               </div>
               <p className="inst__off">
-                Not for the kids yet?{' '}
+                {game.approved ? 'Not for the kids yet?' : 'Ready for the kids?'}{' '}
                 <button
                   type="button"
                   role="switch"
