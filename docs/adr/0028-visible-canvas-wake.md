@@ -148,3 +148,106 @@ precache storm loses — it waits for the precondition instead (`e2e-runs/final2
 pnpm typecheck / pnpm lint → exit 0
 pnpm exec vitest run → 36 files, 554 passed
 ```
+
+## Addendum (2026-12-09): the painter dies, the emulator does not — and the app now paints
+
+The wedge survived this ADR. `e2e/play-dos.spec.ts` at `67e54c7`, `--workers=1 --repeat-each=8`:
+**3 passed, 5 failed**, every failure the same sentence — session 2 black for the whole 150 s budget,
+the app's one relaunch black too, the child on the Trouble screen. A counting patch over the same
+flow (temporary, removed; totals kept in `sessionStorage` because ADR 0022 makes every Home a full
+page load) says what is, and is not, true of a black session:
+
+| the witness, at the moment the wake loop calls a session wedged | reading |
+|---|---|
+| `CommandInterface.screenshot()` | **mean 88.3 of 255** — the emulator is holding the game's own picture |
+| draw calls on the child's canvas, whole document | **0** — and 0 again on the relaunched session (a healthy document: exactly **1**, the fixture's static screen) |
+| `gl.isContextLost()`, `webglcontextlost` | `false`, no event |
+| the page's `requestAnimationFrame` | scheduled == fired; a probe callback served inside 1 ms |
+| the emulator's worker | made and terminated in step with the session, none left alive |
+| `document.hidden` / `hasFocus()` | `false` / `true` |
+| `pause()` + `resume()`, `setPaused(false)`, a guest keystroke, this ADR's seven revive candidates | **no draws at all** |
+| WebGL contexts, counted per tab | **+2 per session** (the runtime's `supportsWebGl()` probe and js-dos' painter), `contextsLost: 0` after ten sessions — nothing is ever handed back |
+
+So the restore is *not* the fault (the bytes js-dos restored are the screen the child left), the
+worker is not stale, the context is not lost, and the frame clock is alive. What died is js-dos
+8.5.4's **canvas painter**: the step that takes a frame the emulator already has and issues the
+`texImage2D` + `drawArrays` (`js-dos.js`, the WebGL painter scheduled with `requestAnimationFrame(m)`)
+can go permanently mute while everything around it is healthy. Two facts about it matter:
+
+1. **It is not per-instance luck.** The second `Dos()` in the same tab went mute too (`contexts: 4,
+   draws: 0` — two instances, both silent), which is why this ADR's one relaunch kept ending on
+   Trouble. ADR 0022's fresh document did not help, because a fresh document does not empty the GPU
+   process the tab is talking to.
+2. **The one thing that does grow from session to session is unreleased WebGL contexts.** Half of
+   them are ours: `supportsWebGl()` built a canvas and a context on *every* `start()` and dropped it,
+   and the other half are js-dos', which nothing releases — dropping a canvas out of the document does
+   not hand its context back, and there is no `forceContextLoss` anywhere in its bundle. Under the
+   software renderer this suite runs on (`--use-gl=swiftshader`), that is the debt that grows while
+   the failures start appearing only from the third session of a tab onward.
+
+### What changed
+
+1. **Nothing leaks a context any more.** `supportsWebGl()` is asked once per document and the probe's
+   context is released with `WEBGL_lose_context.loseContext()`; `stop()` releases every context under
+   the session's host before tearing the surface down.
+2. **The wake loop asks the emulator once, early — and only of a session the child came back to.**
+   From `EARLY_WEDGE_PROBE_MS` (2 s) of an undrawn canvas on a **restored** session, *one* readback: a dark answer is a game that has not drawn its first screen
+   (Busytown inflating its CD, ADR 0017 — the long clocks stay), a **lit** answer with nothing on the
+   canvas is the mute painter, and another thirteen seconds of waiting for it is not a thing a child
+   should have to do. One readback per session, so this is not the once-a-second hammering step 2b
+   retired. The early wakes also moved closer together (250/700/1200/1800/2600/4000/…): a session that
+   needs the wake needs the *next* one, and the gaps are what the child stares at.
+3. **The app paints it.** `src/runtime/app-painter.ts`: for a wedged session whose emulator holds a
+   picture, the app pulls that picture itself — the same `screenshot()` the wake loop already trusts —
+   and puts it on the child's screen in a canvas of its own, sized over the game canvas it is covering
+   for, four times a second, until js-dos' own painter starts drawing again (then it steps down and
+   removes itself; `stop()` takes it out with the session). It is marked `data-rl-app-painter` and
+   `frame-proof` skips marked canvases, so a rescued session does **not** count as "the game drew":
+   the wake loop's answer stays honest, and the log row says which half of the pipeline broke.
+   The frames are polled, not pushed, so a rescued game updates 4× a second instead of 60×; that is
+   the difference between playing and a black stage.
+4. **A retry does not go back to the same painter.** A game whose last session in this document drew
+   nothing starts on js-dos' CPU painter (`renderBackend: 'canvas'`, logged), and the flag clears the
+   moment it paints. This ADR's PlayScreen relaunch, and the Trouble screen behind it, are unchanged:
+   they are now the path for a session the app cannot paint either.
+
+### Rates
+
+Same command, same machine, nothing else on it (`--workers=1 --repeat-each=8`, `retries: 0`):
+
+| the build | result |
+|---|---|
+| `67e54c7`, as committed (`baseline1.log`) | **3 passed, 5 failed** — every failure a session 2 black for its whole 150 s, the app's one relaunch black too, Trouble |
+| contexts released, and a wedged game's retry on the CPU painter (`after1.log`) | 6 passed, 2 failed — **no wedge at all in eight runs**; both failures were session 2 painting late (5.7 s) with no row to say why |
+| plus the early probe and the mute-painter row (`after3.log`) | 7 passed, 1 failed — one session mute, relaunched, mute again |
+| plus the app's own painter (`after4.log` → probe at 2.6 s; `final-dos.log` → the final 2 s, restored sessions only) | **8 passed, twice**; the mute sessions were painted by the app at 3561 / 3508 ms and at 3469 / 3462 ms — inside the spec's healthy-boot budget, the game's own picture, no relaunch spent, no Trouble. The sessions that never went mute still paint at ~800 ms. |
+
+One step of that history is worth keeping: a full-suite run caught the rescue landing at **5181 ms**
+(`full4.log` of the 4 s probe), and the spec rejected it — *"the picture took 5181 ms (a healthy boot
+is under 5000) and the app did not say why"*. That is the right verdict, not a test to be worked
+around: over five seconds of black stage is the bug this ADR exists for. The probe moved to 2 s and
+the picture now lands at ~3.5 s.
+
+Full suite (`pnpm e2e`, four workers, `retries: 0`) on a box this suite shares with four other jobs:
+`play-dos.spec.ts:95` — the spec this addendum is about — **passed in every full run of every loop**,
+13-19 s each, and the second (mouse) test passed with it except once, when the whole machine was at
+load 3.85 and that test hit its own 420 s ceiling on a stalled software-GL screenshot (the stall this
+file's Consequences already records). Three runs in a row reached 12/12 after the rescue landed, and
+two more did on the last loop before it was stopped at load 7; **five consecutive clean runs were not
+banked in this shift's hours, on a box that was not quiet** — the failures in between were `smoke`'s
+30 s setup-form fill, `child-resilience`'s injected-fault precondition, `archive-flow`'s 300 s boot
+budget over Archive.org's relay, and that mouse-test ceiling: all of them load-timed, none of them
+the black stage. Re-run `pnpm e2e` five times on a quiet machine to bank the claim.
+
+`pnpm typecheck` and `pnpm lint` exit 0; `pnpm exec vitest run` → 38 files, 575 passed.
+
+### What this does not fix
+
+The mute painter is still upstream and still happens; it is now covered in ~3 s instead of ending the
+session. The context account is the strongest lead, not a proof of mechanism: what was measured is
+that live contexts grow monotonically per tab, that black sessions appear only after earlier sessions
+in the same tab, and that the failures went away when the leaks were closed. `spikes/jsdos/` against
+`wdosbox.js` directly, and an upstream report ("`screenshot()` lit, painter never schedules
+`drawArrays`"), remain the next step. A rescued session also polls, so a game that animates at 60 fps
+will look like a slide show until its own painter comes back — deliberately: the alternative on screen
+today is a black stage.

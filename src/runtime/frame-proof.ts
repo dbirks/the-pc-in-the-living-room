@@ -22,12 +22,21 @@
  * calls per canvas element works on both render backends and costs one increment.
  */
 
+/**
+ * The attribute on a canvas that the *app* paints (src/runtime/app-painter.ts).
+ * Counting those would be counting our own work and calling it the game's, so
+ * `bump` skips them: the wake loop's question is whether js-dos' painter drew.
+ */
+export const APP_PAINTER_ATTRIBUTE = 'rlAppPainter';
+
 /** Draws seen per canvas element, since this module was installed. */
 const counts = new WeakMap<HTMLCanvasElement, number>();
 let installed = false;
 
 function bump(canvas: unknown): void {
-  if (canvas instanceof HTMLCanvasElement) counts.set(canvas, (counts.get(canvas) ?? 0) + 1);
+  if (canvas instanceof HTMLCanvasElement && canvas.dataset[APP_PAINTER_ATTRIBUTE] !== 'true') {
+    counts.set(canvas, (counts.get(canvas) ?? 0) + 1);
+  }
 }
 
 /**

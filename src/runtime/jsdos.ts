@@ -37,6 +37,7 @@ import { addSave, readSave } from '../lib/saves';
 import { logEvent } from '../lib/log';
 import { launchStepKeys, parseLaunchSteps, type JsdosLaunchStep } from './jsdos-builder';
 import { frameProofOf, installFrameProof } from './frame-proof';
+import { AppPainter } from './app-painter';
 import { registerRuntime } from './index';
 import type { LaunchScriptOutcome, RunningGame, RunningLaunchScript, Runtime, StartOptions } from './types';
 
@@ -48,6 +49,14 @@ const SCRIPT_ID = 'retro-learning-jsdos-script';
 const STYLE_ID = 'retro-learning-jsdos-style';
 /** Boot budget: big bundles are unpacked by the backend before ci-ready. */
 const BOOT_TIMEOUT_MS = 5 * 60 * 1000;
+/**
+ * Games whose last session in this document drew nothing at all (ADR 0028, and
+ * its addendum). The next `start()` of one of these paints with js-dos' CPU
+ * painter instead of WebGL, because a wedged session does not come back to life
+ * and the second attempt at the same painter wedged too often to be the answer.
+ */
+const wedgedGames = new Set<string>();
+
 /** Headless CI renders without a GPU; try webgl, fall back to canvas. */
 const RELOAD_FLAG = 'retro-learning-sw-reload';
 
@@ -228,12 +237,58 @@ function injectOnce(id: string, create: () => HTMLLinkElement | HTMLScriptElemen
   return loaded;
 }
 
+/**
+ * Does this browser do WebGL? Asked once per document, and the probe's own
+ * context is handed straight back.
+ *
+ * The first version built a fresh canvas on every `start()` and let it go, which
+ * is one WebGL context leaked per game on the way to the GPU process; measured
+ * with a counting patch over a run of Home → "Keep going" cycles, that is two
+ * contexts per session (this probe and js-dos' painter) and none ever released
+ * (`contextsLost: 0` after ten sessions). Under a software renderer that is the
+ * kind of debt that turns into a black canvas (docs/adr/0028 addendum).
+ */
+let webGlHere: boolean | null = null;
+
 function supportsWebGl(): boolean {
+  if (webGlHere !== null) return webGlHere;
   try {
     const canvas = document.createElement('canvas');
-    return (canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl')) !== null;
+    const context = (canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    webGlHere = context !== null;
+    releaseContext(context);
   } catch {
-    return false;
+    webGlHere = false;
+  }
+  return webGlHere;
+}
+
+/**
+ * Tell the driver this context is finished with. `WEBGL_lose_context.loseContext()`
+ * is the only way to hand a context back before the canvas itself is collected:
+ * removing a canvas from the document does not free its context, and js-dos does
+ * not ask either (no `forceContextLoss` in its bundle).
+ */
+function releaseContext(context: WebGLRenderingContext | null): void {
+  if (context === null) return;
+  try {
+    context.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {
+    /* a driver without the extension will collect the context on its own */
+  }
+}
+
+/** Release every WebGL context under `root`, which the caller is throwing away. */
+function releaseGlContexts(root: ParentNode): void {
+  const canvases = root instanceof HTMLCanvasElement ? [root] : [...root.querySelectorAll('canvas')];
+  for (const canvas of canvases) {
+    for (const kind of ['webgl2', 'webgl', 'experimental-webgl'] as const) {
+      try {
+        releaseContext(canvas.getContext(kind) as WebGLRenderingContext | null);
+      } catch {
+        /* a canvas that will not hand out its context is not worth a crash */
+      }
+    }
   }
 }
 
@@ -401,8 +456,14 @@ function disarmAudioContext(): void {
  */
 /** When the wake fires: once before the first paint is even possible, then on a
  * decaying schedule up to a minute. Cheap, harmless, and it covers the case the
- * frame-buffer check could not: js-dos holding a picture it never drew. */
-const WAKE_TIMES_MS = [250, 700, 1_500, 3_000, 6_000, 12_000, 30_000, 60_000];
+ * frame-buffer check could not: js-dos holding a picture it never drew.
+ *
+ * The first seconds are the crowded ones (ADR 0028's addendum): a session that is
+ * going to come up at all comes up inside them, and every extra early wake is a
+ * shorter stare at a black stage. Measured on the counter fixture, a second
+ * session that needed the wake needed the *next* one, so the gaps between the
+ * early wakes — not the total budget — are what the child waits through. */
+const WAKE_TIMES_MS = [250, 700, 1_200, 1_800, 2_600, 4_000, 6_000, 12_000, 30_000, 60_000];
 
 /** When `settle` wakes again after the first lit frame, in ms from that frame. */
 const SETTLE_WAKES_MS = [0, 400, 1_000, 2_000, 3_500];
@@ -414,6 +475,20 @@ const SETTLE_WAKES_MS = [0, 400, 1_000, 2_000, 3_500];
  * 2026-12-09 was still at zero draws a minute in.
  */
 export const WEDGE_AFTER_MS = 15_000;
+
+/**
+ * How long to give a *restored* canvas that has drawn nothing before asking the
+ * emulator whether it has a picture at all (ADR 0028's addendum). The early
+ * question is asked of a restored session only: every measured black session was
+ * one the child came back to, and a fresh boot earns the whole boot budget. Measured on the counter
+ * fixture: a restored session that is going to paint at all paints within ~1 s of
+ * being ready, and the wake at 700 ms is the one that normally starts it. So a
+ * restored canvas still dark at the 2.6 s wake *while the emulator holds a picture*
+ * is the deaf painter — and a session that has drawn once never takes
+ * this branch at all, which is what keeps Busytown's ~150 s boot (ADR 0017) and
+ * every deliberate black fade-in on the clocks ADR 0017 left them on.
+ */
+export const EARLY_WEDGE_PROBE_MS = 2_000;
 
 /**
  * The wake loop's one decision, split out so a unit test can hold it (ADR 0028).
@@ -472,8 +547,14 @@ export function pictureNeverReachedScreen(err: unknown): boolean {
 
 type WakeOutcome = WakeVerdict;
 
-function wakeUntilPainted(wake: () => void, ci: CommandInterfaceLike, host: HTMLElement, timeoutMs = 120_000): Promise<Exclude<WakeOutcome, 'waiting'>> {
-  return wakeAt(wake, ci, host, Date.now() + timeoutMs, Date.now() + 20_000);
+function wakeUntilPainted(
+  wake: () => void,
+  ci: CommandInterfaceLike,
+  host: HTMLElement,
+  restored: boolean,
+  timeoutMs = 120_000,
+): Promise<Exclude<WakeOutcome, 'waiting'>> {
+  return wakeAt(wake, ci, host, restored, Date.now() + timeoutMs, Date.now() + 20_000);
 }
 
 /**
@@ -485,20 +566,33 @@ async function wakeAt(
   wake: () => void,
   ci: CommandInterfaceLike,
   host: HTMLElement,
+  restored: boolean,
   until: number,
   fastUntil: number,
 ): Promise<Exclude<WakeOutcome, 'waiting'>> {
-  // The first four scheduled wakes are unconditional (the 250 ms one is what makes
+  // The first six scheduled wakes are unconditional (the 250 ms one is what makes
   // js-dos re-measure its letterbox and start drawing). Since ADR 0028 the loop asks the
   // *screen* as well as the emulator: a frame sitting in the emulator's buffer is not a
   // picture a child is looking at, and saying otherwise is what left a black stage up
   // with the wake loop stopped.
   const startedAt = Date.now();
+  let asked = false;
   for (let index = 0; index < WAKE_TIMES_MS.length; index += 1) {
     const waitMs = WAKE_TIMES_MS[index]! - (Date.now() - startedAt);
     if (waitMs > 0) await new Promise((resolve) => window.setTimeout(resolve, waitMs));
     wake();
     if (index >= 3) {
+      // The screen has drawn nothing for over two seconds. One question to the
+      // emulator settles which of the two black screens this is: a game that has
+      // nothing to show yet (Busytown inflating its CD, ADR 0017 — keep waiting),
+      // or a picture that exists and never reaches the canvas — the deaf painter,
+      // which no further waiting helps (ADR 0028's addendum). Exactly one readback
+      // per session, so this is not the once-a-second hammering that ADR 0028's
+      // step 2b retired.
+      if (!asked && restored && Date.now() - startedAt >= EARLY_WEDGE_PROBE_MS && frameProofOf(host) === 0) {
+        asked = true;
+        if (await pictureIsLit(ci)) return 'wedged';
+      }
       const verdict = await frameVerdict(wake, ci, host, startedAt, until);
       if (verdict !== 'waiting') return verdict;
     }
@@ -1559,6 +1653,9 @@ class JsdosGame implements RunningGame {
         ]);
       }
     } finally {
+      // ADR 0028's addendum: the canvas going out of the document does not give
+      // its WebGL context back, so ask for that explicitly before tearing it down.
+      releaseGlContexts(this.host);
       this.host.replaceChildren();
       this.host.remove();
     }
@@ -1601,6 +1698,12 @@ async function start(options: StartOptions): Promise<RunningGame> {
   const url = bundleUrlOf(launch);
   if (url === null) throw new Error(`game ${game.id} has no js-dos bundle in its launch config`);
   const backend = launch['backend'] === 'dosboxX' ? 'dosboxX' : 'dosbox';
+  // ADR 0028's addendum: a session whose canvas never drew is not revived by
+  // another try at the same painter, so the retry paints with the CPU backend.
+  const painter: 'webgl' | 'canvas' = wedgedGames.has(game.id) ? 'canvas' : 'webgl';
+  if (painter === 'canvas') {
+    void logEvent('info', 'js-dos: the last session of this game never drew, so this one paints on the CPU', { gameId: game.id });
+  }
 
   await waitForController();
   const Dos = await loadJsDos();
@@ -1662,7 +1765,7 @@ async function start(options: StartOptions): Promise<RunningGame> {
     backend,
     backendLocked: true,
     workerThread: true,
-    renderBackend: supportsWebGl() ? 'webgl' : 'canvas',
+    renderBackend: supportsWebGl() && painter === 'webgl' ? 'webgl' : 'canvas',
     offscreenCanvas: false,
     autoStart: true,
     kiosk: true,
@@ -1756,9 +1859,14 @@ async function start(options: StartOptions): Promise<RunningGame> {
   /** What `stop()` unhooks from `window` besides the pointer wire. */
   let detachExitWatch: () => void = () => undefined;
 
+  // The rescue for a session whose emulator has a picture and whose canvas never
+  // receives one (ADR 0028's addendum). Created here, started only by the wake
+  // loop's wedged verdict, and stopped with the session.
+  const rescue = new AppPainter(command, host);
   const running = new JsdosGame(props, command, host, game.id, url, () => {
     navigator.serviceWorker.removeEventListener('message', forwardProgress);
   }, () => {
+    rescue.stop();
     detachPointer?.();
     detachExitWatch();
     // ADR 0025: stopping the session stops the script with it, whatever step it
@@ -1836,7 +1944,7 @@ async function start(options: StartOptions): Promise<RunningGame> {
   };
   let painted = false;
   const startedAtMs = Date.now();
-  void wakeUntilPainted(wake, command, host).then((outcome) => {
+  void wakeUntilPainted(wake, command, host, restore !== undefined).then(async (outcome) => {
     const lit = outcome === 'on-screen';
     painted = lit;
     if (lit) {
@@ -1848,6 +1956,25 @@ async function start(options: StartOptions): Promise<RunningGame> {
       // (the warning below is the grown-up half of the same sentence).
       launchWatch.end({ ran: 0, of: launchWatch.of, aborted: 'never-painted' });
       revealPicture();
+    }
+    if (lit) wedgedGames.delete(game.id);
+    if (outcome === 'wedged') wedgedGames.add(game.id);
+    if (outcome === 'wedged' && await rescue.start()) {
+      // The emulator is holding a picture and js-dos' painter will not put it on
+      // the screen. Say so — in the parent's log, where a grown-up can read it —
+      // and paint it ourselves instead of handing the child a black stage.
+      void logEvent('warn', 'js-dos: the game never drew on its canvas, so the app is painting its frames', {
+        gameId: game.id,
+        detail: `${Math.round((Date.now() - startedAtMs) / 1000)} s of waking, ${frameProofOf(host)} draws on the canvas`
+          + ` — the app paints the emulator's own picture until the game's painter comes back`,
+      });
+      painted = true;
+      // No `startLaunchSteps()` here. A session that needed this had already been
+      // answered by the branch above — its cover is down and its script stands
+      // down as `never-painted` — and a launcher press driven at 4 frames a second
+      // is a script the child cannot trust. The picture is theirs to tap.
+      revealPicture();
+      return;
     }
     if (lit || running.halted) return;
     // Wedged: the emulator had a picture, the child's screen never got one. Say so in
