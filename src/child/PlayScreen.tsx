@@ -59,7 +59,7 @@ import Trouble from './Trouble';
 import { ZOOM_STAGE_CLASS, zoomRuleFor, zoomStageStyle } from './zoom';
 import './child.css';
 
-type Phase = 'choose' | 'loading' | 'playing' | 'menu' | 'saving' | 'trouble';
+type Phase = 'choose' | 'loading' | 'playing' | 'menu' | 'ended' | 'saving' | 'trouble';
 
 /** After this many ms of loading we add a calm second line (docs/design.md). */
 const SLOW_MS = 20_000;
@@ -245,6 +245,15 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
    * start it already knows how to do — once — and only then admits it needs a grown-up.
    */
   const wedgedRelaunchRef = useRef(false);
+  /**
+   * True once the *game* ended by itself — the guest quit, the emulator session came
+   * down (docs/adr/0029-game-ended.md). The child then gets the same done card the
+   * round Home button opens, with one difference that matters: there is nothing
+   * left to resume, so the green button starts the game again rather than waking a
+   * dead emulator, and Home goes to the shelf without asking a session that is
+   * already gone for a save it cannot give.
+   */
+  const endedRef = useRef(false);
   /** `launch` through a ref, so its own `onTrouble` can call it again. */
   const launchRef = useRef<((container: HTMLElement, row: GameRecord, restore: SaveRecord | undefined) => Promise<void>) | null>(null);
   const goingHomeRef = useRef(false);
@@ -340,6 +349,15 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     if (goingHomeRef.current) return; // mashing Home must not save or stop twice
     goingHomeRef.current = true;
     clearLoadingTimers();
+    // A game that ended by itself has nothing to save: the emulator took its
+    // filesystem with it, and `save()` after that is a wait for a reply that will
+    // never come (docs/adr/0029).
+    if (endedRef.current) {
+      await logEvent('info', 'Play: the game had already ended, so there was nothing to save', { gameId });
+      await stopAndRelease();
+      leaveToShelf(navigate);
+      return;
+    }
     goPhase('saving');
     const running = runningRef.current;
     if (running !== null) {
@@ -465,6 +483,10 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
             if (mountedRef.current) setProgress(lastProgress);
           },
           onTrouble: (err) => {
+            // A game that ended by itself is not a broken game: once the child is
+            // looking at the done card, the session has said all it has to say, and
+            // a late crash signal must not take the card away from them.
+            if (endedRef.current) return;
             // The emulator is up and the screen is black: the runtime says so with
             // `PictureNeverReachedScreenError`, and this is where the child's second
             // chance lives. One relaunch, out loud in the parent's log; a second wedged
@@ -498,6 +520,18 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
               return;
             }
             void failToStart('The game stopped working', err);
+          },
+          // The guest program ended: the child gets the same card the round Home
+          // button opens, and nothing here is logged as an error — a game that
+          // quits is a game that finished (docs/adr/0029-game-ended.md).
+          onGameEnded: () => {
+            if (!mountedRef.current || goingHomeRef.current || failedRef.current) return;
+            // Home is already taking the child out, or Trouble already answered for
+            // this session; the card that belongs to the screen is the one on it.
+            if (phaseRef.current === 'saving' || phaseRef.current === 'trouble') return;
+            endedRef.current = true;
+            clearLoadingTimers();
+            goPhase('ended');
           },
         });
         cancelWatchdog();
@@ -608,6 +642,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     if (container === null) return;
     launchedRef.current = true;
     wedgedRelaunchRef.current = false; // a fresh ask from the child gets its own single retry
+    endedRef.current = false; // and a fresh game has not ended yet (docs/adr/0029)
     void launch(container, gameRef.current, restoreRef.current);
   }, [launchNonce, phase, launch]);
 
@@ -662,6 +697,35 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   }, [thumbPath]);
 
   // -------------------------------------------------------------------------
+  // the game ended by itself — see the `onGameEnded` handed to the runtime in
+  // `launch`, and docs/adr/0029-game-ended.md
+  // -------------------------------------------------------------------------
+
+  /**
+   * Play this title again from the beginning, in the same document: the answer the
+   * card gives a child who finished a game and wants more of it. The same shape
+   * ADR 0028's relaunch uses — stop the session that is over, empty the stage, ask
+   * for a new one — and the only place the app restarts a game on the child's word.
+   */
+  const playAgain = useCallback((): void => {
+    if (goingHomeRef.current) return; // Home wins the race with the green button
+    endedRef.current = false;
+    wedgedRelaunchRef.current = false; // a fresh ask gets its own single retry
+    void (async (): Promise<void> => {
+      await stopAndRelease();
+      if (!mountedRef.current || goingHomeRef.current) return;
+      const container = containerRef.current;
+      const row = gameRef.current;
+      if (container === null || row === null) return;
+      container.replaceChildren();
+      setProgress(null);
+      setSlow(false);
+      goPhase('loading');
+      await launchRef.current?.(container, row, restoreRef.current);
+    })();
+  }, [goPhase, stopAndRelease]);
+
+  // -------------------------------------------------------------------------
   // menu (pause) and the Esc key
   // -------------------------------------------------------------------------
 
@@ -680,6 +744,13 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
 
   const keepPlaying = useCallback((): void => {
     if (goingHomeRef.current) return;
+    // The game is over: the green button on the same card now means "play it
+    // again", because resuming an emulator that quit is how a black stage is
+    // manufactured (docs/adr/0029).
+    if (endedRef.current) {
+      void playAgain();
+      return;
+    }
     const running = runningRef.current;
     goPhase('playing');
     if (running === null) return;
@@ -691,7 +762,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     // The overlay's "Keep playing" button had the focus and is gone now; take
     // the keyboard back to the game, or the next arrow key does nothing.
     focusGame();
-  }, [failToStart, focusGame, goPhase]);
+  }, [failToStart, focusGame, goPhase, playAgain]);
 
   // The window itself can lose the focus too (another app, another tab). When it
   // comes back mid-game, hand the keyboard to the game again.
@@ -737,6 +808,14 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return;
+      // Escape on the card of a game that ended is that card's green button: the
+      // game is over, so "back into it" can only mean "again" (docs/adr/0029).
+      if (phaseRef.current === 'ended') {
+        event.stopPropagation();
+        event.preventDefault();
+        playAgain();
+        return;
+      }
       if (phaseRef.current !== 'playing' && phaseRef.current !== 'menu') return;
       // Capture phase on window: the emulator has the keyboard, so this event
       // must be eaten before it reaches the game.
@@ -747,7 +826,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [openMenu, keepPlaying]);
+  }, [openMenu, keepPlaying, playAgain]);
 
   // Leaving the route stops the game (docs/design.md: nothing keeps running).
   useEffect(() => {
@@ -889,7 +968,14 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
 
   return (
     <div
-      className={phase === 'menu' ? 'child-play child-play--menu' : 'child-play'}
+      className={
+        'child-play'
+        // The card, however it opened: the same dimming rule covers the pause and
+        // the end of the game, and `--ended` says which one this is (ADR 0029).
+        + ((phase === 'menu' || phase === 'ended') ? ' child-play--menu' : '')
+        + (phase === 'ended' ? ' child-play--ended' : '')
+      }
+      data-phase={phase}
       data-testid="play-screen"
     >
       {game !== null ? (
@@ -933,11 +1019,12 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
 
       {phase === 'playing' && resumeHint ? <ResumeHint onPress={takeResumeHint} /> : null}
 
-      {phase === 'menu' ? (
+      {phase === 'menu' || phase === 'ended' ? (
         <DoneOverlay
           onHome={() => void goHome()}
-          onKeepPlaying={keepPlaying}
+          onKeepPlaying={phase === 'ended' ? playAgain : keepPlaying}
           coverUrl={coverUrl}
+          ended={phase === 'ended'}
         />
       ) : null}
 

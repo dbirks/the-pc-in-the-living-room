@@ -114,7 +114,6 @@ interface CommandInterfaceLike {
   sendKeyEvent?(code: number, pressed: boolean): void;
   events(): { onExit?(consumer: () => void): void };
 }
-
 interface DosGlobal {
   (element: HTMLElement, options: Record<string, unknown>): DosPropsLike;
 }
@@ -1416,6 +1415,12 @@ export class LaunchScriptWatch implements RunningLaunchScript {
 class JsdosGame implements RunningGame {
   private stopped = false;
   private paused = false;
+  /**
+   * The guest ended the session by itself (docs/adr/0029-game-ended.md): the
+   * emulator is gone, js-dos tears its worker down on `ws-exit` without persisting
+   * the filesystem first, so there is nothing left to diff and nothing to wait for.
+   */
+  private exited = false;
 
   constructor(
     private readonly props: DosPropsLike,
@@ -1439,6 +1444,26 @@ class JsdosGame implements RunningGame {
   /** Stopped, or paused behind the "Stop playing?" card: the boot wake must leave it alone. */
   get halted(): boolean {
     return this.stopped || this.paused;
+  }
+
+  /**
+   * Only the child's own way out (Home, an unmount) sets this. A session that is
+   * merely *paused* behind the card is still a session: if the guest ends while the
+   * card is up, the screen is told — the done card replaces the pause card rather
+   * than leaving "Keep playing" in front of an emulator that has gone (ADR 0029).
+   */
+  get stopping(): boolean {
+    return this.stopped;
+  }
+
+  /**
+   * The screen calls this when the guest ended its own session, before it tells
+   * anyone: `save()` and `stop()` after that moment talk to an emulator that is
+   * already being torn down, and a child who finished a game must not be left
+   * looking at "Saving…" for the length of a deadline.
+   */
+  markExited(): void {
+    this.exited = true;
   }
 
   pause(): void {
@@ -1474,7 +1499,7 @@ class JsdosGame implements RunningGame {
    * lands in the activity log instead (ADR 0007).
    */
   async save(): Promise<SaveRecord | null> {
-    if (this.stopped) return null;
+    if (this.stopped || this.exited) return null;
     const deadline = deadlineError(SAVE_DEADLINE_MS, 'the filesystem diff took too long');
     let changes: Uint8Array | null;
     try {
@@ -1522,12 +1547,17 @@ class JsdosGame implements RunningGame {
     this.detachProgress();
     disarmAudioContext();
     try {
-      // A crashed emulator thread may never answer `stop`; the child must still
-      // reach Trouble or the shelf, so the wait is capped.
-      await Promise.race([
-        this.props.stop(),
-        new Promise<void>((resolve) => window.setTimeout(resolve, STOP_TIMEOUT_MS)),
-      ]);
+      // A guest that ended its own session already took its worker with it: there
+      // is nobody left to answer `stop`, and waiting for one is 10 s of a child
+      // staring at a screen that has nothing to say (docs/adr/0029).
+      if (!this.exited) {
+        // A crashed emulator thread may never answer `stop`; the child must still
+        // reach Trouble or the shelf, so the wait is capped.
+        await Promise.race([
+          this.props.stop(),
+          new Promise<void>((resolve) => window.setTimeout(resolve, STOP_TIMEOUT_MS)),
+        ]);
+      }
     } finally {
       this.host.replaceChildren();
       this.host.remove();
@@ -1566,7 +1596,7 @@ class JsdosGame implements RunningGame {
 const STOP_TIMEOUT_MS = 10_000;
 
 async function start(options: StartOptions): Promise<RunningGame> {
-  const { game, container, restore, onProgress, onTrouble } = options;
+  const { game, container, restore, onProgress, onTrouble, onGameEnded } = options;
   const launch = game.launch ?? {};
   const url = bundleUrlOf(launch);
   if (url === null) throw new Error(`game ${game.id} has no js-dos bundle in its launch config`);
@@ -1622,6 +1652,9 @@ async function start(options: StartOptions): Promise<RunningGame> {
   }, BOOT_TIMEOUT_MS);
 
   watchWorkerErrors();
+  // Which emulator worker belongs to this session: `watchWorkerErrors` stamps the
+  // moment each one was built, and the exit watcher compares (docs/adr/0029).
+  const sessionBeginsAtMs = Date.now();
   const props = Dos(host, {
     url,
     pathPrefix: `${VENDOR_BASE}/emulators/`,
@@ -1720,11 +1753,14 @@ async function start(options: StartOptions): Promise<RunningGame> {
   // time; `launchRun` stays null for the great majority of games, which declare no
   // script at all.
   let launchRun: LaunchStepRun | null = null;
+  /** What `stop()` unhooks from `window` besides the pointer wire. */
+  let detachExitWatch: () => void = () => undefined;
 
   const running = new JsdosGame(props, command, host, game.id, url, () => {
     navigator.serviceWorker.removeEventListener('message', forwardProgress);
   }, () => {
     detachPointer?.();
+    detachExitWatch();
     // ADR 0025: stopping the session stops the script with it, whatever step it
     // had reached.
     launchRun?.cancel();
@@ -1828,6 +1864,47 @@ async function start(options: StartOptions): Promise<RunningGame> {
     if (outcome === 'dark') return; // a live renderer holding a black screen: the child's own clocks decide
     onTrouble?.(new PictureNeverReachedScreenError());
   });
+  // -------------------------------------------------------------------------
+  // The game ended by itself (docs/adr/0029-game-ended.md).
+  // -------------------------------------------------------------------------
+
+  /** Set when a worker error arrived first: a trap is not a game finishing. */
+  let workerFailed = false;
+  /** The end is told once — `events().onExit` and `ws-exit` are the same moment. */
+  let gameEndedShown = false;
+  /**
+   * The end of a session the child was *looking at* is the done card; the end of
+   * one that never got a picture on their screen is the Trouble screen, which is
+   * what this file did with an early exit before ADR 0029 and stays right.
+   */
+  const noteGameEnded = (source: string): void => {
+    if (gameEndedShown || running.stopping || workerFailed) return;
+    gameEndedShown = true;
+    if (!painted && frameProofOf(host) === 0) {
+      const error = new Error('the game ended before it started');
+      void logEvent('error', 'js-dos: the emulator exited before the first picture', {
+        gameId: game.id,
+        detail: source,
+      });
+      onTrouble?.(error);
+      return;
+    }
+    // The game is over, so the emulator's filesystem goes with it: say so in the
+    // parent's log as the ordinary thing it is, and hand the screen the card.
+    running.markExited();
+    void logEvent('info', 'js-dos: the game ended itself', { gameId: game.id, detail: source });
+    onGameEnded?.();
+  };
+  const onWorkerExit = (event: Event): void => {
+    const detail = (event as CustomEvent<WorkerExitDetail>).detail ?? { createdAt: 0, crashed: false };
+    // The worker that ended has to be this session's (ADR 0022): a session that is
+    // already gone tears its worker down, and that must not end the new one.
+    if (detail.createdAt < sessionBeginsAtMs) return;
+    noteGameEnded(detail.crashed ? 'ws-exit after a worker error' : 'ws-exit on the emulator worker');
+  };
+  window.addEventListener(WORKER_EXIT_EVENT, onWorkerExit);
+  detachExitWatch = () => window.removeEventListener(WORKER_EXIT_EVENT, onWorkerExit);
+
   // The emulator thread can die mid-game (a wasm trap: `RuntimeError: unreachable`,
   // `null function`), measured on msb-ocean and math-blaster-6-9 under load. js-dos
   // only freezes the canvas then: no exit, no overlay. Hand the child the Trouble
@@ -1839,19 +1916,21 @@ async function start(options: StartOptions): Promise<RunningGame> {
     // A stopped or replaced session only unhooks itself (one listener per session).
     if (running.halted || !host.isConnected) return;
     const text = (event as CustomEvent<string>).detail ?? '';
+    // The trap takes the worker with it, and the transport reports that as a
+    // `ws-exit`: without this flag the card would read "all done" about a game
+    // that fell over (docs/adr/0029).
+    workerFailed = true;
     void logEvent('error', 'js-dos: the emulator crashed', { gameId: game.id, detail: text.slice(0, 500) });
     onTrouble?.(new Error('the game stopped working'));
   };
   window.addEventListener(WORKER_ERROR_EVENT, onWorkerError);
   command.events().onExit?.(() => {
-    // The guest program ended (the counter fixture exits on ESC). After a picture,
-    // PlayScreen still owns the session, so Home saves and stops as usual. Before
-    // any picture the child would be left on a black stage: hand them the friendly
-    // Trouble screen instead.
-    if (painted || running.halted) return;
-    const error = new Error('the game ended before it started');
-    void logEvent('error', 'js-dos: the emulator exited before the first picture', { gameId: game.id });
-    onTrouble?.(error);
+    // The documented handle on "the emulator ended". js-dos 8.5.4's own protocol
+    // fires it when its *host* asked the session to leave; the transport watcher
+    // above is the one that also hears a guest-initiated `exit` — see
+    // {@link watchWorkerErrors} and docs/adr/0029-game-ended.md. Both say the same
+    // sentence, and `noteGameEnded` tells it once.
+    noteGameEnded('events().onExit');
   });
   onProgress?.(1);
   return running;
@@ -1861,10 +1940,38 @@ async function start(options: StartOptions): Promise<RunningGame> {
 export const WORKER_ERROR_EVENT = 'rl-emulator-worker-error';
 
 /**
- * js-dos runs DOSBox in a dedicated Worker it builds itself, and a wasm trap in it
- * surfaces only as that Worker's `error` event. Wrap the constructor once so every
- * worker also reports its uncaught errors as a window event the runtime can watch.
- * The wrapper only adds a listener: construction and messaging are untouched.
+ * Window event carrying an emulator worker's `ws-exit` — the transport's own
+ * sentence for "this DOSBox session is over" (see {@link watchWorkerErrors}).
+ */
+export const WORKER_EXIT_EVENT = 'rl-emulator-worker-exit';
+
+/** What `watchWorkerErrors` puts in {@link WORKER_EXIT_EVENT}'s `detail`. */
+export interface WorkerExitDetail {
+  /** `Date.now()` when this worker was constructed — how a session claims the event. */
+  readonly createdAt: number;
+  /** True when the worker had already sent `ws-err`: the session died, it did not finish. */
+  readonly crashed: boolean;
+}
+
+/**
+ * js-dos runs DOSBox in a dedicated Worker it builds itself. A wasm trap in it
+ * surfaces as that Worker's `error` event, and the end of the session — whichever
+ * way it came — surfaces as the `ws-exit` message the worker posts before it is
+ * terminated. Wrap the constructor once so both reach the runtime as window events.
+ * The wrapper only adds listeners: construction, messaging and js-dos' own
+ * `onmessage` handler are untouched.
+ *
+ * Why the message and not just `CommandInterface.events().onExit`: read from
+ * `node_modules/js-dos/dist/emulators/{types/protocol/protocol.d.ts,emulators.js.map}`
+ * (js-dos 8.5.4, 2026-12-09), `fireExit()` — the function that calls the `onExit`
+ * consumers — is only wired into the promise chain of a host-side `exit()` call
+ * ("this.exitPromise.then(() => { this.events().fireExit(); })"), and the handler
+ * for the backend's own `ws-exit` sets `exited` and closes the transport *without*
+ * resolving it when nobody called `exit()`. A game that quits by itself is exactly
+ * that case, so on a guest-initiated end `events().onExit` can stay silent — while
+ * `ws-exit` is always sent, by `emsc_exit_runtime` / `Module.uncaught` in
+ * `public/vendor/js-dos/emulators/wdosbox{-x}.js`. Both are wired here; the runtime
+ * takes the first one that speaks. Docs read: https://js-dos.com/player-api.html
  */
 export function watchWorkerErrors(target: { Worker?: typeof Worker } & EventTarget = window): void {
   const Native = target.Worker;
@@ -1872,8 +1979,28 @@ export function watchWorkerErrors(target: { Worker?: typeof Worker } & EventTarg
   class WatchedWorker extends Native {
     constructor(url: string | URL, options?: WorkerOptions) {
       super(url, options);
+      const createdAt = Date.now();
+      let failure = '';
       this.addEventListener('error', (event: ErrorEvent) => {
         target.dispatchEvent(new CustomEvent<string>(WORKER_ERROR_EVENT, { detail: String(event.message ?? 'worker error') }));
+      });
+      this.addEventListener('message', (event: MessageEvent) => {
+        const data = event.data as { name?: unknown; props?: { tag?: unknown; message?: unknown } } | null;
+        if (data === null || typeof data !== 'object' || typeof data.name !== 'string') return; // a frame, a pcm buffer
+        if (data.name === 'ws-exit') {
+          const crashed = /^\s*(backend crashed|panic)/i.test(String(data.props?.message ?? failure))
+            || failure !== '';
+          target.dispatchEvent(new CustomEvent<WorkerExitDetail>(WORKER_EXIT_EVENT, {
+            detail: { createdAt, crashed },
+          }));
+          return;
+        }
+        // The crash sentence the worker glue sends before it exits (`Module.err
+        // ("Backend crashed, cause: …")`); remembered so an exit that follows one
+        // is reported as a crash rather than as a game that finished.
+        if (data.name === 'ws-err' && /crash|unreachable|null function|panic/i.test(String(data.props?.message ?? ''))) {
+          failure = String(data.props?.message ?? '');
+        }
       });
     }
   }

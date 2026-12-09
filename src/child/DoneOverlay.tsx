@@ -14,15 +14,20 @@ export interface DoneOverlayProps {
   onKeepPlaying: () => void;
   /** The game's cover picture, shown inside "Keep playing" so it means "this game". */
   coverUrl?: string;
+  /**
+   * The game finished by itself (docs/adr/0029-game-ended.md): nothing is paused, so the
+   * card says "All done!" and the green button reads "Play again" instead of asking to stop.
+   */
+  ended?: boolean;
 }
 
 
-export default function DoneOverlay({ onHome, onKeepPlaying, coverUrl }: DoneOverlayProps) {
+export default function DoneOverlay({ onHome, onKeepPlaying, coverUrl, ended = false }: DoneOverlayProps) {
   return (
     <div className="child-done" data-testid="done-overlay">
       <div className="child-done__card">
         <Twinkle size={120} />
-        <h2 className="child-done__question">Stop playing?</h2>
+        <h2 className="child-done__question">{ended ? 'All done!' : 'Stop playing?'}</h2>
         <div className="child-done__row">
           <BigButton
             variant="primary"
@@ -48,7 +53,7 @@ export default function DoneOverlay({ onHome, onKeepPlaying, coverUrl }: DoneOve
             autoFocus
             onPress={onKeepPlaying}
           >
-            Keep playing
+            {ended ? 'Play again' : 'Keep playing'}
           </BigButton>
         </div>
       </div>

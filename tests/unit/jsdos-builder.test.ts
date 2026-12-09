@@ -32,6 +32,8 @@ import {
   readZipIndex,
   resolveBuildSpec,
   startLines,
+  writeTextWithGameEnd,
+  GAME_END_STEP,
 } from '../../src/runtime/jsdos-builder';
 
 beforeAll(() => {
@@ -382,6 +384,9 @@ describe('jsdosBuilder.build', () => {
       'c:',
       'cd BUSYCD',
       'BUSYCD.BAT',
+      // The end step is always the last line: a game that returns ends the session
+      // rather than the DOS prompt (docs/adr/0029-game-ended.md).
+      'exit',
     ]);
     // Packed once, into C: — nothing duplicated under d/.
     expect(bundle.names.filter((name) => !name.endsWith('/'))).toEqual([
@@ -1321,5 +1326,101 @@ describe('Win 3.1 recipe specs', () => {
     expect(w31app.text).toContain('if exist c:\\dkmm\\body\\body.exe cd c:\\dkmm\\body');
     expect(spec.files).toEqual([{ source: 'dboxmpi.drv', path: 'c/WINDOWS/DBOXMPI.DRV' }]);
     expect(spec.mouseEmulation).toBe('integration');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// the game-ended step (docs/adr/0029-game-ended.md)
+// ---------------------------------------------------------------------------
+
+describe('the game-ended step', () => {
+  it('ends the autoexec with exit after a start command', () => {
+    const lines = autoexecLines({
+      mounts: [{ drive: 'C', source: 'wr1.zip' }],
+      start: 'WR1.EXE',
+    });
+    // Word Rescue's shape: mount, cd, run, and then the session is over.
+    expect(lines).toEqual(['echo off', 'mount c c', 'c:', 'WR1.EXE', GAME_END_STEP]);
+    expect(lines[lines.length - 1]).toBe('exit');
+  });
+
+  it('comes after every command a recipe chains, not between them', () => {
+    const lines = autoexecLines({
+      mounts: [{ drive: 'C', source: 'a.zip' }],
+      autoexec: [
+        'if exist c:\\mskids\\msbhuman\\msbhuman.exe c:\\w31app c:\\mskids\\msbhuman\\msbhuman.exe',
+        'if not exist c:\\mskids\\msbhuman\\msbhuman.exe c:\\w31app d:\\setup',
+      ],
+    });
+    expect(lines.slice(-3)).toEqual([
+      'if exist c:\\mskids\\msbhuman\\msbhuman.exe c:\\w31app c:\\mskids\\msbhuman\\msbhuman.exe',
+      'if not exist c:\\mskids\\msbhuman\\msbhuman.exe c:\\w31app d:\\setup',
+      GAME_END_STEP,
+    ]);
+  });
+
+  it('does not appear in a bundle that starts no game', () => {
+    // Mounts only: an `exit` here would close the emulator before the child saw a
+    // pixel, which is the opposite of the bug this step fixes.
+    expect(autoexecLines({ mounts: [{ drive: 'C', source: 'a.zip' }] })).not.toContain(GAME_END_STEP);
+  });
+
+  it('is optable-out per recipe, in the conf and in the batches alike', () => {
+    const spec = parseJsdosBuild({
+      mounts: [{ drive: 'C', source: 'a.zip' }],
+      start: 'GAME.EXE',
+      exitOnEnd: false,
+      writes: [{ path: 'c/W31APP.BAT', text: '@echo off\r\nc:\\windows\\win %1\r\n' }],
+    });
+    expect(autoexecLines(spec)).not.toContain(GAME_END_STEP);
+    expect(writeTextWithGameEnd('c/W31APP.BAT', spec.writes![0]!.text, spec))
+      .toBe('@echo off\r\nc:\\windows\\win %1\r\n');
+    expect(() => parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a.zip' }], exitOnEnd: 'yes' }))
+      .toThrow(/exitOnEnd must be a boolean/);
+  });
+
+  it('is appended to the launcher batch in its own line endings', () => {
+    const spec = parseJsdosBuild({
+      mounts: [{ drive: 'C', source: 'a.zip' }],
+      start: 'GAME.EXE',
+      writes: [{ path: 'c/W31APP.BAT', text: '@echo off\r\nc:\\windows\\win %1 %2 %3 %4\r\n' }],
+    });
+    const packed = writeTextWithGameEnd('c/W31APP.BAT', spec.writes![0]!.text, spec);
+    // A batch that returns from `win` must reach the end step: this is where a
+    // Windows title's QUIT ends up (ADR 0029, the MSB Human Body black stage).
+    expect(packed).toBe('@echo off\r\nc:\\windows\\win %1 %2 %3 %4\r\nexit\r\n');
+  });
+
+  it('is never doubled, and never lands in a text file that is not a batch', () => {
+    const spec = parseJsdosBuild({ mounts: [{ drive: 'C', source: 'a.zip' }], start: 'GAME.EXE' });
+    const already = '@echo off\r\nc:\r\ncall game.bat\r\nexit\r\n';
+    expect(writeTextWithGameEnd('c/GO.BAT', already, spec)).toBe(already);
+    const ini = '[boot]\r\nmouse.drv=dboxmpi.drv\r\n';
+    expect(writeTextWithGameEnd('c/INIBACK/SYSTEM.INI', ini, spec)).toBe(ini);
+  });
+
+  it('rides the real curated recipes: DOS in the autoexec, Win 3.1 in the batch too', () => {
+    const wordRescue = parseJsdosBuild(getRecipe('word-rescue-part-1')!.build);
+    expect(autoexecLines(wordRescue).slice(-1)).toEqual([GAME_END_STEP]);
+
+    const humanBody = parseJsdosBuild(getRecipe('msb-human-body')!.build);
+    const last = autoexecLines(humanBody).slice(-1);
+    // The chain ends in the launcher batch; the appended `exit` runs when the
+    // shell returns from it — and inside the batch it always runs.
+    expect(last).toEqual([GAME_END_STEP]);
+    const batch = humanBody.writes?.find((write) => /w31app\.bat$/i.test(write.path));
+    expect(batch, 'the recipe ships a launcher batch').toBeDefined();
+    expect(writeTextWithGameEnd(batch!.path, batch!.text, humanBody)).toMatch(/exit\r\n$/);
+  });
+
+  it('is written into the bundle the installer really builds', async () => {
+    const zip = makeZip([{ name: 'WR1.EXE', content: 'exe' }]);
+    await stageSource('unit-game', 'wr1.zip', zip);
+    await jsdosBuilder.build(
+      'unit-game',
+      recipeFor({ mounts: [{ drive: 'C', source: 'wr1.zip' }], start: 'WR1.EXE' }, { 'wr1.zip': zip.length }),
+    );
+    const bundle = await bundleOf('unit-game');
+    expect(autoexecOf(bundle.conf).slice(-1)).toEqual([GAME_END_STEP]);
   });
 });

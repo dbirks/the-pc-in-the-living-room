@@ -227,6 +227,23 @@ export interface JsdosBuildSpec {
   /** Extra `[autoexec]` lines, appended after the generated ones. */
   autoexec?: string[];
   /**
+   * `exitOnEnd`: end the emulator session once the game's own command(s) are
+   * done through, so a title that quits by itself (a child mashing Escape in
+   * Word Rescue, a Windows app's own QUIT) is observable instead of leaving a DOS
+   * prompt or a black stage on the child's screen — the app then shows its done
+   * card (docs/adr/0029-game-ended.md). Default on for every spec that starts a
+   * game. A recipe sets it false to keep the shell alive for a child on purpose
+   * (math-blaster-6-9's `c/W31MB.BAT` ends in `command.com` to hand over the
+   * keyboard for diagnosis), and then nothing is appended anywhere.
+   * With the default, the end step is written in the two places a game can return
+   * to: as the last line of the generated `[autoexec]`, and at the end of every
+   * `.BAT` the recipe ships in `writes` — a batch called from `[autoexec]` without
+   * `call` takes the shell's batch context with it (`research/win31-playtest.md` §1
+   * measured the lines after it never running), and a batch that invokes one
+   * nests the same way, so one `exit` per level unwinds to the emulator quitting.
+   */
+  exitOnEnd?: boolean;
+  /**
    * Text files to (over)write in the packed tree, by bundle path
    * (`c/W31APP.BAT`). Used to ship our own launcher batch — `[autoexec]` can
    * not run `copy` (it aborts the rest of the block, research/win31-playtest.md
@@ -397,6 +414,10 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
     spec.autoexec = autoexec as string[];
   } else if (autoexec !== undefined) {
     throw new JsdosBuildError('jsdos build.autoexec must be an array of strings');
+  }
+  if (typeof build['exitOnEnd'] === 'boolean') spec.exitOnEnd = build['exitOnEnd'];
+  else if (build['exitOnEnd'] !== undefined) {
+    throw new JsdosBuildError('jsdos build.exitOnEnd must be a boolean');
   }
   const writes = build['writes'];
   if (Array.isArray(writes)) {
@@ -685,6 +706,14 @@ export function startLines(start: string): string[] {
 }
 
 /**
+ * The step that ends the DOSBox session (docs/adr/0029-game-ended.md): the `exit`
+ * shell command, honoured by both backends — DOSBox's own shell and DOSBox-X, each
+ * of which documents it as "Exit from the shell", and whose wasm glue turns it into
+ * the `ws-exit` message js-dos delivers on `CommandInterface.events().onExit`.
+ */
+export const GAME_END_STEP = 'exit';
+
+/**
  * The `[autoexec]` block Emularity would have passed as `-c` arguments, for our
  * `mount <drive> <folder>` layout. Paths containing blanks or shell metachars
  * are double-quoted: DOSBox-X splits a mount line's arguments like a command
@@ -736,7 +765,51 @@ export function autoexecLines(spec: JsdosBuildSpec): string[] {
   }
   if (spec.autoexec?.length) lines.push(...spec.autoexec);
   if (spec.start) lines.push(...startLines(spec.start));
+  // The end step goes after the *last* command, wherever the recipe put it: a
+  // title that runs Setup first, or one whose chain is `if exist` lines, is only
+  // over when the final line is through, and `exit` before it would quit the game
+  // the child is still waiting for (docs/adr/0029-game-ended.md).
+  if (endsTheGame(spec)) lines.push(GAME_END_STEP);
   return lines;
+}
+
+/**
+ * Does this spec run a game whose end is worth observing? A spec that only mounts
+ * drives (no `start`, no recipe `[autoexec]` lines) has no game to end, and an
+ * `exit` there would quit the emulator before the child saw anything.
+ */
+function endsTheGame(spec: JsdosBuildSpec): boolean {
+  if (spec.exitOnEnd === false) return false;
+  return spec.start !== undefined || (spec.autoexec?.length ?? 0) > 0;
+}
+
+/**
+ * The text of one `writes` entry as it is packed: a launcher batch the recipe ships
+ * gets the end step at *its* end too (docs/adr/0029-game-ended.md). The reason is
+ * DOS's own batch rule: a batch invoked from `[autoexec]` without `call` takes the
+ * shell's batch context with it, and `research/win31-playtest.md` §1 measured
+ * exactly that aborting the rest of the block. So on a Windows 3.1 title — where
+ * the last `[autoexec]` line is `c:\w31app <exe>` and the batch's last line is
+ * `c:\windows\win <exe>` — the `exit` that is sure to run when the app quits is the
+ * one at the end of the batch, not the one after it. Both are written; whichever
+ * the shell reaches, the session ends and the child gets the done card.
+ *
+ * It is appended to every `.BAT`/`.CMD` we author, and never doubled: a batch that
+ * already ends in `exit` (the Archive `IAFIX.BAT` hints do) is left alone. A batch
+ * that hands over to `command.com` on purpose (math-blaster-6-9's `W31MB.BAT`, for
+ * diagnosis) keeps that line: the appended `exit` then runs when the child leaves
+ * the prompt, which is the same sentence in the child's language.
+ */
+export function writeTextWithGameEnd(path: string, text: string, spec: JsdosBuildSpec): string {
+  if (!endsTheGame(spec) || /\.(bat|cmd)$/i.test(path) === false) return text;
+  const last = text
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/^@/, ''))
+    .filter((line) => line !== '' && !/^rem\b/i.test(line))
+    .pop();
+  if (last !== undefined && /^exit\b/i.test(last)) return text;
+  const break_ = /\r\n/.test(text) ? '\r\n' : '\n';
+  return `${text.replace(/\r?\n$/, '')}${break_}${GAME_END_STEP}${break_}`;
 }
 
 /** Full `.jsdos/dosbox.conf` text. Exported for the unit tests. */
@@ -2116,7 +2189,7 @@ async function build(
       const parts = write.path.split('/');
       const root = parts[0]!;
       planned.push(...folderEntries(root, parts.slice(1).join('/'), dirs));
-      planned.push(textEntry(write.path, write.text));
+      planned.push(textEntry(write.path, writeTextWithGameEnd(write.path, write.text, spec)));
     }
   }
 

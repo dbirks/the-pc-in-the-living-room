@@ -16,6 +16,16 @@ export interface StartOptions {
   onProgress?(fraction: number): void;
   /** fatal runtime error → child Trouble screen + db.logs */
   onTrouble?(err: Error): void;
+  /**
+   * The game ended by itself — the guest program quit, the emulator session came
+   * down (docs/adr/0029-game-ended.md). The child was looking at a running game
+   * and now there is none: the screen answers with the same "Stop playing?" card
+   * the round Home button opens, never with a DOS prompt or a black stage. Not an
+   * error: the parent's log records it as info and the next "Keep going" starts
+   * the title from its own beginning, which is where a game that quit has left
+   * the child anyway.
+   */
+  onGameEnded?(): void;
 }
 
 /** Where a session's launcher script got to when it stopped (docs/adr/0025). */
