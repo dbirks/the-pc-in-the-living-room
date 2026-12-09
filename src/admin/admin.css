@@ -1,4 +1,33 @@
 /*
+ * Parent side, look "A · Toy box" (design/handoff/README.md, Visual system).
+ * Every parent-area colour comes from these tokens; component CSS uses var(--pa-*).
+ */
+.admin {
+  --pa-bg: #FFF7E8;
+  --pa-card: #FFFFFF;
+  --pa-ink: #1F2937;
+  --pa-muted: #6B5E4A;
+  --pa-line: #E2D6BE;
+  --pa-shadow: #EADFC8; /* cards only, never buttons */
+  --pa-sand: #F7F2E8;
+  --pa-track: #F1E7D3;
+  --pa-blue: #2B6CB0;
+  --pa-blue-dark: #1E4E80;
+  --pa-blue-soft: #EAF3FC;
+  --pa-green-ink: #22663F;
+  --pa-green-soft: #E3F4E9;
+  --pa-amber-ink: #6B4A00;
+  --pa-amber-soft: #FFF1D6;
+  --pa-red: #B83248;
+  --pa-red-line: #F3C4CC;
+  --pa-red-soft: #FDECEF;
+  --pa-sun: #F6C343;
+  --pa-font: "Nunito Variable", "Nunito", system-ui, sans-serif;
+  --pa-radius-card: 24px;
+  --pa-radius-input: 16px;
+}
+
+/*
  * Parent side. Deliberately plain: white surface, normal type, dense tables.
  * The kid design tokens (cream background, 20 px font, chunky cards) must not
  * leak in here, so `.admin` overrides the body styles on its own subtree.
