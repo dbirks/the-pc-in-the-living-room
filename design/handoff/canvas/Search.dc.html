@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add games · Search Archive.org</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B6CB0}a:hover{color:#1E4E80}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1340px; background: #FFF7E8; font-family: Nunito, system-ui, sans-serif; color: #1F2937; padding: 36px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<div>
+<h1 style="margin: 0; font-size: 40px; font-weight: 900">Add games</h1>
+<p style="margin: 4px 0 0; font-size: 17px; color: #6B5E4A; font-weight: 700">Games we've tested here, anything on Archive.org, or a file from this computer.</p>
+</div>
+<div role="tablist" aria-label="Add games" style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" role="tab" aria-selected="false" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 15px; color: #4A4033">Recommended</button>
+<button type="button" role="tab" aria-selected="true" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid #1F2937; background: #1F2937; font-weight: 800; font-size: 15px; color: #FFFFFF">Archive.org</button>
+<button type="button" role="tab" aria-selected="false" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 15px; color: #4A4033">From this computer</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="ia-q" style="font-weight: 800; font-size: 15px">Search Archive.org, or paste a link to a game</label>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<input id="ia-q" type="text" value="magic school bus" style="flex: 1 1 380px; min-height: 52px; border-radius: 16px; border: 2px solid #2B6CB0; padding: 0 18px; font-size: 18px; font-weight: 700; color: #1F2937; background: #FFFFFF; box-sizing: border-box">
+<button type="button" style="min-height: 52px; padding: 0 26px; border-radius: 999px; border: 0; background: #2B6CB0; color: #FFFFFF; font-weight: 900; font-size: 17px">Search</button>
+</div>
+<p style="margin: 0; font-size: 14px; color: #6B5E4A; font-weight: 700">A link like archive.org/details/HUMANBODY_WIN opens that game straight away, even when search can't find it.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 14px; font-weight: 800; color: #6B5E4A">12 games found · software only</p>
+<sc-for list="{{hits}}" as="h" hint-placeholder-count="4">
+<button type="button" style="display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 12px; border-radius: 20px; border: {{h.border}}; background: #FFFFFF; box-shadow: 0 4px 0 #EADFC8; cursor: pointer; color: #1F2937">
+<div style="width: 112px; flex: none"><dc-import name="Cover" kind="{{h.kind}}" radius="12" hint-size="112px,84px"></dc-import></div>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 17px; font-weight: 900; line-height: 1.2">{{h.title}}</span>
+<span style="font-size: 14px; color: #6B5E4A; font-weight: 700">{{h.meta}}</span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px">
+<span style="font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 99px; background: {{h.badgeBg}}; color: {{h.badgeInk}}">{{h.badge}}</span>
+<span style="font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #F7F2E8; color: #4A4033">{{h.size}}</span>
+</span>
+</div>
+</button>
+</sc-for>
+</div>
+<aside aria-label="Selected game" style="flex: 1 1 380px; min-width: 0; background: #FFFFFF; border-radius: 28px; box-shadow: 0 6px 0 #EADFC8; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<dc-import name="Cover" kind="body" radius="18" hint-size="100%,300px"></dc-import>
+<div>
+<h2 style="margin: 0; font-size: 26px; font-weight: 900; line-height: 1.15">The Magic School Bus Explores the Human Body</h2>
+<p style="margin: 6px 0 0; font-size: 16px; color: #6B5E4A; font-weight: 700">Scholastic · Microsoft · 1994 · Windows 3.1 CD-ROM</p>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #374151">[First lines of the item's Archive.org description, cleaned of HTML, about three lines long, with “More” to open the rest.]</p>
+<dl style="margin: 0; display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px 12px; font-size: 15px">
+<dt style="color: #6B5E4A; font-weight: 800">Publisher</dt><dd style="margin: 0; font-weight: 700">Scholastic / Microsoft</dd>
+<dt style="color: #6B5E4A; font-weight: 800">Year</dt><dd style="margin: 0; font-weight: 700">1994</dd>
+<dt style="color: #6B5E4A; font-weight: 800">Runs on</dt><dd style="margin: 0; font-weight: 700">Windows 3.1 in DOSBox</dd>
+<dt style="color: #6B5E4A; font-weight: 800">Download</dt><dd style="margin: 0; font-weight: 700">191 MB · 3 files</dd>
+<dt style="color: #6B5E4A; font-weight: 800">Archive item</dt><dd style="margin: 0; font-weight: 700"><a href="#">HUMANBODY_WIN ↗</a></dd>
+</dl>
+<div style="padding: 12px 14px; border-radius: 16px; background: #EAF3FC; font-size: 15px; font-weight: 800; color: #1E4E80">✓ Tested here: plays and keeps its place after a restart</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" style="min-height: 52px; padding: 0 28px; border-radius: 999px; border: 0; background: #2B6CB0; color: #FFFFFF; font-weight: 900; font-size: 17px">Install · 191 MB</button>
+<button type="button" style="min-height: 52px; padding: 0 20px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 15px; color: #1F2937">Show files</button>
+</div>
+<p style="margin: 0; font-size: 14px; color: #6B5E4A; font-weight: 700">It goes on the kids' shelf as soon as it's installed.</p>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1340}}'>
+class Component extends DCLogic {
+renderVals() {
+const ok = { badge: 'Installs automatically', badgeBg: '#EAF3FC', badgeInk: '#1E4E80' };
+const no = { badge: 'Can’t install yet', badgeBg: '#F7F2E8', badgeInk: '#6B5E4A' };
+return {
+hits: [
+{ title: 'The Magic School Bus Explores the Human Body', meta: '1994 · Scholastic / Microsoft · Windows 3.1', size: '191 MB', kind: 'body', border: '3px solid #2B6CB0', ...ok },
+{ title: 'The Magic School Bus Explores the Solar System', meta: '1994 · Scholastic / Microsoft · Windows 3.1', size: '150 MB', kind: 'planet', border: '3px solid transparent', ...ok },
+{ title: 'The Magic School Bus Explores the Ocean', meta: '[year] · [publisher] · [platform]', size: '[size]', kind: 'moon', border: '3px solid transparent', ...ok },
+{ title: '[A title with no install recipe]', meta: '[year] · [publisher] · Windows 95', size: '[size]', kind: 'town', border: '3px solid transparent', ...no },
+],
+};
+}
+}
+</script>
+</body>
+</html>

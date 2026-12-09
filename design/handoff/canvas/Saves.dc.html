@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Saves and backups</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #FFF7E8; font-family: Nunito, system-ui, sans-serif; color: #1F2937; display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; box-sizing: border-box">
+<dc-import name="Sidebar" active="Saves &amp; backups" hint-size="240px,520px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<div>
+<h1 style="margin: 0; font-size: 40px; font-weight: 900">Saves &amp; backups</h1>
+<p style="margin: 4px 0 0; font-size: 17px; color: #6B5E4A; font-weight: 700">We keep the last three save points of each game, so a bad “Keep going” can be rolled back.</p>
+</div>
+<div style="background: #FFFFFF; border-radius: 24px; box-shadow: 0 5px 0 #EADFC8; padding: 18px 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px">
+<div style="flex: 1 1 300px">
+<p style="margin: 0; font-size: 17px; font-weight: 900">Back up every save to a file</p>
+<p style="margin: 2px 0 0; font-size: 14px; color: #6B5E4A; font-weight: 700">Keep it somewhere safe, or move the saves to another computer.</p>
+</div>
+<button type="button" style="min-height: 48px; padding: 0 22px; border-radius: 999px; border: 0; background: #2B6CB0; color: #FFFFFF; font-weight: 900; font-size: 16px">Download backup</button>
+<button type="button" style="min-height: 48px; padding: 0 20px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 15px; color: #1F2937">Restore from a file…</button>
+</div>
+<sc-for list="{{games}}" as="g" hint-placeholder-count="3">
+<section style="background: #FFFFFF; border-radius: 24px; box-shadow: 0 5px 0 #EADFC8; padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
+<div style="width: 112px; flex: none"><dc-import name="Cover" kind="{{g.kind}}" radius="12" hint-size="112px,84px"></dc-import></div>
+<div style="flex: 1 1 360px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+<h2 style="margin: 0; font-size: 19px; font-weight: 900">{{g.title}}</h2>
+<button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 999px; border: 2px solid #F3C4CC; background: #FFFFFF; font-weight: 800; font-size: 14px; color: #B83248">Delete saves</button>
+</div>
+<sc-if value="{{g.none}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 8px 0 0; font-size: 15px; color: #6B5E4A; font-weight: 700">{{g.noneText}}</p>
+</sc-if>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid #F1E7D3">
+<span style="flex: 1 1 200px; font-size: 15px; font-weight: 800">{{r.when}} <span style="color: #6B5E4A; font-weight: 700">{{r.tag}}</span></span>
+<span style="font-size: 14px; color: #6B5E4A; font-weight: 700; width: 150px">{{r.kind}}</span>
+<span style="font-size: 14px; color: #6B5E4A; font-weight: 700; width: 70px; font-variant-numeric: tabular-nums">{{r.size}}</span>
+<button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 14px; color: #1F2937; opacity: {{r.op}}">Go back to this</button>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+games: [
+{ title: 'Magic School Bus: Human Body', kind: 'body', none: false, noneText: '', rows: [
+{ when: 'Today, 4:12 PM', tag: '· current', kind: 'Where they left off', size: '38 MB', op: 0.45 },
+{ when: 'Yesterday, 6:40 PM', tag: '', kind: 'Where they left off', size: '37 MB', op: 1 },
+{ when: 'Sun 6 Dec, 10:02 AM', tag: '', kind: 'Where they left off', size: '37 MB', op: 1 },
+] },
+{ title: 'Putt-Putt Goes to the Moon', kind: 'moon', none: false, noneText: '', rows: [
+{ when: 'Today, 3:30 PM', tag: '· current', kind: 'The game’s own saves', size: '12 KB', op: 0.45 },
+] },
+{ title: 'Richard Scarry’s Busytown', kind: 'town', none: true, noneText: 'This game has no saves of its own. Nothing to back up.', rows: [] },
+],
+};
+}
+}
+</script>
+</body>
+</html>

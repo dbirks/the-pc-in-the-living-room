@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C · Calm control panel · Library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 860px; background: #F5F6F8; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; flex-wrap: wrap; box-sizing: border-box">
+<nav aria-label="Grown-up area" style="flex: 1 1 220px; max-width: 248px; background: #FFFFFF; border-right: 1px solid #E5E7EB; padding: 24px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="font-weight: 700; font-size: 16px; padding: 0 10px 20px">Retro Learning <span style="color: #5B6472; font-weight: 500">· Grown-ups</span></div>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; background: #EEF2FF; color: #1D4ED8; font-weight: 600; text-decoration: none; font-size: 15px">Library</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #374151; font-weight: 500; text-decoration: none; font-size: 15px">Add games</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #374151; font-weight: 500; text-decoration: none; font-size: 15px">Saves &amp; backups</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #374151; font-weight: 500; text-decoration: none; font-size: 15px">Storage</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #374151; font-weight: 500; text-decoration: none; font-size: 15px">Diagnostics</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #374151; font-weight: 500; text-decoration: none; font-size: 15px">Settings</a>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 10px">
+<button type="button" style="min-height: 40px; border-radius: 8px; border: 1px solid #D1D5DB; background: #FFFFFF; font-weight: 600; font-size: 14px; color: #111827">Lock</button>
+<a href="#" style="font-size: 14px; font-weight: 500">← Back to kids' games</a>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div>
+<h1 style="margin: 0; font-size: 26px; font-weight: 700">Library</h1>
+<p style="margin: 4px 0 0; font-size: 14px; color: #5B6472">Turn a game on to put it on your child's shelf.</p>
+</div>
+<a href="#" style="min-height: 40px; padding: 0 16px; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; font-weight: 600; font-size: 14px; text-decoration: none; display: flex; align-items: center">Add games</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; overflow-x: auto">
+<div style="min-width: 760px">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 180px 150px 176px; gap: 16px; padding: 10px 20px; font-size: 12px; font-weight: 600; color: #5B6472; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid #E5E7EB">
+<span></span><span>Game</span><span>Kids' shelf</span><span>Status</span><span></span>
+</div>
+<sc-for list="{{games}}" as="g" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 180px 150px 176px; gap: 16px; align-items: center; padding: 14px 20px; border-bottom: 1px solid #F0F1F3">
+<dc-import name="Cover" kind="{{g.kind}}" radius="8" hint-size="96px,72px"></dc-import>
+<div style="min-width: 0">
+<div style="font-weight: 600; font-size: 16px">{{g.title}}</div>
+<div style="font-size: 13px; color: #5B6472; margin-top: 3px">{{g.meta}}</div>
+</div>
+<div>
+<sc-if value="{{g.ready}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" role="switch" aria-checked="{{g.on}}" aria-label="On the kids' shelf" style="width: 44px; height: 26px; border-radius: 99px; border: 0; padding: 3px; background: {{g.trackBg}}; display: flex; justify-content: {{g.knobSide}}"><span style="width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.3)"></span></button>
+<span style="font-size: 14px; font-weight: 500; color: {{g.shelfInk}}">{{g.shelfText}}</span>
+</div>
+</sc-if>
+<sc-if value="{{g.installing}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 14px; color: #5B6472">Goes on when ready</span>
+</sc-if>
+</div>
+<div>
+<sc-if value="{{g.ready}}" hint-placeholder-val="{{ true }}">
+<span style="font-size: 13px; font-weight: 600; color: #166534; background: #DCFCE7; padding: 4px 10px; border-radius: 99px">Plays + saves</span>
+</sc-if>
+<sc-if value="{{g.installing}}" hint-placeholder-val="{{ false }}">
+<div style="height: 8px; border-radius: 99px; background: #E5E7EB; overflow: hidden"><div style="width: 41%; height: 100%; background: #1D4ED8"></div></div>
+<div style="font-size: 13px; color: #374151; margin-top: 6px">Installing · 41%</div>
+</sc-if>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end">
+<sc-if value="{{g.ready}}" hint-placeholder-val="{{ true }}">
+<button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #D1D5DB; background: #FFFFFF; font-weight: 600; font-size: 14px; color: #111827">Test play</button>
+</sc-if>
+<button type="button" aria-label="More for this game" style="width: 36px; min-height: 36px; border-radius: 8px; border: 1px solid #D1D5DB; background: #FFFFFF; font-size: 16px; color: #374151">⋯</button>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5B6472">⋯ holds Check files, Reinstall and Remove.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = (on) => ({ on, shelfText: on ? 'On' : 'Off', shelfInk: on ? '#111827' : '#5B6472', trackBg: on ? '#1D4ED8' : '#C4C9D2', knobSide: on ? 'flex-end' : 'flex-start' });
+return {
+games: [
+{ title: 'Magic School Bus: Solar System', meta: 'Windows 3.1 · 1994 · 150 MB', kind: 'planet', ready: true, installing: false, ...s(true) },
+{ title: 'Putt-Putt Goes to the Moon', meta: 'DOS · 1993 · 11 MB', kind: 'moon', ready: true, installing: false, ...s(true) },
+{ title: 'Richard Scarry’s Busytown', meta: 'DOS · 1993 · 354 MB', kind: 'town', ready: true, installing: false, ...s(false) },
+{ title: 'Magic School Bus: Human Body', meta: 'Windows 3.1 · 1994 · 191 MB', kind: 'body', ready: false, installing: true, ...s(false) },
+],
+};
+}
+}
+</script>
+</body>
+</html>

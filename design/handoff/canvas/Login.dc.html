@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grown-ups only</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B6CB0}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 760px; background: #FFF7E8; font-family: Nunito, system-ui, sans-serif; color: #1F2937; position: relative; display: flex; flex-direction: column; align-items: center; padding: 120px 24px 40px; box-sizing: border-box; gap: 18px">
+<button type="button" aria-label="Home" style="position: absolute; top: 24px; left: 24px; width: 88px; height: 88px; border-radius: 50%; border: 0; background: #2B6CB0; box-shadow: 0 6px 0 #1E4E80; display: grid; place-items: center"><svg width="44" height="44" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M12 3l9 8h-3v9h-4v-6h-4v6H6v-9H3z"></path></svg></button>
+<form style="width: 100%; max-width: 440px; background: #FFFFFF; border-radius: 28px; box-shadow: 0 6px 0 #EADFC8; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2B6CB0" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+<h1 style="margin: 0; font-size: 32px; font-weight: 900">Grown-ups only</h1>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 15px">Password<input type="password" style="min-height: 52px; border-radius: 16px; border: 2px solid #2B6CB0; padding: 0 16px; font-size: 18px"></label>
+<button type="submit" style="min-height: 52px; border-radius: 999px; border: 0; background: #2B6CB0; color: #FFFFFF; font-weight: 900; font-size: 17px">Unlock</button>
+</form>
+<a href="#" style="font-weight: 800; font-size: 15px">Back to games</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

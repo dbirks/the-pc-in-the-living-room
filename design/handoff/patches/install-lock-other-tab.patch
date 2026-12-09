@@ -1,0 +1,50 @@
+diff --git a/src/lib/installer.ts b/src/lib/installer.ts
+index 3a756e3..8d229f4 100644
+--- a/src/lib/installer.ts
++++ b/src/lib/installer.ts
+@@ -531,7 +531,7 @@ async function buildBundle(
+ // ---------------------------------------------------------------------------
+ 
+ interface LockLike {
+-  request<T>(name: string, opts: { ifAvailable?: boolean }, callback: () => Promise<T>): Promise<T | undefined>;
++  request<T>(name: string, opts: { ifAvailable?: boolean }, callback: (lock: unknown) => Promise<T>): Promise<T | undefined>;
+ }
+ 
+ function lockManager(): LockLike | undefined {
+@@ -549,7 +549,12 @@ async function withInstallLock(gameId: string, fn: () => Promise<void>): Promise
+     await fn();
+     return;
+   }
+-  await manager.request(`${LOCK_PREFIX}${gameId}`, { ifAvailable: true }, async () => {
++  await manager.request(`${LOCK_PREFIX}${gameId}`, { ifAvailable: true }, async (lock) => {
++    // With ifAvailable the callback still runs when another tab holds the lock, with
++    // `lock === null`. Running the pipeline then started a second download of the same
++    // files in this tab: two writers raced on the row's bytesDone and the progress bar
++    // jumped between their numbers. The other tab's progress reaches this one through Dexie.
++    if (lock === null) return undefined;
+     await fn();
+     return undefined;
+   });
+diff --git a/tests/unit/installer.test.ts b/tests/unit/installer.test.ts
+index e6dd3c3..d76f6e1 100644
+--- a/tests/unit/installer.test.ts
++++ b/tests/unit/installer.test.ts
+@@ -181,14 +181,15 @@ beforeEach(async () => {
+   Object.defineProperty(navigator, 'locks', {
+     configurable: true,
+     value: {
+-      async request(name: string, opts: { ifAvailable?: boolean }, callback: () => Promise<unknown>) {
++      async request(name: string, opts: { ifAvailable?: boolean }, callback: (lock: unknown) => Promise<unknown>) {
+         if (HELD.has(name)) {
+-          if (opts?.ifAvailable) return undefined;
++          // The Web Locks spec: with ifAvailable the callback still runs, with a null lock.
++          if (opts?.ifAvailable) return await callback(null);
+           throw new Error(`fake locks: waiting for ${name} is not faked`);
+         }
+         HELD.add(name);
+         try {
+-          return await callback();
++          return await callback({ name });
+         } finally {
+           HELD.delete(name);
+         }

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Storage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #FFF7E8; font-family: Nunito, system-ui, sans-serif; color: #1F2937; display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; box-sizing: border-box">
+<dc-import name="Sidebar" active="Storage" hint-size="240px,520px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<div>
+<h1 style="margin: 0; font-size: 40px; font-weight: 900">Storage</h1>
+<p style="margin: 4px 0 0; font-size: 17px; color: #6B5E4A; font-weight: 700">Games are kept inside this browser, on this computer only.</p>
+</div>
+<section style="background: #FFFFFF; border-radius: 24px; box-shadow: 0 5px 0 #EADFC8; padding: 20px 24px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 900">516 MB used</h2>
+<span style="font-size: 15px; color: #6B5E4A; font-weight: 700">of about 10 GB the browser allows</span>
+</div>
+<div style="height: 22px; border-radius: 99px; background: #F1E7D3; overflow: hidden; margin-top: 12px; display: flex">
+<div style="width: 3.5%; background: #E5546B"></div><div style="width: 1.5%; background: #5B3F99"></div><div style="width: 0.4%; background: #2B6CB0"></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 14px; font-weight: 800">
+<span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #E5546B"></span> Busytown 354 MB</span>
+<span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #5B3F99"></span> Solar System 150 MB</span>
+<span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #2B6CB0"></span> Putt-Putt 11 MB</span>
+</div>
+</section>
+<section style="background: #FFFFFF; border-radius: 24px; box-shadow: 0 5px 0 #EADFC8; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 900">Keep games safe on this computer</h2>
+<div style="position: relative">
+<button type="button" aria-label="What does this mean?" aria-expanded="true" style="width: 28px; height: 28px; border-radius: 50%; border: 2px solid #E2D6BE; background: #FFFFFF; color: #2B6CB0; font-family: Georgia, serif; font-style: italic; font-weight: 900; font-size: 15px; padding: 0">i</button>
+<div role="tooltip" style="position: absolute; top: 38px; left: -12px; width: 360px; padding: 14px 16px; border-radius: 18px; background: #1F2937; color: #FFFFFF; font-size: 15px; font-weight: 700; line-height: 1.45; z-index: 2">
+<p style="margin: 0">Browsers clean out website data on their own when the disk runs low. Games are big, so they'd be first to go.</p>
+<p style="margin: 8px 0 0">Turning this on asks the browser to never do that here. The games and saves then stay until you remove them yourself. It doesn't use any extra space.</p>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 12px 14px; border-radius: 16px; background: #FFF1D6">
+<span style="flex: 1 1 280px; font-size: 15px; font-weight: 800; color: #6B4A00">Not protected yet. The browser may clear the games if the disk fills up.</span>
+<button type="button" style="min-height: 48px; padding: 0 22px; border-radius: 999px; border: 0; background: #2B6CB0; color: #FFFFFF; font-weight: 900; font-size: 16px">Protect the games</button>
+</div>
+</section>
+<section style="background: #FFFFFF; border-radius: 24px; box-shadow: 0 5px 0 #EADFC8; padding: 14px 24px">
+<h2 style="margin: 6px 0 4px; font-size: 21px; font-weight: 900">Each game</h2>
+<sc-for list="{{games}}" as="g" hint-placeholder-count="3">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid #F1E7D3">
+<div style="width: 72px; flex: none"><dc-import name="Cover" kind="{{g.kind}}" radius="8" hint-size="72px,54px"></dc-import></div>
+<span style="flex: 1 1 220px; font-size: 16px; font-weight: 900">{{g.title}}</span>
+<span style="font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; width: 90px; text-align: right">{{g.size}}</span>
+<span style="font-size: 14px; color: #6B5E4A; font-weight: 700; width: 140px">{{g.note}}</span>
+</div>
+</sc-for>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+games: [
+{ title: 'Richard Scarry’s Busytown', kind: 'town', size: '354 MB', note: 'files check out' },
+{ title: 'Magic School Bus: Solar System', kind: 'planet', size: '150 MB', note: 'files check out' },
+{ title: 'Putt-Putt Goes to the Moon', kind: 'moon', size: '11 MB', note: 'files check out' },
+],
+};
+}
+}
+</script>
+</body>
+</html>

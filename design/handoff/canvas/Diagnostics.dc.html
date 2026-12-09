@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Diagnostics</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 860px; background: #FFF7E8; font-family: Nunito, system-ui, sans-serif; color: #1F2937; display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; box-sizing: border-box">
+<dc-import name="Sidebar" active="Diagnostics" hint-size="240px,520px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 40px; font-weight: 900">Diagnostics</h1>
+<p style="margin: 4px 0 0; font-size: 17px; color: #6B5E4A; font-weight: 700">Kids never see this. If a game misbehaves, copy the report and send it to us.</p>
+</div>
+<button type="button" style="min-height: 48px; padding: 0 22px; border-radius: 999px; border: 0; background: #2B6CB0; color: #FFFFFF; font-weight: 900; font-size: 16px">Copy report</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px">
+<section style="background: #FFFFFF; border-radius: 24px; box-shadow: 0 5px 0 #EADFC8; padding: 18px 22px">
+<h2 style="margin: 0 0 8px; font-size: 21px; font-weight: 900">Can this computer run the games?</h2>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="5">
+<div style="display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid #F1E7D3">
+<span style="flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 900; background: {{c.bg}}; color: {{c.ink}}">{{c.mark}}</span>
+<span style="flex: 1; font-size: 15px; font-weight: 800">{{c.label}}<span style="display: block; font-size: 13px; color: #6B5E4A; font-weight: 700">{{c.note}}</span></span>
+</div>
+</sc-for>
+<p style="margin: 10px 0 0; font-size: 13px; color: #6B5E4A; font-weight: 700">Retro Learning 0.0.1 · Chromium 158 on Linux</p>
+</section>
+<section style="background: #FFFFFF; border-radius: 24px; box-shadow: 0 5px 0 #EADFC8; padding: 18px 22px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 900">Test games</h2>
+<p style="margin: 0; font-size: 15px; color: #4A4033; font-weight: 700">Tiny games that check the two game engines work here. They never go on the kids' shelf.</p>
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: #F7F2E8">
+<span style="flex: 1; font-size: 15px; font-weight: 900">Counter Test<span style="display: block; font-size: 13px; color: #6B5E4A; font-weight: 700">DOSBox check · 1 KB</span></span>
+<button type="button" style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 14px; color: #1F2937">Install</button>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: #F7F2E8">
+<span style="flex: 1; font-size: 15px; font-weight: 900">Putt-Putt Moon (demo)<span style="display: block; font-size: 13px; color: #6B5E4A; font-weight: 700">ScummVM check · 1.2 MB</span></span>
+<button type="button" style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 14px; color: #1F2937">▶ Test play</button>
+</div>
+</section>
+</div>
+<section style="background: #FFFFFF; border-radius: 24px; box-shadow: 0 5px 0 #EADFC8; padding: 18px 22px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 900">What happened lately</h2>
+<div style="display: flex; gap: 6px">
+<button type="button" aria-pressed="true" style="min-height: 36px; padding: 0 14px; border-radius: 999px; border: 2px solid #1F2937; background: #1F2937; color: #FFFFFF; font-weight: 800; font-size: 14px">All</button>
+<button type="button" aria-pressed="false" style="min-height: 36px; padding: 0 14px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; color: #1F2937; font-weight: 800; font-size: 14px">Problems only</button>
+</div>
+</div>
+<sc-for list="{{logs}}" as="l" hint-placeholder-count="4">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 10px 0; border-bottom: 1px solid #F1E7D3">
+<span style="font-size: 12px; font-weight: 900; padding: 2px 8px; border-radius: 99px; background: {{l.bg}}; color: {{l.ink}}">{{l.level}}</span>
+<span style="font-size: 13px; color: #6B5E4A; font-weight: 700; width: 120px; font-variant-numeric: tabular-nums">{{l.at}}</span>
+<span style="flex: 1 1 300px; font-size: 15px; font-weight: 700">{{l.msg}} <span style="color: #6B5E4A">{{l.game}}</span></span>
+<a href="#" style="font-size: 14px; font-weight: 800; color: #2B6CB0">Details</a>
+</div>
+</sc-for>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+const ok = { mark: '✓', bg: '#E3F4E9', ink: '#22663F' };
+const warn = { mark: '!', bg: '#FFF1D6', ink: '#6B4A00' };
+const lv = (level) => level === 'error' ? { level: 'Problem', bg: '#FDECEF', ink: '#B83248' } : level === 'warn' ? { level: 'Heads-up', bg: '#FFF1D6', ink: '#6B4A00' } : { level: 'Info', bg: '#F7F2E8', ink: '#4A4033' };
+return {
+checks: [
+{ label: 'Game engines can start', note: 'cross-origin isolated · SharedArrayBuffer', ...ok },
+{ label: 'Game files can be stored', note: 'private file storage (OPFS)', ...ok },
+{ label: 'Games protected from clean-up', note: 'not yet · see Storage', ...warn },
+],
+logs: [
+{ at: 'Today 4:12 PM', msg: 'Game loaded in 92 s', game: '· Solar System', ...lv('info') },
+{ at: 'Today 4:09 PM', msg: 'Emulator stopped while booting; showed the Trouble card', game: '· Solar System', ...lv('error') },
+{ at: 'Today 3:58 PM', msg: 'Install finished', game: '· Busytown', ...lv('info') },
+{ at: 'Today 3:51 PM', msg: 'Persistent storage was not granted', game: '', ...lv('warn') },
+],
+};
+}
+}
+</script>
+</body>
+</html>

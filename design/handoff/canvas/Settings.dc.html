@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 960px; background: #FFF7E8; font-family: Nunito, system-ui, sans-serif; color: #1F2937; display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; box-sizing: border-box">
+<dc-import name="Sidebar" active="Settings" hint-size="240px,520px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; max-width: 760px">
+<div>
+<h1 style="margin: 0; font-size: 40px; font-weight: 900">Settings</h1>
+<p style="margin: 4px 0 0; font-size: 17px; color: #6B5E4A; font-weight: 700">Everything here stays on this computer.</p>
+</div>
+<section style="background: #FFFFFF; border-radius: 24px; box-shadow: 0 5px 0 #EADFC8; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 900">Grown-up password</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 15px">Current password<input type="password" style="min-height: 48px; border-radius: 16px; border: 2px solid #E2D6BE; padding: 0 14px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 15px">New password<input type="password" style="min-height: 48px; border-radius: 16px; border: 2px solid #E2D6BE; padding: 0 14px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 15px">New one again<input type="password" style="min-height: 48px; border-radius: 16px; border: 2px solid #E2D6BE; padding: 0 14px"></label>
+</div>
+<button type="button" style="align-self: flex-start; min-height: 48px; padding: 0 22px; border-radius: 999px; border: 0; background: #2B6CB0; color: #FFFFFF; font-weight: 900; font-size: 16px">Change password</button>
+</section>
+<section style="background: #FFFFFF; border-radius: 24px; box-shadow: 0 5px 0 #EADFC8; padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px">
+<div style="flex: 1 1 300px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 900">Lock</h2>
+<p style="margin: 2px 0 0; font-size: 15px; color: #6B5E4A; font-weight: 700">It also locks by itself after 15 minutes without a click.</p>
+</div>
+<button type="button" style="min-height: 48px; padding: 0 22px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 15px; color: #1F2937">Lock now</button>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

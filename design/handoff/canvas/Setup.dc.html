@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>First-run setup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #FFF7E8; font-family: Nunito, system-ui, sans-serif; color: #1F2937; padding: 40px 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; align-items: flex-start">
+<section aria-label="Step 1, welcome" style="flex: 1 1 480px; max-width: 560px; background: #FFFFFF; border-radius: 32px; box-shadow: 0 6px 0 #EADFC8; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<p style="margin: 0; font-size: 14px; font-weight: 900; color: #6B5E4A; text-transform: uppercase; letter-spacing: .06em">Step 1 of 2</p>
+<div style="display: flex; align-items: center; gap: 14px">
+<svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="#F6C343" stroke="#D69E2E" stroke-width="1.2" stroke-linejoin="round"></path><circle cx="10" cy="11" r=".9" fill="#1F2937"></circle><circle cx="14" cy="11" r=".9" fill="#1F2937"></circle><path d="M10 13.4c1.1 1 2.9 1 4 0" stroke="#1F2937" stroke-width=".9" fill="none" stroke-linecap="round"></path></svg>
+<h1 style="margin: 0; font-size: 30px; font-weight: 900; line-height: 1.15">Welcome! Let's set up your game library.</h1>
+</div>
+<p style="margin: 0; font-size: 17px; font-weight: 700; color: #4A4033">A few things to know before you start:</p>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px">
+<li style="display: flex; gap: 14px; align-items: flex-start"><span style="flex: none; width: 40px; height: 40px; border-radius: 12px; background: #EAF3FC; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B6CB0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg></span><span style="font-size: 15px; font-weight: 700; line-height: 1.45"><b style="font-weight: 900; display: block; font-size: 16px">Everything stays on this computer</b>Games, saves and settings live inside this browser. There's no account, and nothing is sent to us.</span></li>
+<li style="display: flex; gap: 14px; align-items: flex-start"><span style="flex: none; width: 40px; height: 40px; border-radius: 12px; background: #EAF3FC; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B6CB0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"></path><path d="M4 20h16"></path></svg></span><span style="font-size: 15px; font-weight: 700; line-height: 1.45"><b style="font-weight: 900; display: block; font-size: 16px">Games download from Archive.org</b>Each one comes down once, when you add it. Some are a few hundred MB.</span></li>
+<li style="display: flex; gap: 14px; align-items: flex-start"><span style="flex: none; width: 40px; height: 40px; border-radius: 12px; background: #EAF3FC; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B6CB0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12a10 10 0 0 1 20 0"></path><path d="M3 3l18 18"></path></svg></span><span style="font-size: 15px; font-weight: 700; line-height: 1.45"><b style="font-weight: 900; display: block; font-size: 16px">They play without internet</b>Once a game is installed, it works offline.</span></li>
+<li style="display: flex; gap: 14px; align-items: flex-start"><span style="flex: none; width: 40px; height: 40px; border-radius: 12px; background: #EAF3FC; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B6CB0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span><span style="font-size: 15px; font-weight: 700; line-height: 1.45"><b style="font-weight: 900; display: block; font-size: 16px">Kids only see their shelf</b>Adding, removing and backups happen here, behind a grown-up password. That's the next step.</span></li>
+</ul>
+<button type="button" style="align-self: flex-start; min-height: 52px; padding: 0 32px; border-radius: 999px; border: 0; background: #2B6CB0; color: #FFFFFF; font-weight: 900; font-size: 17px">Start</button>
+</section>
+<section aria-label="Step 2, password" style="flex: 1 1 420px; max-width: 520px; background: #FFFFFF; border-radius: 32px; box-shadow: 0 6px 0 #EADFC8; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 14px; font-weight: 900; color: #6B5E4A; text-transform: uppercase; letter-spacing: .06em">Step 2 of 2</p>
+<h1 style="margin: 0; font-size: 30px; font-weight: 900; line-height: 1.15">Create a grown-up password</h1>
+<p style="margin: 0; font-size: 15px; font-weight: 700; line-height: 1.5; color: #4A4033">It keeps kids out of the grown-up area. It isn't an account: it never leaves this computer, and only a scrambled copy is saved, in this browser.</p>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 15px">Password<input type="password" style="min-height: 52px; border-radius: 16px; border: 2px solid #2B6CB0; padding: 0 16px; font-size: 18px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 15px">Once more<input type="password" style="min-height: 52px; border-radius: 16px; border: 2px solid #E2D6BE; padding: 0 16px; font-size: 18px"></label>
+<p style="margin: -6px 0 0; font-size: 14px; color: #6B5E4A; font-weight: 700">At least 4 characters.</p>
+<div style="padding: 12px 14px; border-radius: 16px; background: #F7F2E8; font-size: 14px; font-weight: 700; line-height: 1.5; color: #4A4033"><b style="font-weight: 900">Forgot it later?</b> There's no reset email. Clearing this site's data in the browser starts over, but that also removes the games and saves, so pick something you'll remember.</div>
+<button type="button" style="min-height: 52px; border-radius: 999px; border: 0; background: #2B6CB0; color: #FFFFFF; font-weight: 900; font-size: 17px">Set password and add games</button>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

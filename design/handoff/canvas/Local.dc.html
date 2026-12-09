@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add games · From this computer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 860px; background: #FFF7E8; font-family: Nunito, system-ui, sans-serif; color: #1F2937; display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; box-sizing: border-box">
+<dc-import name="Sidebar" active="Add games" hint-size="240px,520px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<div>
+<h1 style="margin: 0; font-size: 40px; font-weight: 900">Add games</h1>
+<p style="margin: 4px 0 0; font-size: 17px; color: #6B5E4A; font-weight: 700">Games we've tested here, anything on Archive.org, or a file from this computer.</p>
+</div>
+<div role="tablist" aria-label="Add games" style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" role="tab" aria-selected="false" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 15px; color: #4A4033">Recommended</button>
+<button type="button" role="tab" aria-selected="false" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 15px; color: #4A4033">Archive.org</button>
+<button type="button" role="tab" aria-selected="true" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid #1F2937; background: #1F2937; font-weight: 800; font-size: 15px; color: #FFFFFF">From this computer</button>
+</div>
+<div style="max-width: 640px; background: #FFFFFF; border-radius: 28px; box-shadow: 0 6px 0 #EADFC8; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="border: 3px dashed #E2D6BE; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; background: #FFFDF8">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2B6CB0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"></path><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path></svg>
+<p style="margin: 0; font-size: 18px; font-weight: 900">Drop a game file here</p>
+<p style="margin: 0; font-size: 14px; color: #6B5E4A; font-weight: 700">zip, iso, cue + bin or img · it stays on this computer</p>
+<button type="button" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 2px solid #E2D6BE; background: #FFFFFF; font-weight: 800; font-size: 15px; color: #1F2937">Choose file…</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="loc-name" style="font-weight: 800; font-size: 15px">Name on the kids' shelf</label>
+<input id="loc-name" type="text" placeholder="Math Blaster" style="min-height: 48px; border-radius: 16px; border: 2px solid #E2D6BE; padding: 0 16px; font-size: 16px; font-weight: 700; color: #1F2937">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="loc-start" style="font-weight: 800; font-size: 15px">Program to start <span style="color: #6B5E4A; font-weight: 700">(DOS)</span></label>
+<input id="loc-start" type="text" placeholder="GAME.EXE" style="min-height: 48px; border-radius: 16px; border: 2px solid #E2D6BE; padding: 0 16px; font-size: 16px; font-weight: 700; color: #1F2937; font-family: ui-monospace, monospace">
+<p style="margin: 0; font-size: 14px; color: #6B5E4A; font-weight: 700">What DOSBox runs after it opens the file as drive C:. Leave it empty to land at the C:\&gt; prompt.</p>
+</div>
+<div style="padding: 12px 14px; border-radius: 16px; background: #F7F2E8; font-size: 15px; font-weight: 700; color: #4A4033">Games added by hand haven't been tested here. If one doesn't start, Diagnostics shows why.</div>
+<button type="button" style="align-self: flex-start; min-height: 52px; padding: 0 28px; border-radius: 999px; border: 0; background: #2B6CB0; color: #FFFFFF; font-weight: 900; font-size: 17px">Install</button>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
