@@ -278,7 +278,9 @@ async function joinedAsset(request, env, pathname) {
 }
 
 function cacheControlFor(pathname) {
-  return pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+  // no-transform: Cloudflare must not rewrite our pages (e.g. inject the Web Analytics beacon,
+  // which the CSP would block anyway — setup promises nothing is sent to us).
+  return pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable, no-transform' : 'no-cache, no-transform';
 }
 
 export default {
