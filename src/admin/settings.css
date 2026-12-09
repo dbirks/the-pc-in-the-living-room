@@ -1,0 +1,180 @@
+/* Screen 09 · Settings (design/handoff/canvas/Settings.dc.html, look A · Toy box).
+   Colours come only from the --pa-* tokens in admin.css. Flat buttons: no
+   box-shadow; cards keep the soft 0 5px 0 shadow. */
+
+.set-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 760px;
+}
+
+.set-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.set-title {
+  margin: 0;
+  font-family: var(--pa-font);
+  font-size: 40px;
+  font-weight: 900;
+  color: var(--pa-ink);
+}
+
+.set-lede {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
+
+.set-card {
+  background: var(--pa-card);
+  border-radius: var(--pa-radius-card);
+  box-shadow: 0 5px 0 var(--pa-shadow);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.set-h2 {
+  margin: 0;
+  font-family: var(--pa-font);
+  font-size: 21px;
+  font-weight: 900;
+  color: var(--pa-ink);
+}
+
+.set-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Three fields in a row; they wrap to one column on narrow screens. */
+.set-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.set-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.set-field-label {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--pa-ink);
+}
+
+.set-input {
+  min-height: 50px;
+  border-radius: var(--pa-radius-input);
+  border: 2px solid var(--pa-line);
+  background: var(--pa-card);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--pa-ink);
+}
+
+.set-input:focus-visible {
+  outline: 3px solid var(--pa-blue);
+  outline-offset: 1px;
+}
+
+.set-notice,
+.set-error {
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--pa-radius-input);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.set-notice {
+  background: var(--pa-blue-soft);
+  color: var(--pa-ink);
+}
+
+.set-error {
+  background: var(--pa-red-soft);
+  color: var(--pa-red);
+}
+
+/* Buttons: flat (no box-shadow), at least 48 px tall, pill shaped. */
+.set-btn {
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 2px solid var(--pa-line);
+  background: var(--pa-card);
+  color: var(--pa-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.set-btn:hover:not(:disabled) {
+  background: var(--pa-sand);
+}
+
+.set-btn:focus-visible {
+  outline: 3px solid var(--pa-blue);
+  outline-offset: 2px;
+}
+
+.set-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.set-btn--primary {
+  align-self: flex-start;
+  border: 0;
+  background: var(--pa-blue);
+  color: var(--pa-card);
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.set-btn--primary:hover:not(:disabled) {
+  background: var(--pa-blue-dark);
+}
+
+.set-lock {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.set-lock-text {
+  flex: 1 1 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.set-lock-note {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-btn {
+    transition: none;
+  }
+}

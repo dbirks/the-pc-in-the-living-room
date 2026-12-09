@@ -6,9 +6,8 @@
  *  - Entering the child area always locks the parent session (lib/auth.lock()).
  *  - Shows only games that are installed, ready and parent-approved, newest play first.
  *  - Every tile is one tap to the play screen; the grown-up door is a dull word.
- *  - Speech (docs/research/design-review.md §3.4): a tile says its own name when the
- *    pointer reaches it and again when it is pressed; an idle child gets a nudge.
- *  - Nothing on this screen depends on reading.
+ *  - Nothing on this screen depends on reading: every choice is a picture, and
+ *    idle nudges are visual (read-aloud was removed; design/handoff/README.md note 7).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -17,15 +16,13 @@ import { getSetting, listApprovedReadyGames } from '../lib/db';
 import { lock } from '../lib/auth';
 import { fileUrl } from '../lib/opfs';
 import type { GameRecord } from '../lib/types';
-import { Tile, Twinkle, initSpeech, say, unlockAudio, useCancelSpeechOnRouteChange, useMashSafePress } from '../ui';
+import { Tile, Twinkle, unlockAudio, useMashSafePress } from '../ui';
 import './child.css';
 
-/** Say a tile's name this long after the pointer lands on it (not on every mousemove). */
-const PEEK_DEBOUNCE_MS = 300;
 /** Sesame/NN/g idle guidance (design-review §3.3): hint after ~10 s of no input. */
-const IDLE_SPEAK_MS = 10_000;
+const IDLE_NUDGE_MS = 10_000;
 /** ... and 30 s after that, point at the most recently played picture. */
-const IDLE_POINT_AFTER_SPEAK_MS = 30_000;
+const IDLE_POINT_AFTER_NUDGE_MS = 30_000;
 /** A nudge never repeats more than twice per visit, and never gets louder. */
 const MAX_NUDGE_ROUNDS = 2;
 
@@ -88,47 +85,46 @@ function revoke(url: string): void {
 
 /**
  * Idle nudges for a child who is sitting in front of the shelf doing nothing.
- * Tier 1 (10 s): Twinkle wiggles and says "Tap a picture to play!".
+ * Tier 1 (10 s): Twinkle wiggles.
  * Tier 2 (30 s later): the most recently played tile gets a pulsing sun ring.
  * Any input restarts the clock; after MAX_NUDGE_ROUNDS rounds we leave the child alone.
  */
-function useShelfIdle(enabled: boolean): { spoke: boolean; pointed: boolean } {
-  const [spoke, setSpoke] = useState(false);
+function useShelfIdle(enabled: boolean): { wiggled: boolean; pointed: boolean } {
+  const [wiggled, setWiggled] = useState(false);
   const [pointed, setPointed] = useState(false);
   const rounds = useRef(0);
-  const spokeRef = useRef(false);
+  const wiggledRef = useRef(false);
   const pointedRef = useRef(false);
-  const speakTimer = useRef<number | null>(null);
+  const nudgeTimer = useRef<number | null>(null);
   const pointTimer = useRef<number | null>(null);
 
   const clearTimers = useCallback((): void => {
-    if (speakTimer.current !== null) window.clearTimeout(speakTimer.current);
+    if (nudgeTimer.current !== null) window.clearTimeout(nudgeTimer.current);
     if (pointTimer.current !== null) window.clearTimeout(pointTimer.current);
-    speakTimer.current = null;
+    nudgeTimer.current = null;
     pointTimer.current = null;
   }, []);
 
   const reset = useCallback((): void => {
     clearTimers();
-    if (spokeRef.current || pointedRef.current) {
-      spokeRef.current = false;
+    if (wiggledRef.current || pointedRef.current) {
+      wiggledRef.current = false;
       pointedRef.current = false;
-      setSpoke(false);
+      setWiggled(false);
       setPointed(false);
     }
     if (rounds.current >= MAX_NUDGE_ROUNDS) return;
-    speakTimer.current = window.setTimeout(() => {
-      speakTimer.current = null;
+    nudgeTimer.current = window.setTimeout(() => {
+      nudgeTimer.current = null;
       rounds.current += 1;
-      spokeRef.current = true;
-      setSpoke(true);
-      say('Tap a picture to play!');
+      wiggledRef.current = true;
+      setWiggled(true);
       pointTimer.current = window.setTimeout(() => {
         pointTimer.current = null;
         pointedRef.current = true;
         setPointed(true);
-      }, IDLE_POINT_AFTER_SPEAK_MS);
-    }, IDLE_SPEAK_MS);
+      }, IDLE_POINT_AFTER_NUDGE_MS);
+    }, IDLE_NUDGE_MS);
   }, [clearTimers]);
 
   useEffect(() => {
@@ -144,7 +140,7 @@ function useShelfIdle(enabled: boolean): { spoke: boolean; pointed: boolean } {
     };
   }, [enabled, reset, clearTimers]);
 
-  return { spoke, pointed };
+  return { wiggled, pointed };
 }
 
 export default function Shelf() {
@@ -152,12 +148,10 @@ export default function Shelf() {
   const press = useMashSafePress();
   const games = useLiveQuery(listApprovedReadyGames, []);
   const coverUrls = useCoverUrls(games ?? []);
-  useCancelSpeechOnRouteChange();
 
   // First run belongs to the parent; entering the shelf closes the admin window.
   useEffect(() => {
     lock();
-    void initSpeech(); // read settings['speech'] once, at app start
     let cancelled = false;
     void (async () => {
       let done: boolean | undefined;
@@ -176,54 +170,19 @@ export default function Shelf() {
   const isEmpty = games !== undefined && games.length === 0;
   const hasTiles = games !== undefined && games.length > 0;
 
-  // A shelf with nothing on it is a dead end for a non-reader: say so, once.
-  const emptySaid = useRef(false);
-  useEffect(() => {
-    if (!isEmpty || emptySaid.current) return;
-    emptySaid.current = true;
-    say('No games yet! Ask a grown-up to add some.');
-  }, [isEmpty]);
-
-  // --- tile name on pointer-enter/focus, debounced so sweeping the mouse is quiet
-  const peekTimer = useRef<number | null>(null);
-  const peekTitle = useRef<string | null>(null);
-
-  const endPeek = useCallback((): void => {
-    if (peekTimer.current !== null) window.clearTimeout(peekTimer.current);
-    peekTimer.current = null;
-    peekTitle.current = null;
-  }, []);
-
-  const peek = useCallback(
-    (title: string): void => {
-      if (peekTitle.current === title && peekTimer.current !== null) return; // already waiting to say this one
-      endPeek();
-      peekTitle.current = title;
-      peekTimer.current = window.setTimeout(() => {
-        peekTimer.current = null;
-        say(title);
-      }, PEEK_DEBOUNCE_MS);
-    },
-    [endPeek],
-  );
-
-  useEffect(() => endPeek, [endPeek]);
-
   const idle = useShelfIdle(hasTiles);
   // games are newest-played first, so tile 0 is the one the child last enjoyed.
   const recentGameId = hasTiles ? games[0].id : undefined;
 
   const openGame = (game: GameRecord) => {
-    endPeek();
     unlockAudio(); // the tap that starts a game is the audio unlock gesture
-    say(`${game.title}! Let's go!`);
     navigate(`/play/${encodeURIComponent(game.id)}`);
   };
 
   return (
     <main className="child-shelf" data-testid="child-home">
       <header className="child-shelf__header">
-        <Twinkle size={96} wiggle={idle.spoke} />
+        <Twinkle size={96} wiggle={idle.wiggled} />
         <h1 className="child-shelf__title">My Games</h1>
       </header>
 
@@ -248,8 +207,6 @@ export default function Shelf() {
               testId={`shelf-tile-${game.id}`}
               className={idle.pointed && game.id === recentGameId ? 'child-shelf__tile--ring' : undefined}
               nudged={idle.pointed && game.id === recentGameId}
-              onPeek={() => peek(game.title)}
-              onPeekEnd={endPeek}
               onPress={() => openGame(game)}
             />
           ))}

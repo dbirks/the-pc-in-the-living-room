@@ -15,70 +15,6 @@ import type { GameRecord, SaveKind, SaveRecord } from '../../src/lib/types';
 import { clearRuntimes, registerRuntime, type Runtime, type RunningGame, type StartOptions } from '../../src/runtime';
 import Shelf from '../../src/child/Shelf';
 import PlayScreen from '../../src/child/PlayScreen';
-import { __resetSpeechForTests } from '../../src/ui/speech';
-
-/**
- * jsdom implements neither SpeechSynthesis nor SpeechSynthesisUtterance, so
- * say() is a silent no-op there — which is the graceful fallback we also want to
- * prove. Tests that care about the words install this stub and read back the
- * utterances handed to the platform.
- */
-interface SpeechStub {
-  spoken: string[];
-  utterances: { text: string; rate: number; pitch: number; voice: unknown; lang: string }[];
-  cancels: number;
-}
-
-function installSpeechStub(): SpeechStub {
-  const stub: SpeechStub = { spoken: [], utterances: [], cancels: 0 };
-  class Utterance {
-    text: string;
-    voice: unknown = null;
-    lang = 'en-US';
-    rate = 1;
-    pitch = 1;
-    onend: (() => void) | null = null;
-    onerror: (() => void) | null = null;
-    constructor(text: string) {
-      this.text = text;
-    }
-  }
-  const api = {
-    speak: (u: Utterance): void => {
-      stub.spoken.push(u.text);
-      stub.utterances.push(u);
-      api.speaking = true;
-    },
-    cancel: (): void => {
-      stub.cancels += 1;
-      api.speaking = false;
-    },
-    getVoices: () => [{ lang: 'en-US', name: 'Test Voice', localService: true }],
-    speaking: false,
-    pending: false,
-    addEventListener: (): void => undefined,
-  };
-  Object.defineProperty(window, 'speechSynthesis', { value: api, configurable: true, writable: true });
-  Object.defineProperty(window, 'SpeechSynthesisUtterance', {
-    value: Utterance,
-    configurable: true,
-    writable: true,
-  });
-  return stub;
-}
-
-function removeSpeechStub(): void {
-  Object.defineProperty(window, 'speechSynthesis', {
-    value: undefined,
-    configurable: true,
-    writable: true,
-  });
-  Object.defineProperty(window, 'SpeechSynthesisUtterance', {
-    value: undefined,
-    configurable: true,
-    writable: true,
-  });
-}
 
 function makeGame(overrides: Partial<GameRecord> & { id: string }): GameRecord {
   return {
@@ -264,16 +200,12 @@ function wait(ms: number): Promise<void> {
 beforeEach(async () => {
   await clearAllTables();
   clearRuntimes();
-  removeSpeechStub();
-  __resetSpeechForTests();
   await setSetting('setupDone', true);
 });
 
 afterEach(() => {
   cleanup();
   clearRuntimes();
-  removeSpeechStub();
-  __resetSpeechForTests();
   delete window.__RL_WATCHDOG_MS;
   vi.useRealTimers();
 });
@@ -319,47 +251,16 @@ describe('Shelf', () => {
     expect(await screen.findByTestId('login-marker')).toBeTruthy();
   });
 
-  it('says the empty shelf out loud', async () => {
-    const speech = installSpeechStub();
+  it('shows the empty shelf as a picture plus two short lines', async () => {
     renderShelf();
-    await screen.findByTestId('shelf-empty');
-    await waitFor(() =>
-      expect(speech.spoken).toContain('No games yet! Ask a grown-up to add some.'),
-    );
-  });
-
-  it('says a tile name 300ms after the pointer reaches it, and again on press', async () => {
-    const speech = installSpeechStub();
-    await db.games.add(makeGame({ id: 'msb', title: 'Magic School Bus' }));
-    renderShelfAndPlay();
-
-    const tile = await screen.findByTestId('shelf-tile-msb');
-    fireEvent.pointerEnter(tile);
-    expect(speech.spoken).toEqual([]); // debounced, not on every mouse move
-    await wait(400);
-    expect(speech.spoken).toEqual(['Magic School Bus']);
-    expect(speech.utterances[0].rate).toBe(0.95);
-    expect(speech.utterances[0].pitch).toBe(1.1);
-    expect(speech.utterances[0].voice).toBeTruthy(); // an English voice was picked
-
-    fireEvent.click(tile);
-    expect(speech.spoken[1]).toBe(`Magic School Bus! Let's go!`);
-  });
-
-  it('stays quiet when the pointer leaves before the tile-name debounce', async () => {
-    const speech = installSpeechStub();
-    await db.games.add(makeGame({ id: 'msb', title: 'Magic School Bus' }));
-    renderShelfAndPlay();
-
-    const tile = await screen.findByTestId('shelf-tile-msb');
-    fireEvent.pointerEnter(tile);
-    fireEvent.pointerLeave(tile);
-    await wait(400);
-    expect(speech.spoken).toEqual([]);
+    // Read-aloud is gone (design/handoff/README.md note 7): the empty state is
+    // the friendly picture plus its two written lines, nothing spoken.
+    expect(await screen.findByTestId('shelf-empty')).toBeTruthy();
+    expect(screen.getByText('No games yet!')).toBeTruthy();
+    expect(screen.getByText('Ask a grown-up to add some.')).toBeTruthy();
   });
 
   it('nudges an idle child: Twinkle wiggles at 10s, the last-played tile glows 30s later', async () => {
-    const speech = installSpeechStub();
     await db.games.bulkAdd([
       makeGame({ id: 'older', title: 'Older', lastPlayedAt: 1_000 }),
       makeGame({ id: 'newest', title: 'Newest', lastPlayedAt: 2_000 }),
@@ -372,12 +273,11 @@ describe('Shelf', () => {
     act(() => {
       vi.advanceTimersByTime(9_000);
     });
-    expect(speech.spoken).not.toContain('Tap a picture to play!');
+    expect(document.querySelector('.ui-twinkle--wiggle')).toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(1_500);
     });
-    expect(speech.spoken).toContain('Tap a picture to play!');
     expect(document.querySelector('.ui-twinkle--wiggle')).toBeTruthy();
     expect(screen.getByTestId('shelf-tile-newest').getAttribute('data-nudged')).toBeNull();
 
@@ -522,8 +422,7 @@ describe('PlayScreen', () => {
     expect(running.stop).toHaveBeenCalledTimes(1);
   });
 
-  it('speaks the two choices and puts the big "Keep going" card on the right', async () => {
-    const speech = installSpeechStub();
+  it('puts the big "Keep going" card on the right', async () => {
     useFakeRuntime(makeRunning());
     await db.saves.add({
       gameId: 'msb',
@@ -533,7 +432,7 @@ describe('PlayScreen', () => {
     });
 
     renderPlay('msb');
-    await waitFor(() => expect(speech.spoken).toContain('Keep going, or start over?'));
+    await screen.findByTestId('ready-keep-going');
 
     const keepGoing = screen.getByTestId('ready-keep-going');
     const startOver = screen.getByTestId('ready-start-over');
@@ -543,14 +442,11 @@ describe('PlayScreen', () => {
     expect(startOver.className).toContain('child-ready__card--plain');
   });
 
-  it('speaks the loading line exactly once per launch', async () => {
-    const speech = installSpeechStub();
+  it('shows the loading screen while the game starts', async () => {
     useFakeRuntime(makeRunning());
 
     renderPlay('msb');
     expect(await screen.findByTestId('play-loading')).toBeTruthy();
-    await waitFor(() => expect(speech.spoken).toContain('Getting your game ready!'));
-    expect(speech.spoken.filter((line) => line === 'Getting your game ready!')).toHaveLength(1);
   });
 
   it('pauses to the overlay after 5 minutes of no input; Keep playing resumes', async () => {
@@ -645,14 +541,12 @@ describe('PlayScreen', () => {
   });
 
   it('shows Trouble for a game that is missing, and logs the reason', async () => {
-    const speech = installSpeechStub();
     const running = makeRunning();
     const { start } = useFakeRuntime(running);
 
     renderPlayWithHomeStub('nope');
     const trouble = await screen.findByTestId('trouble-screen');
     expect(trouble.textContent).toContain('Uh-oh! This game needs a grown-up.');
-    await waitFor(() => expect(speech.spoken).toContain('Uh-oh. This game needs a grown-up.'));
     expect(start).toHaveBeenCalledTimes(0);
 
     const logs = await readLogs({ gameId: 'nope' });
@@ -707,12 +601,10 @@ describe('PlayScreen', () => {
  * game's own Load panel — `L`, a key a 7-year-old neither knows nor reads about.
  * The hint is one picture button that presses that key for them: it appears 4 s
  * after the first frame, only when the runtime really has something to open and
- * the generation the child continued holds save files, says one line, pulses
- * once, and removes itself.
+ * the generation the child continued holds save files, pulses once, and removes
+ * itself.
  */
 describe('PlayScreen — the "My saved game" hint', () => {
-  const HINT_LINE = 'Tap the star to go back to your saved game!';
-
   beforeEach(async () => {
     await db.games.add(makeGame({ id: 'putt', title: 'Putt-Putt', runtime: 'scummvm' }));
     await db.games.add(makeGame({ id: 'counter', title: 'Counter' }));
@@ -770,8 +662,7 @@ describe('PlayScreen — the "My saved game" hint', () => {
     expect(await screen.findByTestId('ready-keep-going')).toBeTruthy();
   }
 
-  it('appears 4 s after the first frame and says its line once', async () => {
-    const speech = installSpeechStub();
+  it('appears 4 s after the first frame, once only', async () => {
     const running = makeResumable();
     useResumableRuntime(running);
     await addGeneration('putt', 'fs');
@@ -786,7 +677,6 @@ describe('PlayScreen — the "My saved game" hint', () => {
     const hint = screen.getByTestId('resume-hint');
     expect(hint.textContent).toContain('My saved game');
     expect(hint.querySelector('svg'), 'the pictogram carries the meaning').toBeTruthy();
-    expect(speech.spoken.filter((line) => line === HINT_LINE)).toHaveLength(1);
     expect(document.activeElement, 'it does not steal the game keyboard').not.toBe(hint);
     vi.useRealTimers();
   });

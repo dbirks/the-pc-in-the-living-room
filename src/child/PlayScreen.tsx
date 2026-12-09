@@ -39,7 +39,7 @@ import { logEvent } from '../lib/log';
 import { fileUrl } from '../lib/opfs';
 import type { GameRecord, SaveRecord } from '../lib/types';
 import { getRuntime, type RunningGame, type RunningLaunchScript } from '../runtime';
-import { HomeButton, ProgressBar, Twinkle, say, useCancelSpeechOnRouteChange } from '../ui';
+import { HomeButton, ProgressBar, Twinkle } from '../ui';
 import DoneOverlay from './DoneOverlay';
 import GetReady from './GetReady';
 import ResumeHint from './ResumeHint';
@@ -136,7 +136,7 @@ export const IDLE_MENU_MS = 5 * 60_000;
 /**
  * The "My saved game" hint (docs/design.md "Playing", docs/adr/0010): how long
  * after the first painted frame it may appear. 4 s lets the engine draw its
- * first real picture and its own audio settle before we speak over it.
+ * first real picture and its own audio settle before the hint covers any of it.
  */
 export const RESUME_HINT_AFTER_MS = 4_000;
 
@@ -178,7 +178,6 @@ export default function PlayScreen({ idleMenuMs = IDLE_MENU_MS }: PlayScreenProp
 
 function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: number }) {
   const navigate = useNavigate();
-  useCancelSpeechOnRouteChange();
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [game, setGame] = useState<GameRecord | null>(null);
@@ -677,7 +676,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     return () => {
       mountedRef.current = false;
       clearLoadingTimers();
-      clearTimer(hintAppearRef); // a hint that never got to appear must not speak to an empty room
+      clearTimer(hintAppearRef); // a hint that never got to appear must not pop up over an empty screen
       clearTimer(hintHideRef);
       void stopAndRelease();
     };
@@ -726,7 +725,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
       hintAppearRef.current = null;
       if (hintStateRef.current !== 'armed') return;
       hintStateRef.current = 'shown';
-      setResumeHint(true); // the button says its own line when it mounts
+      setResumeHint(true); // one hint per session; it never comes back once shown
       hintHideRef.current = window.setTimeout(hideResumeHint, RESUME_HINT_MAX_MS);
     }, RESUME_HINT_AFTER_MS);
   }, [phase, hideResumeHint]);
@@ -746,20 +745,8 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   }, [phase, hideResumeHint]);
 
   // -------------------------------------------------------------------------
-  // speech and idling
+  // idling
   // -------------------------------------------------------------------------
-
-  // One spoken line per loading spell — the bar already shows the progress.
-  const loadingSaidRef = useRef(false);
-  useEffect(() => {
-    if (phase !== 'loading') {
-      loadingSaidRef.current = false;
-      return;
-    }
-    if (loadingSaidRef.current) return;
-    loadingSaidRef.current = true;
-    say('Getting your game ready!');
-  }, [phase]);
 
   // Five minutes of silence in a running game pauses it behind the overlay.
   useEffect(() => {

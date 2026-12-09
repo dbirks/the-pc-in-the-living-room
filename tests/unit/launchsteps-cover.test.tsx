@@ -34,7 +34,6 @@ import {
 } from '../../src/runtime';
 import { LaunchScriptWatch, LAUNCH_STEP, runLaunchSteps, type LaunchStepIo } from '../../src/runtime/jsdos';
 import PlayScreen, { coverFraction } from '../../src/child/PlayScreen';
-import { __resetSpeechForTests } from '../../src/ui/speech';
 
 // ---------------------------------------------------------------------------
 // the screen: a PlayScreen session with a launcher script in flight
@@ -162,7 +161,6 @@ function pressKey(key: string): { reachedWindowBubble: boolean; event: KeyboardE
 beforeEach(async () => {
   await clearAllTables();
   clearRuntimes();
-  __resetSpeechForTests();
   await setSetting('setupDone', true);
   await db.games.add(makeGame('mb69'));
 });
@@ -170,7 +168,6 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   clearRuntimes();
-  __resetSpeechForTests();
 });
 
 describe('PlayScreen — the launcher cover', () => {

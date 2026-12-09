@@ -4,11 +4,10 @@
  * snapshot of where the child left off) and a smaller, plain "Start over" on the
  * left. Right = continue matches the in-game overlay, so "the bright thing on the
  * right keeps the game going" is learned once (docs/research/design-review.md §2, §3.1).
- * Spoken aloud, because the child should never have to read a choice.
+ * Both choices are big labelled pictures, so the child never has to read a sentence.
  */
-import { useEffect, useRef } from 'react';
 import type { GameRecord, SaveRecord } from '../lib/types';
-import { HomeButton, Twinkle, pop, say, unlockAudio, useMashSafePress } from '../ui';
+import { HomeButton, Twinkle, pop, unlockAudio, useMashSafePress } from '../ui';
 import './child.css';
 
 export interface GetReadyProps {
@@ -25,13 +24,6 @@ export interface GetReadyProps {
 
 export default function GetReady({ game, save, thumbUrl, onHome, onKeepGoing, onStartOver }: GetReadyProps) {
   const press = useMashSafePress();
-  const said = useRef(false);
-
-  useEffect(() => {
-    if (said.current) return;
-    said.current = true;
-    say('Keep going, or start over?');
-  }, []);
 
   const tap = (fn: () => void) => () =>
     press(() => {

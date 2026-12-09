@@ -1,47 +1,26 @@
 /**
- * Settings (/admin/settings): the two grown-up dials a parent might want to
- * turn after first-run setup — whether the child's screens talk, and the
- * admin password — plus an explicit "lock now".
+ * Settings (/admin/settings) — screen 09 of design/handoff/README.md.
+ * Two cards and nothing else: the grown-up password (three fields in a row +
+ * Change password) and Lock (the 15-minute line + Lock now). The old "Child's
+ * voice" card is gone: read-aloud was removed from the whole app (handoff note 7).
  *
- * The voice switch reads and writes settings['speech'] through src/ui/speech
- * (initSpeech / setSpeechEnabled); this page never touches that module's
- * state directly. The password change goes through lib/auth (verifyPassword →
- * setPassword → re-unlock, since setPassword deliberately re-locks).
+ * The password change goes through lib/auth (verifyPassword → setPassword →
+ * re-unlock, since setPassword deliberately re-locks).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { initSpeech, isSpeechEnabled, say, setSpeechEnabled } from '../ui/speech';
 import { MIN_PASSWORD_LENGTH, lock, setPassword, unlock, verifyPassword } from '../lib/auth';
-import './admin.css';
-
-const TEST_LINE = 'Tap a picture to play!';
+import './settings.css';
 
 type PwResult = 'changed' | 'wrong-current' | 'mismatch' | 'too-short';
 
 export default function Settings() {
   const navigate = useNavigate();
-  const [speechOn, setSpeechOn] = useState(isSpeechEnabled());
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
   const [pwResult, setPwResult] = useState<PwResult | null>(null);
   const [pwBusy, setPwBusy] = useState(false);
-
-  // Reflect what the child area would hear: read the persisted switch once.
-  useEffect(() => {
-    let cancelled = false;
-    void initSpeech().then(() => {
-      if (!cancelled) setSpeechOn(isSpeechEnabled());
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const onSpeechToggle = useCallback((value: boolean) => {
-    setSpeechEnabled(value); // persists to settings['speech']
-    setSpeechOn(value);
-  }, []);
 
   const changePassword = useCallback(async () => {
     setPwBusy(true);
@@ -75,81 +54,59 @@ export default function Settings() {
   }, [current, next, repeat]);
 
   return (
-    <section className="admin__section" data-testid="admin-settings">
-      <h1 className="admin__h1">Settings</h1>
-      <p className="admin__lede">Things you can change after setup. Everything stays on this computer.</p>
-
-      <div className="admin__card" data-testid="settings-card-speech">
-        <h2 className="admin__h2">Child&apos;s voice</h2>
-        <div className="settings__row">
-          <label className="admin__switch" htmlFor="settings-speech-input">
-            <input
-              id="settings-speech-input"
-              type="checkbox"
-              role="switch"
-              data-testid="settings-speech"
-              checked={speechOn}
-              onChange={(event) => onSpeechToggle(event.target.checked)}
-            />
-            <span>Read screens aloud to my child</span>
-          </label>
-          <button
-            type="button"
-            className="admin__button admin__button--sm"
-            data-testid="settings-speech-test"
-            disabled={!speechOn}
-            onClick={() => say(TEST_LINE)}
-          >
-            Test voice
-          </button>
-        </div>
-        <p className="admin__hint">
-          Your child hears short phrases like “Tap a picture to play!”. Nothing is sent over the internet.
-        </p>
+    <section className="set-screen" data-testid="admin-settings">
+      <div className="set-head">
+        <h1 className="set-title">Settings</h1>
+        <p className="set-lede">Everything here stays on this computer.</p>
       </div>
 
-      <div className="admin__card" data-testid="settings-card-password">
-        <h2 className="admin__h2">Password</h2>
+      <div className="set-card" data-testid="settings-card-password">
+        <h2 className="set-h2">Grown-up password</h2>
         <form
-          className="settings__form"
+          className="set-form"
           onSubmit={(event) => {
             event.preventDefault();
             if (!pwBusy) void changePassword();
           }}
         >
-          <label className="admin__field">
-            <span className="admin__label">Current password</span>
-            <input
-              type="password"
-              data-testid="settings-pw-current"
-              value={current}
-              autoComplete="current-password"
-              onChange={(event) => setCurrent(event.target.value)}
-            />
-          </label>
-          <label className="admin__field">
-            <span className="admin__label">New password</span>
-            <input
-              type="password"
-              data-testid="settings-pw-new"
-              value={next}
-              autoComplete="new-password"
-              onChange={(event) => setNext(event.target.value)}
-            />
-          </label>
-          <label className="admin__field">
-            <span className="admin__label">Repeat new password</span>
-            <input
-              type="password"
-              data-testid="settings-pw-new2"
-              value={repeat}
-              autoComplete="new-password"
-              onChange={(event) => setRepeat(event.target.value)}
-            />
-          </label>
+          <div className="set-fields">
+            <label className="set-field">
+              <span className="set-field-label">Current password</span>
+              <input
+                className="set-input"
+                type="password"
+                data-testid="settings-pw-current"
+                value={current}
+                autoComplete="current-password"
+                onChange={(event) => setCurrent(event.target.value)}
+              />
+            </label>
+            <label className="set-field">
+              <span className="set-field-label">New password</span>
+              <input
+                className="set-input"
+                type="password"
+                data-testid="settings-pw-new"
+                value={next}
+                autoComplete="new-password"
+                onChange={(event) => setNext(event.target.value)}
+              />
+            </label>
+            <label className="set-field">
+              <span className="set-field-label">New one again</span>
+              <input
+                className="set-input"
+                type="password"
+                data-testid="settings-pw-new2"
+                value={repeat}
+                autoComplete="new-password"
+                onChange={(event) => setRepeat(event.target.value)}
+              />
+            </label>
+          </div>
           {pwResult !== null ? (
             <p
-              className={pwResult === 'changed' ? 'admin__notice' : 'admin__inline-error'}
+              className={pwResult === 'changed' ? 'set-notice' : 'set-error'}
               data-testid="settings-pw-result"
               role="status"
             >
@@ -164,7 +121,7 @@ export default function Settings() {
           ) : null}
           <button
             type="submit"
-            className="admin__button admin__button--primary"
+            className="set-btn set-btn--primary"
             data-testid="settings-pw-submit"
             disabled={pwBusy}
           >
@@ -173,19 +130,21 @@ export default function Settings() {
         </form>
       </div>
 
-      <div className="admin__card" data-testid="settings-card-lock">
-        <h2 className="admin__h2">Lock</h2>
-        <p className="admin__hint">Closes the grown-up area right away; the password is needed to come back.</p>
+      <div className="set-card set-lock" data-testid="settings-card-lock">
+        <div className="set-lock-text">
+          <h2 className="set-h2">Lock</h2>
+          <p className="set-lock-note">It also locks by itself after 15 minutes without a click.</p>
+        </div>
         <button
           type="button"
-          className="admin__button"
+          className="set-btn"
           data-testid="settings-lock"
           onClick={() => {
             lock();
             navigate('/');
           }}
         >
-          Lock the grown-up area now
+          Lock now
         </button>
       </div>
     </section>

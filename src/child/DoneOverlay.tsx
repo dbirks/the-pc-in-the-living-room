@@ -5,10 +5,8 @@
  * coloured rectangles (docs/research/design-review.md §3.1).
  * Left blue "Back to my games", right bigger green "Keep playing" with the game's
  * own cover picture; the right one takes focus, so Enter/Space always continues.
- * Spoken when it opens.
  */
-import { useEffect, useRef } from 'react';
-import { BigButton, HouseIcon, Twinkle, say } from '../ui';
+import { BigButton, HouseIcon, Twinkle } from '../ui';
 import './child.css';
 
 export interface DoneOverlayProps {
@@ -20,14 +18,6 @@ export interface DoneOverlayProps {
 
 
 export default function DoneOverlay({ onHome, onKeepPlaying, coverUrl }: DoneOverlayProps) {
-  const said = useRef(false);
-
-  useEffect(() => {
-    if (said.current) return;
-    said.current = true;
-    say('Keep playing, or back to your games?');
-  }, []);
-
   return (
     <div className="child-done" data-testid="done-overlay">
       <div className="child-done__card">

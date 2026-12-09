@@ -12,7 +12,6 @@
  *    Home corner (principle 3: Home is untouchable),
  *  * an ORIGINAL pictogram (folder + star + "back" arrow — no game IP, our own
  *    shapes like Twinkle),
- *  * it says its one line out loud when it arrives (principle 8),
  *  * it nudges once (600 ms pulse) and then sits still, and it removes itself
  *    after a minute, on Home, or the first time the child plays on.
  *
@@ -20,15 +19,11 @@
  * first tap; this component only draws it and hands the tap over once, so the
  * mash rule (principle 5) has one owner.
  */
-import { useEffect, useRef } from 'react';
-import { pop, say, useMashSafePress } from '../ui';
+import { pop, useMashSafePress } from '../ui';
 import './child.css';
 
 /** The only words on the button; the picture carries the meaning. */
 export const RESUME_HINT_LABEL = 'My saved game';
-
-/** Spoken once, when the button appears (principle 8). */
-export const RESUME_HINT_LINE = 'Tap the star to go back to your saved game!';
 
 export interface ResumeHintProps {
   /** Called at most once, however many times the child taps (PlayScreen guards). */
@@ -37,13 +32,6 @@ export interface ResumeHintProps {
 
 export default function ResumeHint({ onPress }: ResumeHintProps) {
   const press = useMashSafePress();
-  const said = useRef(false);
-
-  useEffect(() => {
-    if (said.current) return;
-    said.current = true;
-    say(RESUME_HINT_LINE);
-  }, []);
 
   return (
     <button
@@ -51,7 +39,7 @@ export default function ResumeHint({ onPress }: ResumeHintProps) {
       className="child-resumehint"
       data-testid="resume-hint"
       onClick={() => press(() => {
-        pop(); // tap feedback (principle 6); the game's own panel does the talking after this
+        pop(); // tap feedback (principle 6); the game's own panel takes over after this
         onPress();
       })}
     >

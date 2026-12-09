@@ -15,12 +15,13 @@ and a parent who sets things up now and then. The child can read a little but sh
 6. **Feedback for every tap.** Buttons squish (scale .96) and make a soft "pop" (generated with WebAudio,
    no audio files). Loading always shows motion so a wait never looks frozen.
 7. **Remember where I was.** Leaving a game saves automatically. Coming back offers "Keep going".
-8. **Every child-facing sentence is also spoken.** A 7-year-old who can barely read must never have to read a
-   sentence to use the app, so every screen says its own line out loud (`src/ui/speech.ts`,
-   `window.speechSynthesis`, English voice, rate 0.95, pitch 1.1). Speech is interruptible, never queues more than
-   one line, stops on route change, and a grown-up can switch it off (settings key `speech`, default on).
-   Evidence: NN/g's PBS Kids failure (audio alone is not remembered, but text-only is worse for non-readers),
-   Google "combine sound + visual + text for every action", Sesame "text-based Help is useless for non-readers".
+8. **Screens are pictures, not sentences.** A 7-year-old who can barely read must never have to read a
+   sentence to use the app, so every choice is a big labelled picture with tap sounds (`src/ui/sounds.ts`).
+   An earlier build spoke every child-facing line out loud with `window.speechSynthesis`; read-aloud was
+   **removed** in the round-2 redesign (design/handoff/README.md note 7): the built-in platform voices
+   sounded bad, and Chromium on Linux usually offers no usable local voice at all. Stored `settings['speech']`
+   rows are left in place (harmless). Evidence still behind the pictures-first rule: NN/g's PBS Kids failure
+   (text-only is useless for non-readers), Sesame "text-based Help is useless for non-readers".
 
 Visual language: warm cream background (#FFF7E8), chunky rounded cards (28 px radius) with a solid drop shadow
 (0 8px 0), saturated but friendly colours (blue #2B6CB0 primary, green #48BB78 for Go/Play, sun #F6C343
@@ -45,24 +46,20 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
 - Grid of game tiles, 2–4 per row depending on width. Tile = cover picture (4:3, ≥ 280 px wide),
   name below in 26 px bold, max 2 lines. A small green ▶ badge on the picture. Tiles of games played recently
   first. Tile hover/focus: lift + sun-coloured ring.
-- **A tile says its own name**: 300 ms after the pointer enters or the tile takes focus (debounced, so sweeping
-  the mouse across the shelf is quiet, and cancelled if the pointer leaves first), and again on press as
-  "«Title»! Let's go!" before the screen changes.
 - **Idle nudges** (skippable, at most twice per visit, never louder; any pointer/key input restarts the clock):
-  - 10 s of no input: Twinkle wiggles and says "Tap a picture to play!".
+  - 10 s of no input: Twinkle wiggles.
   - 30 s after that: the most recently played tile gets a pulsing sun ring (CSS box-shadow, `data-nudged="on"`).
   - Inside a running game the shelf's timers do not apply; the only in-game idle rule is the 5-minute pause below.
-- Empty shelf: big sleepy Twinkle with "No games yet!" and "Ask a grown-up to add some.", spoken once when shown
-  ("No games yet! Ask a grown-up to add some.") — the child has no button here, so the screen must say what it is.
+- Empty shelf: big sleepy Twinkle with "No games yet!" and "Ask a grown-up to add some."
 
 ### Get Ready (`/play/:gameId`, before the game is visible)
-- If there is a saved spot: two choices, spoken as "Keep going, or start over?" when the screen appears.
+- If there is a saved spot: two picture choices, big on the right, small on the left.
   The big green **"Keep going"** card (≥ 540 px wide) sits on the **right** with the snapshot thumbnail of where
   they left off; a smaller **plain white** **"Start over"** card (300 px, grey glyph, no colour) sits on the left.
   Continue on the right is the same rule as the pause overlay, so a child learns one gesture. Start over asks
   nothing more but keeps the old save as a backup generation (the parent can restore it).
 - Otherwise go straight to loading: the game picture with Twinkle bouncing and a fat progress bar
-  ("Getting your game ready…"), spoken once as "Getting your game ready!". Audio unlock happens on the tap that
+  ("Getting your game ready…"). Audio unlock happens on the tap that
   started the game.
 - **Home is on this screen and on the loading screen** (`loading-home`, the same 88 px round house top-left;
   fully opaque here — on these two screens it is the only way out, not a thing that must not distract from a game
@@ -106,8 +103,8 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
   running game only loads through its **own** save panel — Humongous titles, measured in `docs/adr/0010`, where
   the engine refuses a start-up load and the panel is reached with `L` — one big sun-yellow button (38 % of the
   stage, ≥ 96 px tall, solid shadow) floats bottom-centre over the game picture 4 s after the first frame: an
-  ORIGINAL pictogram (rounded folder + star + curved back arrow, no game IP) and the label "My saved game",
-  spoken once as "Tap the star to go back to your saved game!". It pulses once (600 ms) and then holds still.
+  ORIGINAL pictogram (rounded folder + star + curved back arrow, no game IP) and the label "My saved game".
+  It pulses once (600 ms) and then holds still.
   Tapping it presses the game's Load key and the button is gone for good; the child taps a slot *picture*, so
   nothing had to be read. It also disappears by itself after 60 s, when the pause overlay opens, or the first
   time the child plays on — one hint per session, and never on *Start over*, nor for a runtime without a load
@@ -119,23 +116,24 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
 - Not a question with two unlabelled answers: the title is a bold dark "Stop playing?" (≈30 px, #1f2937; the visual review found the old small grey one too faint, and the game picture behind the dim is hidden while the card is up) and the two buttons say
   what they do. Left: blue **"Back to my games"** with a house icon. Right, bigger (xl): green
   **"Keep playing"** with ▶ **and the game's own cover picture**, so the button means "this game", not a symbol.
-- Opening it pauses the game, dims it, and speaks "Keep playing, or back to your games?". The right button keeps
+- Opening it pauses the game and dims it. The right button keeps
   default focus, so an accidental Enter/Space continues the game.
 - Choosing Back to my games: shows "Saving…" with Twinkle for as long as the save takes, then returns to the shelf.
 
 ### Trouble ("needs a grown-up")
-- Friendly Twinkle with a bandage, "Uh-oh! This game needs a grown-up." spoken as "Uh-oh. This game needs a
-  grown-up.", one big Home button. The technical detail goes to the parent Diagnostics log, never on this screen.
+- Friendly Twinkle with a bandage, "Uh-oh! This game needs a grown-up.", one big Home button. The technical
+  detail goes to the parent Diagnostics log, never on this screen.
 
 ## Parent side (plain and efficient, behind a password)
+
+> **The parent area's current spec is `design/handoff/README.md`** (look A · Toy box, screens 01–11). Where
+> this section and the handoff differ, the handoff wins; update this section to match as the screens land.
 
 - **Lock screen** (`/admin/login`): password field + Unlock. "Back to games" link. Wrong password: a gentle
   shake, no lockout drama. Session unlock lasts 15 minutes or until "Lock" is pressed / the child shelf is opened.
 - **First-run setup** (`/setup`, only when no password exists): 1) welcome, 2) create password (twice, ≥ 4 chars),
   3) "Add your first game" → Add Games.
 - **Admin nav** (left sidebar): Library · Add games · Saves & backups · Storage · Diagnostics · Settings · Lock.
-- **Speech switch**: the child's voice is on by default; the parent area stores `settings['speech'] = false` to
-  silence it (`setSpeechEnabled()` in `src/ui/speech.ts` is the API; the toggle lives on the Settings page).
 - **Library** (`/admin/library`): table of installed games: picture, name, status chip (Installing / Ready /
   Needs attention), "Show to kids" switch (approval), Test play, ⋯ (verify files, repair/reinstall, remove).
 - **Add games** (`/admin/search`):
@@ -150,10 +148,10 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
 - **Saves & backups**: per game save generations (last 3), restore, export all saves to a file, import.
 - **Storage**: used/available, per game size, request persistent storage.
 - **Diagnostics**: runtime versions, recent errors with details, copy-to-clipboard.
-- **Settings** (`/admin/settings`): Child's voice switch (`settings['speech']` via `setSpeechEnabled()`, with a
-  "Test voice" button), change password (verify current → set new, inline result, never logged), and
-  "Lock the grown-up area now". Speech only ever uses voices that run on this computer (`localService`); if the
-  platform offers only online voices the child side stays silent rather than send text away.
+- **Settings** (`/admin/settings`, screen 09): grown-up password (three fields in a row + "Change password",
+  verify current → set new, inline result, never logged) and Lock ("It also locks by itself after 15 minutes
+  without a click." + "Lock now"). No voice card: read-aloud was removed from the whole app
+  (design/handoff/README.md note 7).
 
 ## Acceptance walk (what I check in the browser, as a 7-year-old)
 - From a cold start can I find and start my game in ≤ 2 taps without reading?
@@ -161,8 +159,8 @@ Game Shelf ──tap tile──▶ Get Ready ──auto──▶ Playing ──H
 - In the game, can I always see how to get home? Does Home ask me in a way I understand?
 - When I come back, does "Keep going" put me where I was (where supported)?
 - Is there any screen with no way out, any English-only sentence I must read, or a scary message?
-- With the sound on and my eyes shut, can I still get from the shelf into a game and back out? (Every child-facing
-  sentence has an audio equivalent; nothing on the child side is text-only.)
+- Without reading a word, can I still get from the shelf into a game and back out? (Every child-facing choice
+  is a big labelled picture with tap sounds; nothing on the child side depends on reading text.)
 - If I sit in front of the shelf for 40 s, does something small and skippable happen — and does it stop happening
   after twice? If I walk away mid-game for 5 minutes, does it come back paused rather than corrupt?
 - Is the grown-up door boring? (A grey word, not a gear a child would tap out of curiosity.)
