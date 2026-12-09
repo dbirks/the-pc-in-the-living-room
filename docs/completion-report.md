@@ -1,7 +1,95 @@
-# Completion report: Retro Learning
+# Completion report: Living Room PC (formerly Retro Learning)
 
-Branch `feat/retro-learning-app`, 106 commits ahead of `main`. Nothing deployed, and no media committed.
-Dated 2026-12-08. Written to the format in `docs/retro-learning/05-coding-agent-runbook.md`.
+Latest round first (2026-12-09, on `main`, deployed). The sections after it are the 2026-12-08 report, kept as written. No media is committed.
+Originally dated 2026-12-08. Written to the format in `docs/retro-learning/05-coding-agent-runbook.md`.
+
+## Round 3, 2026-12-09: redesign, rename, Shortlist, new games, a green suite
+
+Everything below is on `main` (since 2026-12-08 all work is committed on `main` and pushed after each verified
+commit) and live at **https://living-room-pc.pig.workers.dev**. The old `retro-learning` Worker is deleted (it
+answers 404).
+
+### What changed
+
+- **Grown-up area redesigned to `design/handoff/README.md`.** All 13 notes, screens 01–11 and decisions R0–R2:
+  Nunito and the `--pa-*` tokens, a side menu with the install tray, Library (01) with an "On the kids' shelf"
+  switch and a ⋯ menu, Add games (02–05), Install progress (03), Saves (06), Storage (07) with its ⓘ bubble and
+  "Protect the games", Diagnostics (08), Settings (09), the lock screen (10) and Setup (11). Read-aloud is removed (R1).
+  New installs go on the shelf by default (R0). `patches/install-lock-other-tab.patch` is applied: a second tab
+  never starts a second download, and its bar only moves forward. `docs/design.md` matches.
+- **Rename.** "Living Room PC" appears in the browser tab, the installed app's name (the manifest `id` is
+  unchanged, so installed copies update in place), the side-menu brand and the setup text. The Worker is
+  `living-room-pc`. Request logging is off, because setup promises that nothing is sent to us.
+- **Shortlist** (it was "Recommended"). **Tested here** lists the 8 titles at C5. **Worth a try** lists Word Rescue
+  and Cosmo at C4. Every card shows its level and an honest line. The two test games (`dos-counter`,
+  `putt-putt-moon-demo`) appear only on Diagnostics, and Test play works for a game that is off the shelf while
+  the grown-up area is unlocked.
+- **Solar System zoom** (ADR 0027). It is on by default and switched off per game from the Library's ⋯ menu.
+  It is never applied on a game's first launch, because that launch runs the title's own full-screen Setup and
+  the zoom would hide Next. The geometry is proven: the transformed canvas lands on the predicted pixel. A click
+  on a zoomed hotspot was not captured behaviourally.
+- **A game that quits by itself** now ends on a friendly card, "All done!" with "Play again" and "Back to my
+  games", instead of a DOS prompt (ADR 0029). js-dos' `onExit` does not fire for a guest quit, so the runtime
+  listens for the emulator worker's `ws-exit`, and the generated autoexec ends the session after the last
+  command. This is proven on Word Rescue and Cosmo. The Win 3.1 launcher has the same tail but was not measured.
+- **The black stage after "Keep going" had a cause** (ADR 0028 and its addendum). Every session leaked two
+  WebGL contexts in the tab, the `supportsWebGl()` probe and js-dos' painter, until js-dos' painter went mute,
+  including for the relaunch. The probe is now cached and released, `stop()` releases the session's contexts,
+  and the wake loop reads the visible canvas. A session that has a lit picture but never drew is painted by the
+  app until js-dos draws, and that game's next session paints on the CPU. A session that is still black after
+  one app relaunch shows Trouble with Home. `play-dos` with repeat-each=8 went from 5 failures to 0.
+
+### New games (light testing, as asked)
+
+| Title | Route | Level | Evidence |
+|---|---|---|---|
+| Word Rescue, part 1 (shareware, 1992) | DOS / js-dos | **C4**, under Worth a try | Installed through the app, played past the title into the first level; quitting with Q ends on the done card (`docs/screenshots/word-rescue-part-1/`, `research/compatibility/word-rescue-part-1.json`). |
+| Cosmo's Cosmic Adventure, episode 1 (shareware) | DOS / js-dos | **C4**, under Worth a try | Installed through the app, played into level 1 (move, jump, help); quitting from its menu ends on the done card (`docs/screenshots/cosmo-cosmic-adventure-part-1/`). |
+| After Dark Games (1998) | none | **C1**, left out | The CD is Windows 95 only (PE32). The app has no Win9x runtime yet (ADR 0009/0012/0016), so no recipe was added; a card that cannot install would be worse than none. The blocker is in `research/compatibility/after-dark-games-1998.json`. |
+
+Saving was not tested on the two C4 titles; that is why they are not C5.
+
+### Checks, 2026-12-09, on commit `81fe94c`
+
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm typecheck` | 0 | |
+| `pnpm lint` | 0 | |
+| `pnpm exec vitest run` | 0 | 591 tests |
+| `pnpm build` | 0 | |
+| `pnpm exec playwright test` (full suite, parallel, retries 0) | 0, 0, 0 | 12 passed in each of three runs in a row (1.9, 3.0 and 2.1 min) |
+
+The suite's earlier failures under parallel load had root causes, which were fixed rather than retried. A fixed
+port of 4173 collided with other previews, so each run now takes a free port. Retries are 0. The smoke test now
+follows the `/setup` redirect and the redesign's done card. The black stage was fixed in the app, as above. The
+worker's own runs on a busier box (load about 7) also saw one-off failures in the mouse spec, at its 420 s
+ceiling, and in the archive-flow relay to archive.org. Neither appeared in the three runs above.
+
+### Handoff checks and the walk
+
+These were run by hand with `pnpx @playwright/cli` against the production build:
+
+- **Shelf default:** installs say "is on the kids' shelf", and the switch is on.
+- **Shortlist groups:** each card is in the right group.
+- **Link paste:** both `/details/` and `/download/` links open the item.
+- **Storage ⓘ bubble:** opens with the mouse and the keyboard; closes with Escape and an outside click.
+  "Protect the games" answers "Protected."
+- **Lock now:** after locking, typed `/admin` URLs land on the gate.
+- **Two-tab install:** tab B made 0 download requests, and tab A's bar ran 60 → 78 → 85 → 92 → 98.
+
+Every grown-up screen was shot at 1366×900, 1024×768 and 600 px wide into `docs/screenshots/walk/final/`. The
+"before" shots are `design/handoff/before/`, and the target is `design/handoff/screens/`. The kids' screens were
+re-walked: shelf, get ready, playing, mashing, Home, "Stop playing?", and back to the shelf.
+
+### Still open
+
+- The zoomed Solar System hotspot click is proven by geometry only.
+- The Win 3.1 "game quit itself" path is wired but not measured.
+- A session the app is painting is polled four times a second, not pushed, so it is slightly less smooth until
+  js-dos' own painter returns.
+- Escape inside a game opens our pause card rather than reaching the game. That is why Word Rescue quits on Q.
+- No Win9x runtime yet, so After Dark Games is not installable.
+- Ocean, Busytown and Math Blaster 6–9 still have the limits listed above.
 
 ## What was built
 
