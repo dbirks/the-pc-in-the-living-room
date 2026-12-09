@@ -1,0 +1,406 @@
+/*
+ * Library — screen 01 (design/handoff/README.md, look "A · Toy box").
+ * All colours come from the --pa-* tokens in admin.css; the fallbacks keep the
+ * screen whole when a test mounts it outside the .admin shell.
+ * Every rule is prefixed with .lib so it outranks the generic `.admin button:where(...)`
+ * rules in admin.css (the specificity trap the handoff warns about).
+ */
+
+.lib {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  font-family: var(--pa-font, "Nunito Variable", "Nunito", system-ui, sans-serif);
+  color: var(--pa-ink, #1f2937);
+}
+
+.lib :focus-visible {
+  outline: 3px solid var(--pa-blue, #2b6cb0);
+  outline-offset: 2px;
+}
+
+/* ---------- header ---------- */
+
+.lib__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lib__h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+.lib__count {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+  font-variant-numeric: tabular-nums;
+}
+
+.lib .lib__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pa-blue, #2b6cb0);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 17px;
+  text-decoration: none;
+}
+
+.lib .lib__add:hover {
+  background: var(--pa-blue-dark, #1e4e80);
+  color: #ffffff;
+}
+
+.lib__loading {
+  margin: 0;
+  color: var(--pa-muted, #6b5e4a);
+  font-weight: 700;
+}
+
+/* ---------- grid and cards ---------- */
+
+.lib__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 22px;
+}
+
+.lib__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--pa-radius-card, 24px);
+  background: var(--pa-card, #ffffff);
+  box-shadow: 0 5px 0 var(--pa-shadow, #eadfc8);
+}
+
+.lib__cover {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--pa-track, #f1e7d3);
+}
+
+.lib__cover-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* no tile on disk: a letter tile in the game's own initial */
+.lib__tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 56px;
+  font-weight: 900;
+  color: var(--pa-muted, #6b5e4a);
+  background: var(--pa-sand, #f7f2e8);
+}
+
+.lib__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 6px 4px;
+}
+
+.lib__title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.lib__meta {
+  margin: -6px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the shelf switch ---------- */
+
+.lib .lib__shelf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--pa-radius-input, 16px);
+  background: var(--pa-sand, #f7f2e8);
+  color: var(--pa-ink, #1f2937);
+  font-size: 15px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lib .lib__shelf--on {
+  background: var(--pa-blue-soft, #eaf3fc);
+}
+
+.lib__shelf-label {
+  flex: 1 1 auto;
+  /* the label is one line, always: the same words whether the switch is on or off */
+  white-space: nowrap;
+}
+
+.lib__knob {
+  flex: none;
+  position: relative;
+  width: 50px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--pa-line, #e2d6be);
+  transition: background 120ms ease;
+}
+
+.lib__knob::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 120ms ease;
+}
+
+.lib__shelf--on .lib__knob {
+  background: var(--pa-blue, #2b6cb0);
+}
+
+.lib__shelf--on .lib__knob::after {
+  transform: translateX(20px);
+}
+
+/* ---------- card buttons ---------- */
+
+.lib__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lib .lib__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--pa-line, #e2d6be);
+  border-radius: 999px;
+  background: var(--pa-card, #ffffff);
+  color: var(--pa-ink, #1f2937);
+  font-weight: 800;
+  font-size: 15px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.lib .lib__btn:hover:not(:disabled) {
+  border-color: var(--pa-blue, #2b6cb0);
+  background: var(--pa-card, #ffffff);
+  color: var(--pa-ink, #1f2937);
+}
+
+.lib .lib__row > .lib__btn:first-child {
+  flex: 1 1 auto;
+}
+
+.lib .lib__btn--menu {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.lib__more {
+  position: relative;
+  flex: none;
+}
+
+.lib__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 250px;
+  padding: 6px;
+  border: 2px solid var(--pa-line, #e2d6be);
+  border-radius: var(--pa-radius-input, 16px);
+  background: var(--pa-card, #ffffff);
+  box-shadow: 0 5px 0 var(--pa-shadow, #eadfc8);
+}
+
+.lib .lib__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pa-ink, #1f2937);
+  font-weight: 800;
+  font-size: 15px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lib .lib__menu-item:hover:not(:disabled) {
+  background: var(--pa-blue-soft, #eaf3fc);
+  color: var(--pa-ink, #1f2937);
+}
+
+/* role=menuitemcheckbox says it; the tick keeps it obvious in the picture */
+.lib .lib__menu-item[aria-checked='true']::before {
+  content: "✓";
+  color: var(--pa-blue, #2b6cb0);
+  font-weight: 900;
+}
+
+.lib .lib__menu-item--danger {
+  color: var(--pa-red, #b83248);
+}
+
+.lib .lib__menu-item--danger:hover:not(:disabled) {
+  background: var(--pa-red-soft, #fdecef);
+  color: var(--pa-red, #b83248);
+}
+
+/* ---------- installing card ---------- */
+
+.lib__install {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.lib__track {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--pa-track, #f1e7d3);
+  overflow: hidden;
+}
+
+.lib__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pa-blue, #2b6cb0);
+  transition: width 200ms ease;
+}
+
+.lib__install-text {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--pa-blue, #2b6cb0);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- broken card ---------- */
+
+.lib__broken {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--pa-red, #b83248);
+}
+
+.lib__broken-link {
+  color: var(--pa-blue, #2b6cb0);
+  font-weight: 800;
+}
+
+.lib__busy {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+/* ---------- empty state ---------- */
+
+.lib__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 28px;
+  border-radius: var(--pa-radius-card, 24px);
+  background: var(--pa-card, #ffffff);
+  box-shadow: 0 5px 0 var(--pa-shadow, #eadfc8);
+}
+
+.lib__empty-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 900;
+}
+
+.lib__empty-text {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+/* ---------- narrow screens ---------- */
+
+@media (max-width: 700px) {
+  .lib__h1 {
+    font-size: 32px;
+  }
+
+  .lib__grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lib *,
+  .lib *::after,
+  .lib *::before {
+    transition: none !important;
+  }
+}

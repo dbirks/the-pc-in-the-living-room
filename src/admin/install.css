@@ -1,0 +1,449 @@
+/*
+ * Installing / done — screen 03 (design/handoff/README.md, look "A · Toy box").
+ * The install-page rules used to live in add.css; they live here now, under
+ * .inst- prefixed classes. Colours come only from the --pa-* tokens in admin.css
+ * (fallbacks keep the screen whole when a test mounts it outside .admin).
+ * Each rule is prefixed with .inst so it outranks the generic
+ * `.admin button:where(...)` rules in admin.css (the specificity trap the handoff
+ * warns about).
+ */
+
+.inst {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  font-family: var(--pa-font, "Nunito Variable", "Nunito", system-ui, sans-serif);
+  color: var(--pa-ink, #1f2937);
+}
+
+.inst [hidden] {
+  display: none !important;
+}
+
+.inst :focus-visible {
+  outline: 3px solid var(--pa-blue, #2b6cb0);
+  outline-offset: 2px;
+}
+
+/* ---------- card ---------- */
+
+.inst__card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px;
+  border-radius: 28px;
+  background: var(--pa-card, #ffffff);
+  box-shadow: 0 6px 0 var(--pa-shadow, #eadfc8);
+  max-width: 720px;
+}
+
+.inst__card--quiet {
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.inst__top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+}
+
+.inst__cover {
+  flex: none;
+  display: block;
+  width: 180px;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--pa-track, #f1e7d3);
+}
+
+.inst__cover--big {
+  width: 100%;
+  aspect-ratio: auto;
+  height: 330px;
+  border-radius: 18px;
+}
+
+.inst__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.inst__tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 64px;
+  font-weight: 900;
+  color: var(--pa-muted, #6b5e4a);
+  background: var(--pa-sand, #f7f2e8);
+}
+
+.inst__head {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.inst__title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.inst__state {
+  margin: 6px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--pa-blue, #2b6cb0);
+}
+
+/* ---------- progress ---------- */
+
+.inst__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inst__bar {
+  height: 22px;
+  border-radius: 999px;
+  background: var(--pa-track, #f1e7d3);
+  overflow: hidden;
+}
+
+.inst__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pa-blue, #2b6cb0);
+  transition: width 200ms ease;
+}
+
+/*
+ * Fixed-width tabular slots: the numbers change many times a second and the line
+ * must not reflow (design/handoff note 10).
+ */
+.inst__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.inst__slot {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.inst__slot--pct {
+  display: inline-block;
+  min-width: 4ch;
+  text-align: right;
+}
+
+.inst__slot--bytes {
+  display: inline-block;
+  min-width: 16ch;
+}
+
+.inst__dot {
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.inst__slot--eta {
+  flex: 1 1 auto;
+  min-width: 15ch;
+  text-align: right;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+/* ---------- the four-step track ---------- */
+
+.inst__steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 0;
+}
+
+.inst__step {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.inst__step-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--pa-track, #f1e7d3);
+}
+
+.inst__step--active,
+.inst__step--done {
+  color: var(--pa-blue, #2b6cb0);
+  font-weight: 900;
+}
+
+.inst__step--active .inst__step-bar,
+.inst__step--done .inst__step-bar {
+  background: var(--pa-blue, #2b6cb0);
+}
+
+/* ---------- buttons ---------- */
+
+.inst__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.inst__row--actions {
+  margin-top: 2px;
+}
+
+.inst .inst__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 2px solid var(--pa-line, #e2d6be);
+  border-radius: 999px;
+  background: var(--pa-card, #ffffff);
+  color: var(--pa-ink, #1f2937);
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.inst .inst__btn:hover:not(:disabled) {
+  border-color: var(--pa-blue, #2b6cb0);
+  background: var(--pa-card, #ffffff);
+  color: var(--pa-ink, #1f2937);
+}
+
+.inst .inst__btn--primary {
+  border-color: var(--pa-blue, #2b6cb0);
+  background: var(--pa-blue, #2b6cb0);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 17px;
+  padding: 0 28px;
+}
+
+.inst .inst__btn--primary:hover:not(:disabled) {
+  border-color: var(--pa-blue-dark, #1e4e80);
+  background: var(--pa-blue-dark, #1e4e80);
+  color: #ffffff;
+}
+
+.inst .inst__btn--danger {
+  border-color: var(--pa-red-line, #f3c4cc);
+  color: var(--pa-red, #b83248);
+}
+
+.inst .inst__btn--danger:hover:not(:disabled) {
+  border-color: var(--pa-red, #b83248);
+  background: var(--pa-red-soft, #fdecef);
+  color: var(--pa-red, #b83248);
+}
+
+.inst .inst__details {
+  margin-left: auto;
+  min-height: 48px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pa-blue, #2b6cb0);
+  font-weight: 800;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.inst .inst__details:hover:not(:disabled) {
+  background: var(--pa-blue-soft, #eaf3fc);
+  color: var(--pa-blue-dark, #1e4e80);
+}
+
+/* ---------- details: per-file rows ---------- */
+
+.inst__details-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0 0;
+}
+
+.inst__state-raw {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+  font-variant-numeric: tabular-nums;
+}
+
+.inst__file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 150px;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--pa-track, #f1e7d3);
+  font-size: 14px;
+}
+
+.inst__file-name {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.inst__file-bar {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--pa-track, #f1e7d3);
+  overflow: hidden;
+}
+
+.inst__file-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pa-blue, #2b6cb0);
+}
+
+.inst__file-num {
+  font-variant-numeric: tabular-nums;
+  color: var(--pa-muted, #6b5e4a);
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* ---------- notices ---------- */
+
+.inst__unverified {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.inst__error {
+  margin: 0;
+  padding: 12px 14px;
+  border: 2px solid var(--pa-red-line, #f3c4cc);
+  border-radius: var(--pa-radius-input, 16px);
+  background: var(--pa-red-soft, #fdecef);
+  color: var(--pa-red, #b83248);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.inst__note {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+.inst__note--sand {
+  padding: 12px 14px;
+  border-radius: var(--pa-radius-input, 16px);
+  background: var(--pa-sand, #f7f2e8);
+}
+
+/* ---------- done card ---------- */
+
+.inst__card--done {
+  gap: 14px;
+  align-items: flex-start;
+  max-width: 560px;
+}
+
+.inst__ready {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.inst__shelf-line {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.inst .inst__off-btn {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pa-blue, #2b6cb0);
+  font-weight: 800;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.inst .inst__off-btn:hover:not(:disabled) {
+  background: transparent;
+  color: var(--pa-blue-dark, #1e4e80);
+}
+
+.inst__off {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-muted, #6b5e4a);
+}
+
+/* ---------- narrow screens ---------- */
+
+@media (max-width: 700px) {
+  .inst__title {
+    font-size: 24px;
+  }
+
+  .inst__steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .inst__slot--eta {
+    text-align: left;
+  }
+
+  .inst .inst__details {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inst *,
+  .inst *::after,
+  .inst *::before {
+    transition: none !important;
+  }
+}

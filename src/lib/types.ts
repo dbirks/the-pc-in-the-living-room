@@ -63,6 +63,12 @@ export interface GameRecord {
   approved: boolean;
   /** OPFS path of the tile picture, e.g. `games/msb3/cover.jpg`. */
   coverPath?: string;
+  /**
+   * Scale and crop the picture to `recipe.zoomTo` on the play screen (design/handoff
+   * note 11: MSB Solar System's classroom sits inside a starry border). Parent choice,
+   * toggled from Library › ⋯ › Zoom in on the game; off when absent.
+   */
+  zoom?: boolean;
   sizeBytes: number;
   installedAt: number;
   lastPlayedAt?: number;

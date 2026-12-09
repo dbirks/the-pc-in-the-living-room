@@ -16,6 +16,22 @@ import { UNLOCK_KEY, isUnlocked, lock, setPassword, unlock } from '../../src/lib
 import * as opfs from '../../src/lib/opfs';
 import type { GameRecord } from '../../src/lib/types';
 
+const mockRecipes = vi.hoisted(
+  () =>
+    [] as Array<{
+      id: string;
+      year: number | null;
+      platform: string;
+      zoomTo?: { x: number; y: number; width: number; height: number; screenWidth: number; screenHeight: number };
+    }>,
+);
+// Library reads platform/year/zoomTo off the recipe, so the test supplies its own
+// two recipes rather than depending on which curated entries exist today.
+vi.mock('../../src/catalog/recipes', () => ({
+  recipes: mockRecipes,
+  getRecipe: (id: string) => mockRecipes.find((recipe) => recipe.id === id),
+}));
+
 const PASSWORD = 'triceratops';
 
 function game(overrides: Partial<GameRecord> & { id: string }): GameRecord {
@@ -69,6 +85,16 @@ async function clickEnabled(testId: string): Promise<HTMLElement> {
 beforeEach(async () => {
   cleanup();
   lock();
+  mockRecipes.length = 0;
+  mockRecipes.push(
+    {
+      id: 'msb3',
+      year: 1994,
+      platform: 'Win3.1',
+      zoomTo: { x: 40, y: 30, width: 540, height: 410, screenWidth: 640, screenHeight: 480 },
+    },
+    { id: 'dk', year: 1996, platform: 'DOS' },
+  );
   await clearAllTables();
   await opfs.remove('games', { recursive: true }).catch(() => undefined);
   sessionStorage.clear();
@@ -213,28 +239,84 @@ describe('Library', () => {
     expect(screen.getByTestId('admin-library').textContent).toMatch(/No games yet/);
   });
 
-  it('toggles approval through the database', async () => {
-    await db.games.add(game({ id: 'msb3', title: 'Magic School Bus' }));
+  it('counts the games and the ones on the shelf in the header', async () => {
+    await db.games.add(game({ id: 'msb3', recipeId: 'msb3', title: 'Magic School Bus', approved: true }));
+    await db.games.add(game({ id: 'dk', recipeId: 'dk', title: 'DK', approved: false }));
     renderAt('/admin/library', <div />);
-    const first = (await screen.findByTestId('library-approve-msb3')) as HTMLInputElement;
-    expect(first.checked).toBe(false);
+    await screen.findByTestId('library-row-dk');
+    expect(screen.getByTestId('admin-library').textContent).toMatch(/2 games · 1 on the kids’ shelf/);
+    // Platform and year come from the recipe (design/handoff screen 01).
+    expect(screen.getByTestId('library-row-msb3').textContent).toMatch(/Windows 3\.1 · 1994/);
+  });
+
+  it('toggles approval through the database with a fixed label', async () => {
+    await db.games.add(game({ id: 'msb3', recipeId: 'msb3', title: 'Magic School Bus' }));
+    renderAt('/admin/library', <div />);
+    const first = await screen.findByTestId('library-approve-msb3');
+    // note 8: one role=switch, and its label never changes with its state.
+    expect(first.getAttribute('role')).toBe('switch');
+    expect(first.getAttribute('aria-checked')).toBe('false');
+    expect(first.textContent).toBe('On the kids’ shelf');
     fireEvent.click(first);
     await waitFor(async () => expect((await db.games.get('msb3'))?.approved).toBe(true));
-    // liveQuery re-renders the row, so look the box up again before flipping back
-    const again = (await screen.findByTestId('library-approve-msb3')) as HTMLInputElement;
-    expect(again.checked).toBe(true);
+    // liveQuery re-renders the card, so look the switch up again before flipping back
+    const again = await screen.findByTestId('library-approve-msb3');
+    expect(again.getAttribute('aria-checked')).toBe('true');
+    expect(again.textContent).toBe('On the kids’ shelf');
     fireEvent.click(again);
     await waitFor(async () => expect((await db.games.get('msb3'))?.approved).toBe(false));
   });
 
-  it('will not let a parent show a game that is not ready', async () => {
+  it('gives an installing game a bar and no shelf switch', async () => {
     await db.games.add(game({ id: 'busy', title: 'Busy Town', status: 'installing' }));
+    await db.installs.add({
+      gameId: 'busy',
+      state: 'downloading',
+      files: [{ name: 'a.zip', url: '/api/archive/download/x/a.zip', size: 1000, bytesDone: 410, done: false }],
+      updatedAt: Date.now(),
+    });
     renderAt('/admin/library', <div />);
-    await screen.findByTestId('library-row-busy');
-    const box = (await screen.findByTestId('library-approve-busy')) as HTMLInputElement;
-    expect(box.disabled).toBe(true);
-    expect(box.checked).toBe(false);
-    expect(screen.getByText('Installing')).toBeTruthy();
+    const card = await screen.findByTestId('library-row-busy');
+    expect(card.textContent).toMatch(/Installing · 41%/);
+    expect(screen.queryByTestId('library-approve-busy')).toBeNull();
+    expect(card.querySelector('a[href="/admin/install/busy"]')).toBeTruthy();
+  });
+
+  it('points a broken game at Diagnostics and still offers removal', async () => {
+    await db.games.add(game({ id: 'half', title: 'Half Installed', status: 'broken' }));
+    renderAt('/admin/library', <div />);
+    const card = await screen.findByTestId('library-row-half');
+    expect(card.textContent).toMatch(/Needs attention · See what happened/);
+    expect(card.querySelector('a[href="/admin/diagnostics"]')).toBeTruthy();
+    expect(screen.queryByTestId('library-approve-half')).toBeNull();
+    expect(await screen.findByTestId('library-menu-half')).toBeTruthy();
+  });
+
+  it('opens the ⋯ menu, Escape closes it, and only a recipe with zoomTo offers zoom', async () => {
+    await db.games.add(game({ id: 'msb3', recipeId: 'msb3', title: 'Magic School Bus' }));
+    await db.games.add(game({ id: 'dk', title: 'DK' }));
+    renderAt('/admin/library', <div />);
+    fireEvent.click(await screen.findByTestId('library-menu-msb3'));
+    const menu = screen.getByRole('menu');
+    expect(screen.getByTestId('library-menu-msb3').getAttribute('aria-expanded')).toBe('true');
+    expect(menu.textContent).toMatch(/Zoom in on the game/);
+    expect(menu.textContent).toMatch(/Remove from this computer/);
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    fireEvent.click(screen.getByTestId('library-menu-dk'));
+    expect(screen.queryByTestId('library-zoom-dk')).toBeNull();
+    expect(screen.getByTestId('library-remove-dk')).toBeTruthy();
+  });
+
+  it('toggles "Zoom in on the game" on the game row', async () => {
+    await db.games.add(game({ id: 'msb3', recipeId: 'msb3', title: 'Magic School Bus' }));
+    renderAt('/admin/library', <div />);
+    fireEvent.click(await screen.findByTestId('library-menu-msb3'));
+    const zoom = screen.getByTestId('library-zoom-msb3');
+    expect(zoom.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(zoom);
+    await waitFor(async () => expect((await db.games.get('msb3'))?.zoom).toBe(true));
+    expect((await screen.findByTestId('library-menu-msb3')).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('removes a confirmed game, its rows and its files', async () => {
@@ -243,7 +325,8 @@ describe('Library', () => {
     await db.saves.add({ gameId: 'dk', createdAt: 1000, kind: 'fs', opfsPath: 'saves/dk/1000.bin' });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderAt('/admin/library', <div />);
-    fireEvent.click(await screen.findByTestId('library-remove-dk'));
+    fireEvent.click(await screen.findByTestId('library-menu-dk'));
+    fireEvent.click(screen.getByTestId('library-remove-dk'));
     await waitFor(async () => expect(await db.games.get('dk')).toBeUndefined());
     expect(await opfs.exists('games/dk/bundle/game.jsdos')).toBe(false);
     expect(await db.saves.where('gameId').equals('dk').count()).toBe(0);
@@ -255,7 +338,8 @@ describe('Library', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const alert = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
     renderAt('/admin/library', <div />);
-    fireEvent.click(await screen.findByTestId('library-remove-half'));
+    fireEvent.click(await screen.findByTestId('library-menu-half'));
+    fireEvent.click(screen.getByTestId('library-remove-half'));
     await waitFor(async () => expect(await db.games.get('half')).toBeUndefined());
     expect(alert).not.toHaveBeenCalled();
     confirm.mockRestore();
@@ -266,7 +350,8 @@ describe('Library', () => {
     await db.games.add(game({ id: 'dk', title: 'DK' }));
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderAt('/admin/library', <div />);
-    fireEvent.click(await screen.findByTestId('library-remove-dk'));
+    fireEvent.click(await screen.findByTestId('library-menu-dk'));
+    fireEvent.click(screen.getByTestId('library-remove-dk'));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(await db.games.get('dk')).toBeTruthy();
     confirm.mockRestore();
