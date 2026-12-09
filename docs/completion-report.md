@@ -106,7 +106,7 @@ installed game comes back after a full browser restart and the child lands back 
 | Magic School Bus: Solar System | Win 3.1 + REGEDIT (ADR 0024) | **C5** | One tap reaches the classroom in about 84 s, with no keys. The game has no saves. |
 | Busytown v1.3 (1993) | DOS / js-dos, relative pointer on dosboxX (ADR 0023) | **C5** | One tap opens a place; the first tap lands about 16 s later because the game ignores input until its screen settles. The exit sign leads back. The game has no saves. |
 | DK The Ultimate Human Body v1.0 (1994) | Win 3.1 | **C5** | Opens on its own main menu about 31 s after Keep going, with no keys; pages answer clicks. The game has no saves. |
-| Magic School Bus: Ocean | Win 3.1 + VfW + MCICDA | **C5** | Plays after two or three Enters past a CD-audio message: the beach, the bus, the diver's licence. The licence saves once it is committed (name, Tab, age, Enter → Save → a box), and after a restart LOAD brings the diver back (screens 888–906). |
+| Magic School Bus: Ocean | Win 3.1 + VfW + MCICDA | **C5** | Plays after two or three Enters past a CD-audio message: the beach, the bus, the diver's licence. The licence saves once it is committed (name, Tab, age, Tab, Enter → Save → a box), and after a restart LOAD brings the diver back (screens 888–906; re-driven by hand in 909–925). |
 
 ## Remaining blockers and next steps
 

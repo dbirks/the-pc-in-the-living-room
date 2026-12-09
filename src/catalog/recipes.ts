@@ -748,7 +748,7 @@ export const recipes: Recipe[] = [
     // msb-ocean.json and docs/screenshots/msb-ocean/.
     //
     // UPDATE 2026-12-08 (ocean-progress-save, C5): the save wall below was a FORM, not the disc.
-    // The licence only commits after NAME, Tab, AGE, Enter; then SAVE shows three boxes, a box
+    // The licence only commits after NAME, Tab, AGE, Tab, Enter (re-driven 909-925); then SAVE shows three boxes, a box
     // click writes BD32101.{GVD,PAG,STR}, and after a full browser restart LOAD offers it and
     // restores the licence (docs/screenshots/msb-ocean/888-890, 903-906). Everything below that
     // says SAVE writes nothing is superseded by this.
@@ -915,7 +915,7 @@ export const recipes: Recipe[] = [
       level: 'C5',
       saves: 'native-fs',
       summary:
-        'Plays past a CD-audio message; type a name, press Tab then Enter, Save and pick a box, and LOAD brings the diver back.',
+        'Plays past a CD-audio message; type a name, Tab, an age, Tab, Enter, then Save and pick a box. LOAD brings the diver back.',
     },
   },
   {
