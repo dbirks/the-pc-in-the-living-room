@@ -90,8 +90,9 @@ ceiling, and in the archive-flow relay to archive.org. Neither appeared in the t
 | vitest | 0 | 591 tests |
 | build | 0 | |
 | full Playwright suite | 0, 0 | 12 passed twice (2.1 and 2.5 min), retries 0 |
+| full Playwright suite on `0aaf4ad` (the storage bubble fix, the last app change) | 0 | 12 passed (2.5 min), retries 0; bubble re-measured on the live site at 1366/1024/600/390, no sideways scroll |
 
-All five full runs on `main` since the WebGL fix are green: three on `81fe94c` and two on `020c0e5`. That is not the
+All six full runs on `main` since the WebGL fix are green: three on `81fe94c`, two on `020c0e5` and one on `0aaf4ad`. That is not the
 whole record of the fix. In the worker's own copy, on a box at load about 7, the same fix had two failures in
 roughly seven full runs. One was the mouse spec hitting its 420 s ceiling; the other was the archive-flow spec,
 whose relay fetch from archive.org failed. Neither was the black stage. Neither has been reproduced on `main`, and
