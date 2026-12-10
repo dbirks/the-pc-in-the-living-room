@@ -65,6 +65,35 @@ follows the `/setup` redirect and the redesign's done card. The black stage was 
 worker's own runs on a busier box (load about 7) also saw one-off failures in the mouse spec, at its 420 s
 ceiling, and in the archive-flow relay to archive.org. Neither appeared in the three runs above.
 
+### Changes after the round, 2026-12-09 (asked for after review)
+
+- **Address:** https://living-room-pc.birks.dev, set up as a Cloudflare Custom Domain on the same Worker (workers.dev
+  still works). Plain http redirects to https. Every response is `Cache-Control: no-transform`, so Cloudflare cannot
+  inject the zone's Web Analytics beacon; before this, the app's security policy blocked the beacon anyway.
+- **Setup wording:**
+  - Step 1 now says "nothing is sent off this computer". This is true of games, saves and settings; searches and
+    downloads go to Archive.org through the site's relay.
+  - Step 2's intro is just "It keeps the kids out of the grown-up area."
+  - "They play without internet" has an aeroplane icon.
+- **Covers:**
+  - Four load at once (was one).
+  - Cover pictures don't count against the local relay's per-client download cap.
+  - Both relays let the browser cache cover pictures for a week; downloads stay `no-store`.
+  - Math Blaster 4–6, Math Blaster 6–9 and DK Ultimate Human Body now show their Archive.org art instead of a letter.
+  - On the live site, all 10 Shortlist covers were painted within the first second in a fresh profile.
+
+**Final checks, on commit `020c0e5`:**
+
+| Command | Exit | Result |
+|---|---|---|
+| typecheck, lint | 0 | |
+| vitest | 0 | 591 tests |
+| build | 0 | |
+| full Playwright suite | 0, 0 | 12 passed twice (2.1 and 2.5 min), retries 0 |
+
+Since the WebGL fix, every full run on `main` has been green: three on `81fe94c` and two on `020c0e5`, five of five. The
+worker's own runs had two one-off failures on a box at load 7 (above). On a quiet box there were none.
+
 ### Handoff checks and the walk
 
 These were run by hand with `pnpx @playwright/cli` against the production build:
@@ -101,6 +130,24 @@ profile with Word Rescue and Cosmo, not the mock's four games; layout, copy and 
 | 09 Settings | `09-settings-*` | Matches: Grown-up password (three fields, Change password) and Lock with "Lock now". No read-aloud setting, as R1 decided. |
 | 10 Lock screen | `10-lock-*` | Matches: padlock, "Grown-ups only", password, full-width Unlock, "Back to games". The Home button is the child side's own round button, as the handoff says ("unchanged"), so it is white like on the kids' screens and not the mock's filled blue. Unlock is disabled until something is typed. |
 | 11 First-run setup | `11-setup-step1-*`, `11-setup-step2-*` | Matches both steps word for word, including the four points, "At least 4 characters." and the "Forgot it later?" note. |
+
+**At 1024×768 and 600 px** (`walk/final/*-1024.png`, `*-600.png`, each looked at on contact sheets):
+
+| Screen | 1024×768 | ~600 px |
+|---|---|---|
+| 01 Library | Side menu kept; two cards a row, switch and buttons intact | Menu stacks on top (links wrap in three columns, then Lock and Back); cards two a row |
+| 02 Archive.org | Side menu kept; search box and Search on one line, rows full width | Stacked menu; search box and button still on one line; rows full width with cover, chips, size |
+| 03 Done | Card left-aligned beside the menu | Card full width under the menu, buttons on one line |
+| 04 Shortlist | Two cards a row, "Tested here" heading | One card a row, heading kept |
+| 05 From this computer | Drop zone, fields and note as at 1366 | One column; fields stay readable |
+| 06 Saves | Backup bar on one line | Backup bar wraps: Download backup beside the text, Restore under it; game cards full width |
+| 07 Storage | Usage bar, protect card, each-game list | Protect button drops under the "Not protected yet" text |
+| 08 Diagnostics | The two cards side by side | The two cards stacked, Copy report under the title |
+| 09 Settings | Three password fields on one row | Fields wrap two plus one |
+| 10 Lock | Card centred, Home top-left | Card fills the width, Home top-left |
+| 11 Setup | Both steps centred | Both steps fill the width; all text intact |
+
+Nothing overlapped, clipped or scrolled sideways at either width.
 
 The kids' screens were
 re-walked: shelf, get ready, playing, mashing, Home, "Stop playing?", and back to the shelf.
