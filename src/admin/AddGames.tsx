@@ -157,27 +157,28 @@ function shortlistGroup(recipe: Recipe): 'tested' | 'try' {
 }
 
 /**
- * One slot, shared by every cover on this screen — shortlist cards, result rows and the
- * detail panel. The relay gives this client two streams and an install in flight already
- * holds one (`maxStreamsPerClient = 2` in server/archive-relay.mjs), so a grid that asked
- * for thirty pictures in one frame would answer 503 — and could starve that install.
- * Covers therefore load one at a time: a card claims the slot, paints, gives it back, and
- * whoever is waiting wakes up to claim it. Nothing is queued by a card that has gone away,
- * so the slot cannot leak.
+ * Four slots, shared by every cover on this screen — shortlist cards, result rows and the
+ * detail panel. A grid that asked for thirty pictures in one frame would crowd the relay
+ * (and an install in flight), so at most four covers load at once: a card claims a slot,
+ * paints, gives it back, and whoever is waiting wakes up to claim it. The relays let cover
+ * pictures past the per-client download cap (server/archive-relay.mjs) and let the browser
+ * cache them for a week, so a second visit paints from the cache. Nothing is queued by a
+ * card that has gone away, so a slot cannot leak.
  */
+const COVER_SLOTS = 4;
 const coverSlot = (() => {
-  let busy = false;
+  let busy = 0;
   const sleepers = new Set<() => void>();
   return {
-    /** Claim the slot; false means another cover holds it. */
+    /** Claim a slot; false means all of them are held. */
     claim(): boolean {
-      if (busy) return false;
-      busy = true;
+      if (busy >= COVER_SLOTS) return false;
+      busy += 1;
       return true;
     },
-    /** Give it back and wake everyone who is waiting for it. */
+    /** Give one back and wake everyone who is waiting for it. */
     release(): void {
-      busy = false;
+      busy = Math.max(0, busy - 1);
       for (const wake of [...sleepers]) wake();
     },
     /** Register a cover as waiting; the returned function unregisters it. */

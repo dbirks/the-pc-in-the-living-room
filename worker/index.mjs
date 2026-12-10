@@ -185,7 +185,8 @@ async function pipeUpstream(request, upstreamUrl, { allowImage = false, fileName
     const safe = fileName.replace(/["\r\n]/g, '').slice(0, 120) || 'download';
     out.set('content-disposition', `attachment; filename="${safe}"`);
   }
-  out.set('cache-control', 'no-store');
+  // A cover picture may sit in the browser's cache for a week; downloads never are.
+  out.set('cache-control', contentType.startsWith('image/') ? 'public, max-age=604800, no-transform' : 'no-store');
   out.set('cross-origin-resource-policy', 'same-origin');
   out.set('x-content-type-options', 'nosniff');
   out.set('content-security-policy', 'sandbox');

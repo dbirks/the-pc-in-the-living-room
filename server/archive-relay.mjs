@@ -285,12 +285,15 @@ export function createRelayHandler(options = {}) {
   async function pipeUpstream(req, res, upstreamUrl, { attachment, allowImage = false } = {}) {
     const clientKey = clientKeyOf(req);
     const held = perClient.get(clientKey) ?? 0;
-    if (activeStreams >= maxStreams || held >= maxStreamsPerClient) {
+    // A cover picture is a few KB: it counts against the whole relay's cap, but not against
+    // the per-client cap that keeps a client's game downloads from crowding each other.
+    const perClientCounted = !allowImage;
+    if (activeStreams >= maxStreams || (perClientCounted && held >= maxStreamsPerClient)) {
       sendJson(res, 503, 'relay busy', { 'retry-after': '5' });
       return;
     }
     activeStreams += 1;
-    perClient.set(clientKey, held + 1);
+    if (perClientCounted) perClient.set(clientKey, held + 1);
     const controller = new AbortController();
     let released = false;
     let idleTimer = null;
@@ -298,9 +301,11 @@ export function createRelayHandler(options = {}) {
       if (released) return;
       released = true;
       activeStreams -= 1;
-      const left = (perClient.get(clientKey) ?? 1) - 1;
-      if (left > 0) perClient.set(clientKey, left);
-      else perClient.delete(clientKey);
+      if (perClientCounted) {
+        const left = (perClient.get(clientKey) ?? 1) - 1;
+        if (left > 0) perClient.set(clientKey, left);
+        else perClient.delete(clientKey);
+      }
       if (idleTimer !== null) clearTimeout(idleTimer);
       controller.abort();
     };
@@ -349,7 +354,8 @@ export function createRelayHandler(options = {}) {
         const name = (decodeURIComponentSafe(last) ?? 'download').replace(/["\r\n]/g, '').slice(0, 120) || 'download';
         res.setHeader('content-disposition', `attachment; filename="${name}"`);
       }
-      res.setHeader('cache-control', 'no-store');
+      // A cover picture may sit in the browser's cache for a week; downloads never are.
+      res.setHeader('cache-control', contentType.startsWith('image/') ? 'public, max-age=604800' : 'no-store');
       res.setHeader('cross-origin-resource-policy', 'same-origin');
       res.setHeader('x-content-type-options', 'nosniff');
       res.setHeader('content-security-policy', 'sandbox');

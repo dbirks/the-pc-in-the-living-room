@@ -205,17 +205,20 @@ describe('AddGames / Recommended', () => {
     await waitFor(() => expect(screen.getByTestId('admin-install')).toBeTruthy());
   });
 
-  it('loads one card cover at a time through the relay, and falls back when it cannot load', async () => {
+  it('loads at most four card covers at a time through the relay, and falls back when it cannot load', async () => {
     mockRecipes.push(curatedRecipe({ id: 'a', title: 'Alpha Game' }));
+    for (const id of ['c', 'd', 'e']) mockRecipes.push(curatedRecipe({ id, title: `Game ${id}` }));
     mockRecipes.push(curatedRecipe({ id: 'b', title: 'Beta Game' }));
     mockRecipes.push(curatedRecipe({ id: 'nofrom', title: 'No Cover Recipe', coverFrom: undefined }));
     renderAt('/admin/add');
 
-    // The relay gives this client two streams and an install may hold one, so only the
-    // first card asks for its tile; the others wait their turn (letter meanwhile).
+    // Four covers load at once; the fifth waits its turn (letter meanwhile).
     await waitFor(() =>
       expect((screen.getByTestId('add-recommended-cover-a') as HTMLElement).tagName).toBe('IMG'),
     );
+    for (const id of ['c', 'd', 'e']) {
+      await waitFor(() => expect((screen.getByTestId(`add-recommended-cover-${id}`) as HTMLElement).tagName).toBe('IMG'));
+    }
     const first = screen.getByTestId('add-recommended-cover-a') as HTMLImageElement;
     expect(first.tagName).toBe('IMG');
     expect(first.getAttribute('src')).toBe('/api/archive/download/MSB3/__ia_thumb.jpg');
