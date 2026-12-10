@@ -20,7 +20,7 @@ type Step = 'welcome' | 'password';
 const TRUTHS: Array<{ title: string; body: string; icon: ReactNode }> = [
   {
     title: 'Everything stays on this computer',
-    body: "Games, saves and settings live inside this browser. There's no account, and nothing is sent to us.",
+    body: "Games, saves and settings live inside this browser. There's no account, and nothing is sent off this computer.",
     icon: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
         <rect x="3" y="4" width="18" height="12" rx="2" />
@@ -43,8 +43,8 @@ const TRUTHS: Array<{ title: string; body: string; icon: ReactNode }> = [
     body: 'Once a game is installed, it works offline.',
     icon: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-        <path d="M2 12a10 10 0 0 1 20 0" />
-        <path d="M3 3l18 18" />
+        {/* An aeroplane: it plays where there is no internet, like on a plane. */}
+        <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
       </svg>
     ),
   },
@@ -163,8 +163,7 @@ export default function Setup() {
         <p className="setup__step">Step 2 of 2</p>
         <h1 className="setup__title">Create a grown-up password</h1>
         <p className="setup__lede">
-          It keeps kids out of the grown-up area. It isn&apos;t an account: it never leaves this computer, and only a
-          scrambled copy is saved, in this browser.
+          It keeps the kids out of the grown-up area.
         </p>
         <form
           className="setup__fields"

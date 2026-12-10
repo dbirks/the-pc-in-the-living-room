@@ -215,7 +215,7 @@ describe('screen 11, first-run setup', () => {
     expect(card.textContent).toContain('Once more');
     expect(card.textContent).toContain('At least 4 characters.');
     expect(card.textContent).toContain(
-      "It keeps kids out of the grown-up area. It isn't an account: it never leaves this computer, and only a scrambled copy is saved, in this browser.",
+      'It keeps the kids out of the grown-up area.',
     );
     expect(card.textContent).toContain('Forgot it later?');
     expect(card.textContent).toContain(
