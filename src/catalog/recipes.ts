@@ -1204,6 +1204,7 @@ export const recipes: Recipe[] = [
         { waitMs: 30_000 },
       ],
     },
+    coverFrom: 'Math_Blaster_Age6-9_-_Windows95_Eng',
     compat: {
       level: 'C5',
       saves: 'native-fs',
@@ -1339,6 +1340,7 @@ export const recipes: Recipe[] = [
       ],
       mouseEmulation: 'integration',
     },
+    coverFrom: 'DKMMTUHB',
     compat: {
       level: 'C5',
       saves: 'none',
@@ -1451,6 +1453,7 @@ export const recipes: Recipe[] = [
     // activities entered, own childproof exit answered YES, and a full browser restart
     // → Keep going re-boots to the same installed guest. research/compatibility/
     // math-blaster-4-6.json, C5.
+    coverFrom: 'math-blaster-ages-4-6',
     compat: { level: 'C5', saves: 'native-fs', summary: 'Plays, saves, and keeps its saves after a restart.' },
   },
 
