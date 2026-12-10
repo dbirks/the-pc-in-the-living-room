@@ -343,6 +343,23 @@
   .sto-row-size {
     margin-left: auto;
   }
+
+  /* On a narrow screen the ⓘ sits mid-line, so a bubble anchored to it ran off the right
+     edge (measured: 392..752 px at 600 wide). Anchor it under the heading row instead, the card's width. */
+  .sto-protect-head {
+    position: relative;
+  }
+
+  .sto-info {
+    position: static;
+  }
+
+  .sto-bubble {
+    top: calc(100% + 8px);
+    left: -12px;
+    right: -12px;
+    width: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -91,8 +91,11 @@ ceiling, and in the archive-flow relay to archive.org. Neither appeared in the t
 | build | 0 | |
 | full Playwright suite | 0, 0 | 12 passed twice (2.1 and 2.5 min), retries 0 |
 
-Since the WebGL fix, every full run on `main` has been green: three on `81fe94c` and two on `020c0e5`, five of five. The
-worker's own runs had two one-off failures on a box at load 7 (above). On a quiet box there were none.
+All five full runs on `main` since the WebGL fix are green: three on `81fe94c` and two on `020c0e5`. That is not the
+whole record of the fix. In the worker's own copy, on a box at load about 7, the same fix had two failures in
+roughly seven full runs. One was the mouse spec hitting its 420 s ceiling; the other was the archive-flow spec,
+whose relay fetch from archive.org failed. Neither was the black stage. Neither has been reproduced on `main`, and
+neither was investigated further, so both stay open as possible load- or network-dependent failures.
 
 ### Handoff checks and the walk
 
@@ -141,13 +144,23 @@ profile with Word Rescue and Cosmo, not the mock's four games; layout, copy and 
 | 04 Shortlist | Two cards a row, "Tested here" heading | One card a row, heading kept |
 | 05 From this computer | Drop zone, fields and note as at 1366 | One column; fields stay readable |
 | 06 Saves | Backup bar on one line | Backup bar wraps: Download backup beside the text, Restore under it; game cards full width |
-| 07 Storage | Usage bar, protect card, each-game list | Protect button drops under the "Not protected yet" text |
+| 07 Storage | Usage bar, protect card, each-game list | Protect button drops under the "Not protected yet" text; the ⓘ bubble ran off the right edge (fixed, see below) |
 | 08 Diagnostics | The two cards side by side | The two cards stacked, Copy report under the title |
 | 09 Settings | Three password fields on one row | Fields wrap two plus one |
 | 10 Lock | Card centred, Home top-left | Card fills the width, Home top-left |
 | 11 Setup | Both steps centred | Both steps fill the width; all text intact |
 
-Nothing overlapped, clipped or scrolled sideways at either width.
+Then measured at full size in a real browser rather than read off the contact sheets. Each check compared the
+page's scroll width with the viewport and listed any element past either edge. The check covered all eleven
+screens at 1366, 1024 and 600, the Archive.org results after a search, the done card after a real install, and
+the Storage ⓘ bubble open.
+
+The measurement found one bug the contact sheets hid. At 600 px the open bubble ran from 392 to 752 px, so the
+page scrolled sideways. On narrow screens the bubble is now anchored under the heading row at the card's width
+(`src/admin/storage.css`). It now measures 32–568 px at 600 and 32–358 px at 390, and it no longer covers the
+heading. After the fix, no screen scrolls sideways and nothing is past an edge, at any of the three widths.
+
+Overlap between elements was judged by eye on the full-size 600 shots, not measured.
 
 The kids' screens were
 re-walked: shelf, get ready, playing, mashing, Home, "Stop playing?", and back to the shelf.
