@@ -158,6 +158,14 @@ Shortlist in this run.
 - **Name:** the installed app's home-screen label (`short_name`) was still "Games"; it is now "Living Room PC"
   (`c1f11f8`, deployed; the live manifest reads `"name":"Living Room PC","short_name":"Living Room PC"`). The tab
   title, side menu and setup text already read Living Room PC; the old retro-learning Worker answers 404.
+- **The handoff's 13 notes, on today's build** (shots in `walk/final-1211/`): 1 test games off the Shortlist, only in
+  Diagnostics ▸ Test games (`04-shortlist-full`, `08-diagnostics`); 2 every screen in the redesign (27 walk shots);
+  3 search rows with covers, maker and size, detail with publisher, year, platform, download size (`02-search`,
+  `02-link-paste`); 4 `/details/` and `/download/` links open the item; 5 install page, done card and side-menu tray
+  (`03-done`, `03-two-tab-b`); 6 the Storage ⓘ bubble (`07-storage-bubble`); 7 no read-aloud setting (`09-settings`,
+  R1); 8 "On the kids' shelf" switch (`01-library`); 9 installs land on the shelf (R0); 10 the bar only climbed
+  across the two-tab run (10 → 18 → … → 95 → 100 %, never back); 11 Solar System zoom — ADR 0027, not re-measured
+  today; 12 two-step setup with the four points (run at the start of this sweep); 13 flat buttons on every screen.
 - **After Dark Games 1998** stays left out (C1, blocker in `research/compatibility/after-dark-games-1998.json`: no
   Win9x runtime in the app). ADR 0032 is the route that would change that.
 
