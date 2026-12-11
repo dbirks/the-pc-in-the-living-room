@@ -944,10 +944,11 @@ export interface Volume {
 /** One FAT entry, with the FAT read in 8 KiB blocks rather than per cluster. */
 async function fatEntry(volume: Volume, cluster: number): Promise<number> {
   const blockBytes = 4096 * 2;
-  const at = volume.fatOffset + Math.floor(cluster / blockBytes) * blockBytes;
-  const length = Math.min(blockBytes, volume.fatSectors * BPS - (at - volume.fatOffset));
-  const raw = await readExact(volume.source, at, length);
-  return new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint16(cluster * 2 - (at - volume.fatOffset), true);
+  const byte = cluster * 2; // two bytes per FAT16 entry
+  const blockStart = Math.floor(byte / blockBytes) * blockBytes;
+  const length = Math.min(blockBytes, volume.fatSectors * BPS - blockStart);
+  const raw = await readExact(volume.source, volume.fatOffset + blockStart, length);
+  return new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint16(byte - blockStart, true);
 }
 
 /** A file's cluster chain, in order; a broken or circular chain throws. */

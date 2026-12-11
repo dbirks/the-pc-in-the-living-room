@@ -357,6 +357,36 @@ describe('fat16DiskChunks', () => {
     expect(volume.clusters).toBeLessThan(65524);
     expect(await fat16FreeClusters(source)).toBe(volume.clusters - usedClusters());
   });
+  it('follows a cluster chain past the first 8 KiB of the FAT (cluster 4096 and up)', async () => {
+    // A Windows 95 C: drive holds files far up the volume; reading the FAT block for
+    // cluster N must start at byte 2N, not N (found 2026-12-11: WING32.DLL looked missing).
+    const base = bytesSource(fixture.image);
+    const volume = await fat16Volume(base);
+    const far = volume.clusters; // the last data cluster, well past 4096
+    expect(far).toBeGreaterThan(4096);
+    const root = await base.read(volume.rootDirOffset, volume.rootEntries * 32);
+    let slot = -1;
+    for (let at = 0; at < root.length; at += 32) {
+      if (String.fromCharCode(...root.subarray(at, at + 11)) === 'RND300K BIN') slot = at;
+    }
+    expect(slot).toBeGreaterThanOrEqual(0);
+    const size = new DataView(root.buffer, root.byteOffset).getUint32(slot + 28, true);
+    const want = (await fat16ReadFile(base, 'RND300K.BIN')) ?? new Uint8Array();
+    // Move the file's first cluster to the far end: directory entry, FAT entry, data.
+    const first = new DataView(root.buffer, root.byteOffset).getUint16(slot + 26, true);
+    const next = new Uint8Array(2);
+    next.set(await base.read(volume.fatOffset + first * 2, 2));
+    const startField = new Uint8Array([far & 0xff, far >> 8]);
+    const source = overlayed(
+      base,
+      { offset: volume.rootDirOffset + slot + 26, bytes: startField },
+      { offset: volume.fatOffset + far * 2, bytes: next },
+      { offset: volume.dataOffset + (far - 2) * volume.clusterBytes, bytes: want.subarray(0, volume.clusterBytes) },
+    );
+    const got = (await fat16ReadFile(source, 'RND300K.BIN')) ?? new Uint8Array();
+    expect(got.length).toBe(size);
+    expect(equalBytes(got, want)).toBe(true);
+  });
 });
 
 // ---------------------------------------------------------------------------
