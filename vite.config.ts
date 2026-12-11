@@ -19,10 +19,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       manifest: {
         name: 'Living Room PC',
-        // Chrome recommends a short_name of at most 12 characters (the launcher and
-        // the new-tab tile truncate past that), so the tile keeps the plain word
-        // while `name` carries the full product name. https://developer.chrome.com/docs/apps/manifest/name
-        short_name: 'Games',
+        // The home-screen label a parent sees under the icon is short_name, and the app is
+        // called "Living Room PC" everywhere a person sees it. Chrome recommends at most 12
+        // characters (https://developer.chrome.com/docs/apps/manifest/name); 14 still fits a
+        // two-line launcher label, and a truncated product name beats a generic word.
+        short_name: 'Living Room PC',
         description: 'Old educational PC games, offline in your browser.',
         display: 'standalone',
         background_color: '#FFF7E8',
