@@ -1,0 +1,22 @@
+[
+ {"untilReady": true, "timeout": 420000},
+ {"untilDesk": true, "timeout": 300000},
+ {"eval": "window.__spike.deskMs"},
+ {"eval": "window.__spike.clickAt(30,24,true)"},
+ {"wait": 8000},
+ {"eval": "window.__spike.keyPress('RIGHT')"},
+ {"eval": "window.__spike.keyPress('DOWN')"},
+ {"wait": 1500},
+ {"eval": "window.__spike.keyPress('ENTER')"},
+ {"wait": 22000},
+ {"eval": "window.__spike.clickAt(413,383)", "desc": "Next"},
+ {"wait": 20000},
+ {"eval": "window.__spike.clickAt(1004,868)", "desc": "OK on the 256-colour advice (guest 502,434)"},
+ {"wait": 20000},
+ {"shot": "40-after-ok", "desc": "the installer page after dismissing the colour advice"},
+ {"eval": "window.__spike.clickAt(413,383)", "desc": "Next"},
+ {"wait": 30000},
+ {"shot": "41-next-again", "desc": "after another Next"},
+ {"mem": true},
+ {"logs": true}
+]

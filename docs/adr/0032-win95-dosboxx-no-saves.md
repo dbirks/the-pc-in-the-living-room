@@ -129,3 +129,103 @@ Two positives are worth keeping, both recipe-level and neither needing a new run
 - The parent wants Windows 95 as a *desktop* rather than as a game loader (a "first
   computer" browsing session): at 15 s, 16 colours and 148–793 MB it is usable, needs no
   save, and ADR 0009's B can be revisited on its own merits.
+
+---
+
+## Update (2026-12-11, win95-hdd worker): the disc *does* reach Windows as a second hard disk
+
+This does not reverse the Decision above — nothing here saves state, and the reason
+this ADR still rejects the route (a per-launch install) got **worse**, not better,
+because the install now demonstrably runs. What changes is the wall: ADR 0032's
+"the game never starts because Windows never sees the disc" is replaced by "Windows
+sees the disc, the installer runs, and the title screen is still not reached".
+Spike: `spikes/win95-hdd/` (harness, `mkfat.py`, `checkfat.py`, steps, repro).
+Screenshots `docs/screenshots/dk-my-amazing-human-body/10…18 + 20-*.png`.
+
+**The image.** `~/retro-media/DKMMMAHB/dkdisc.img`, **635,830,272 B**, built in
+**0.5 s** by `spikes/win95-hdd/mkfat.py` (stdlib Python: reads the ISO through its
+own ISO 9660 reader — same record layout as `src/runtime/iso9660.ts` — and writes
+MBR + one FAT16 partition by hand, streaming, no scratch copy of the disc). It holds
+**the whole disc: 658 files in 33 subdirectories, 611,816,539 bytes**, label
+`DKMMMAHB`, serial `444B-0001`, 16 heads / 63 spt / 1,232 cylinders, partition at
+LBA 63, type 0x06, 32 KiB clusters, 19,399 clusters of which **274 free (9.0 MB)**.
+`libarchive` (`bsdtar -tvf`) agrees record for record: it prints 671 entries /
+612,314,301 B because 13 files are split into an ECMA-130 *extension* record plus a
+0-byte twin (the ten `WAIMRES/WAIM*.RSC`, `SAMPLER/SAMPLER`, `SAMPLER/MAHBSAMP.LER`,
+`SAMPLER/ENCY/ENCY06V.MOV`); merging those groups the way `mkfat.py` does reproduces
+libarchive's totals exactly. `checkfat.py` re-reads the image with an independent
+parser and compares every size plus three 2 KiB content windows per file to the ISO:
+`RESULT: OK`; the win95-dosboxx spike's own `fat16.py` reads the same image
+(`DKCODE/MAHB.EXE` = 2,382,848 B). Disk: /home had 4.7 GB free before, 4.2 GB after.
+
+**The mount and the boot.** `imgmount 3 dkdisc.img -t hdd -fs none` — **no `-size`
+is needed**: DOSBox-X probes the MBR/BPB and its own listing prints `3 dkdisc.img
+auto` at IDE position `1s`, under `2 drive-c.img 1m`. `-fs auto` is refused
+("Format "auto" is unsupported"), `-fs fat` needs a *letter*, and with
+`imgmount d dkdisc.img -t hdd -fs fat` DOSBox-X's own FAT driver mounts the
+partition: `VOL D:` → `Volume in drive D is DKMMMAHB / Serial 444B-0001`, `DIR
+D:\DKCODE` → `DKRES32.DLL  MAHB.EXE  MAHB.IND  MAHB.MNT  MAHB.PNG  UNINST.DLL`,
+5 dirs. Boot to the desktop **14,407 / 15,156 / 16,107 / 16,929 / 18,042 ms**
+(5 runs, vs ~15,000 median here without the extra disk) at **793 MB**
+`usedJSHeapSize` — a 606 MB hard-disk image is no more expensive than the 624 MB
+ISO. Size it tight: the first build (`--margin 1.18`, 742 MB) trapped with
+`RuntimeError: unreachable` at +1,148 ms with 1,495 MB of heap (the only trap in
+nine emulator starts); the 635 MB build booted every time — one run logged
+`no desktop before the deadline` only because its step list forgot the `watch` step
+that starts the desktop census, and its own screenshots show the installer running.
+
+**`D:\DKCODE\MAHB.EXE` was never run directly**, and that is worth saying plainly:
+every route that types a path loses the colon in this harness (`d;\dkcode\mahb.exe`
+is what arrives, in the DOS box *and* in the Run dialog), so the game's executable
+was never invoked by name. The disc was opened with the mouse instead, and that is
+what follows.
+
+**No direct `MAHB.EXE` run.** The task asked to launch `D:\DKCODE\MAHB.EXE`
+first, and I never got a clean command line to it: typed paths lose the colon in
+this harness (`dir d;\dkcode /w` is what reaches the DOS box, and the same trick
+was already known to bite the Run dialog), and every time I opened D: with the
+mouse its autorun came up before I could arrow down into `DKCODE`. So what is
+measured here is the installer the disc starts by itself — the executable's own
+behaviour (does it demand a CD by path or volume label?) is still unmeasured.
+
+**Windows sees it.** My Computer holds six objects and one of them is
+**`Dkmmmahb (D:)`** (`12-my-computer-dkmmmahb-d.png`) — the disc, as an IDE hard
+disk, with its label. The guest's own MS-DOS Prompt still cannot be *typed* at
+(`vol d:` → "Incorrect number of drive arguments", `dir d;\dkcode /w` → "Too many
+parameters — \dkcode", `20-dos-box-colon-artifact.png`: the key sender drops the
+colon, the same artifact recorded above), so the answer came from the shell instead.
+
+**How far the game got.** Opening D: in My Computer put up, inside ~20 s, the
+window **"DK Multimedia Presents My Amazing Human Body — Welcome to the My Amazing
+Human Body Setup program. This program will install My Amazing Human Body on your
+computer"** with `Next >`/`Cancel` (the disc's `AUTORUN.INF` is the likely trigger;
+unverified). `Next` → **Software License Agreement** (full text). `Yes` → **"To
+improve video quality in this product we recomend that you set your display to use
+more than 256 colors"** — the game asks for >256 colours while this guest runs 16,
+so the `launchSteps` palette ritual is now on the critical path. `OK` → **Setup
+Type** (Typical, `C:\Program Files\DK Multimedia\My Amazing Human Body`) → **Start
+Copying Files** ("Installing: Program Files, QuickTime, DirectX") → after the last
+`Next` the **Apple QuickTime Install** licence was up (guest clock 00:32 against 00:17
+on the Setup Type page). So the installer really is copying off the image, exactly the ActiveMovie/QuickTime walk this ADR
+feared. **The title screen was not reached**, and it would not have fitted: C: has
+42.9 MB free on this master.
+
+**What a parent's install would cost, estimated.** The app can build this disk
+itself — `src/runtime/iso9660.ts` already reads the file records, the FAT side is
+~250 lines (BPB, two FATs, 8.3 entries, one contiguous run per file), 0.5 s of
+Python for 606 MB means seconds in a browser, and it needs 606 MB of OPFS where the
+ISO already sits: the acquisition flow becomes "fetch the ISO once, keep the ISO,
+write the HDD image at install time, mount the image" and ADR 0032's CD objection
+disappears from the recipe. The per-launch cost is what remains: QuickTime 32 and
+DirectX reinstalled **every session** (15 s of guest clock from the Setup Type page
+to the QuickTime licence, and unbounded after it), 16 colours unless pressed to 256 each boot, and a 43 MB C:
+that cannot hold the game. A pre-installed master (game + QuickTime + DirectX + the
+256-colour registry) is the shape that could work, and it does not fit in this heap
+next to a 606 MB disc image — measured, not guessed.
+
+**Next step, one sentence.** Trim the disc image to what the game reads (DKCODE +
+`MAHB.MNG` + the installers, ~460 MB, dropping SAMPLER/ONLINE/WAIMRES/README),
+spend the freed heap on a bigger C:, and finish the QuickTime/DirectX walk once so
+the installer's own disk-space answer and the title screen are measured; if the copy
+still dies for room, stop here and keep this ADR's decision, with the note that its
+CD reason is now superseded by a storage reason.

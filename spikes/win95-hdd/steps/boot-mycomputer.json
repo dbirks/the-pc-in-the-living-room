@@ -1,0 +1,21 @@
+[
+ {"untilReady": true, "timeout": 420000},
+ {"watch": true, "every": 1000},
+ {"untilDesk": true, "timeout": 300000},
+ {"eval": "window.__spike.deskMs"},
+ {"eval": "window.__spike.watch"},
+ {"mem": true},
+ {"shot": "s2-desktop", "desc": "Win95 desktop, booted from drive 2 with the disc as IDE drive 3"},
+ {"eval": "window.__spike.clickAt(30,24,true)"},
+ {"wait": 6000},
+ {"shot": "s3-my-computer", "desc": "My Computer: is there a second hard disk?"},
+ {"eval": "window.__spike.keyPress('PGDN')"},
+ {"wait": 1500},
+ {"shot": "s4-my-computer-scrolled", "desc": "scrolled"},
+ {"eval": "window.__spike.keyPress('ALT+V')"},
+ {"wait": 1200},
+ {"eval": "window.__spike.keyPress('D')"},
+ {"wait": 3000},
+ {"shot": "s5-my-computer-details", "desc": "Details view: every drive with its type and size"},
+ {"mem": true}
+]

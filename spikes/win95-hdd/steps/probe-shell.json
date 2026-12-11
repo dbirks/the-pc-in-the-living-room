@@ -1,0 +1,9 @@
+[
+ {"untilReady": true, "timeout": 420000},
+ {"wait": 26000},
+ {"shot": "s0-shell", "desc": "DOSBox-X shell: imgmount table + VOL D: + DIR D:\\DKCODE (no boot)"},
+ {"wait": 6000},
+ {"shot": "s1-shell2", "desc": "a moment later"},
+ {"mem": true},
+ {"logs": true}
+]

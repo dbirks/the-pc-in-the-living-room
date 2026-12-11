@@ -1,0 +1,8 @@
+[
+ {"untilReady": true, "timeout": 420000},
+ {"wait": 30000},
+ {"shot": "p0-shell", "desc": "DOSBox-X shell: dkdisc.img mounted by LETTER with -fs fat, then imgmount / VOL D: / DIR D:\\DKCODE"},
+ {"wait": 8000},
+ {"shot": "p1-shell2", "desc": "later"},
+ {"mem": true}
+]
