@@ -1,0 +1,42 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "shot": "40-desktop",
+  "desc": "Win95 desktop, no input yet"
+ },
+ {
+  "eval": "window.__spike.probeRel(100,0)",
+  "desc": "100 mickeys right"
+ },
+ {
+  "eval": "window.__spike.probeRel(0,100)",
+  "desc": "100 mickeys down"
+ },
+ {
+  "eval": "window.__spike.probeRel(200,200)",
+  "desc": "200 mickeys right+down"
+ },
+ {
+  "eval": "window.__spike.homeProbe()",
+  "desc": "home to the corner, then +60,+60"
+ },
+ {
+  "eval": "window.__spike.probeRel(240,360)",
+  "desc": "from the corner: 240 right, 360 down"
+ },
+ {
+  "shot": "41-after-home-walk",
+  "desc": "desktop after homing and walking"
+ }
+]

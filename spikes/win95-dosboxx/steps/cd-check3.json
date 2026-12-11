@@ -1,0 +1,34 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,24,true)"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "shot": "f0-my-computer",
+  "desc": "My Computer with the DK disc mounted `-t cdrom -ide 2m`"
+ },
+ {
+  "eval": "window.__spike.keyPress('PAGEDN')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "f1-my-computer-scrolled",
+  "desc": "scrolled: the CD-ROM drive"
+ }
+]

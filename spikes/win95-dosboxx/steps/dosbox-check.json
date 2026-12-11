@@ -1,0 +1,23 @@
+[
+  {"untilReady": true, "timeout": 420000},
+  {"watch": true, "every": 1000},
+  {"untilDesk": true, "timeout": 300000},
+  {"click": [320, 300], "desc": "click the desktop so the shell owns the focus"},
+  {"wait": 800},
+  {"click": [30, 465], "desc": "Start button"},
+  {"wait": 1800},
+  {"shot": "10-start-open", "desc": "Start menu opened by one click at guest (30,465): proves pointer mapping"},
+  {"keys": ["Up", "Enter"], "gap": 700, "desc": "Programs ▸ MS-DOS Prompt"},
+  {"wait": 9000},
+  {"shot": "11-dosbox", "desc": "MS-DOS Prompt window"},
+  {"type": "dir d:", "delay": 60},
+  {"key": "Enter"},
+  {"wait": 4000},
+  {"shot": "12-dir-d", "desc": "dir D: — is the DK CD mounted and readable?"},
+  {"type": "d: && cd \\ && dir", "delay": 45},
+  {"key": "Enter"},
+  {"wait": 5000},
+  {"shot": "13-dir-d-root", "desc": "the disc root"},
+  {"mem": true},
+  {"logs": true}
+]

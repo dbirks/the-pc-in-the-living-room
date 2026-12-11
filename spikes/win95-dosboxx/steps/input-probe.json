@@ -1,0 +1,19 @@
+[
+  {"untilReady": true, "timeout": 420000},
+  {"untilDesk": true, "timeout": 300000},
+  {"shot": "20-start-desktop", "desc": "desktop before any input"},
+  {"eval": "await window.__spike.press([29,15,0].slice(0,2))"},
+  {"eval": "(async()=>{await window.__spike.press([29,15]);return 1})()"},
+  {"wait": 2500},
+  {"shot": "21-ctrl-esc", "desc": "after Ctrl+Esc via sendKeyEvent — does the Start menu open?"},
+  {"eval": "(async()=>{await window.__spike.apiClick(30,465);return 1})()"},
+  {"wait": 2500},
+  {"shot": "22-api-click-start", "desc": "after the CommandInterface api click on Start"},
+  {"eval": "(async()=>{await window.__spike.apiDbl(30,24);return 1})()"},
+  {"wait": 4000},
+  {"shot": "23-api-dbl-mycomputer", "desc": "My Computer opened by an api double-click?"},
+  {"eval": "(async()=>{window.__spike.apiMove(500,240);return window.__spike.where()})()"},
+  {"wait": 1200},
+  {"shot": "24-api-move-500-240", "desc": "cursor after an absolute api move to guest (500,240)"},
+  {"logs": true}
+]

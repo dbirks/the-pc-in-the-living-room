@@ -1,0 +1,78 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,24,true)"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "window.__spike.typeText('%')",
+  "desc": "type-select in My Computer: '%' sorts/starts drive entries"
+ },
+ {
+  "wait": 1000
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "n0-mycom-last",
+  "desc": "My Computer, walked to the last object (Details-less icon view)"
+ },
+ {
+  "eval": "window.__spike.keyPress('ALT+V')"
+ },
+ {
+  "wait": 1200
+ },
+ {
+  "shot": "n1-view-menu",
+  "desc": "My Computer \u25b8 View menu (to switch to Details)"
+ },
+ {
+  "eval": "window.__spike.keyPress('D')"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "shot": "n2-details",
+  "desc": "Details view: every drive, with its type"
+ },
+ {
+  "mem": true
+ }
+]

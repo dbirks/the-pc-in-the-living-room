@@ -1,0 +1,9 @@
+[
+  {"untilReady": true, "timeout": 300000},
+  {"wait": 20000},
+  {"shot": "boot-020s", "desc": "20 s after emu start"},
+  {"mem": true},
+  {"untilDesk": true, "timeout": 240000, "minColors": 24, "minInk": 40},
+  {"shot": "boot-desktop", "desc": "first desktop-ish frame"},
+  {"logs": true}
+]

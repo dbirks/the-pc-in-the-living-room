@@ -1,0 +1,104 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,465)"
+ },
+ {
+  "wait": 2200
+ },
+ {
+  "eval": "window.__spike.keyPress('r')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "window.__spike.typeText('command.com /k')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "eval": "window.__spike.typeText('set verify=off && d:')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "eval": "window.__spike.typeText('dir /w')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "shot": "b0-dir-disc",
+  "desc": "DIR of the CD-ROM from inside a Windows DOS box"
+ },
+ {
+  "eval": "window.__spike.typeText('c:')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,465)"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "window.__spike.keyPress('r')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "window.__spike.typeText('d:\\\\mahb.exe')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 20000
+ },
+ {
+  "shot": "b1-mahb-run",
+  "desc": "20 s after asking the Run dialog for d:\\mahb.exe"
+ },
+ {
+  "wait": 40000
+ },
+ {
+  "shot": "b2-mahb-60s",
+  "desc": "60 s in"
+ },
+ {
+  "mem": true
+ },
+ {
+  "logs": true
+ }
+]

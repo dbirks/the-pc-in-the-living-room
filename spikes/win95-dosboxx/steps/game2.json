@@ -1,0 +1,84 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,24,true)"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "window.__spike.keyPress('PGDN')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "g0-my-computer-cd",
+  "desc": "My Computer, scrolled to the drives: the DK disc at D:"
+ },
+ {
+  "eval": "window.__spike.keyPress('END')"
+ },
+ {
+  "wait": 1200
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "shot": "g1-disc-open",
+  "desc": "the disc opened (its own AUTORUN may fire)"
+ },
+ {
+  "eval": "window.__spike.clickAt(30,465)"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "window.__spike.keyPress('r')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "window.__spike.typeText('d:\\\\mahb.exe')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 25000
+ },
+ {
+  "shot": "g2-mahb-25s",
+  "desc": "25 s after Run \u25b8 d:\\mahb.exe"
+ },
+ {
+  "wait": 45000
+ },
+ {
+  "shot": "g3-mahb-70s",
+  "desc": "70 s after"
+ },
+ {
+  "mem": true
+ },
+ {
+  "logs": true
+ }
+]

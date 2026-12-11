@@ -1,0 +1,77 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,465)"
+ },
+ {
+  "wait": 2200
+ },
+ {
+  "eval": "window.__spike.keyPress('r')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "window.__spike.typeText('command.com /k')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "shot": "90-dosbox",
+  "desc": "MS-DOS Prompt open"
+ },
+ {
+  "eval": "window.__spike.typeText('vol d:')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 7000
+ },
+ {
+  "shot": "91-vol-d",
+  "desc": "VOL D: \u2014 the CD-ROM, mounted on the secondary IDE master"
+ },
+ {
+  "eval": "window.__spike.typeText('d:')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "eval": "window.__spike.typeText('dir /w')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "shot": "92-dir-disc",
+  "desc": "DIR of the disc: SETUP.EXE, MAHB.EXE, DKSETUP, DIRECTX"
+ },
+ {
+  "mem": true
+ }
+]

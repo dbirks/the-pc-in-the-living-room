@@ -1,0 +1,17 @@
+[
+  {"untilReady": true, "timeout": 300000},
+  {"watch": true, "every": 1000, "desc": "page-side watcher records the first desktop frame"},
+  {"untilDesk": true, "timeout": 240000},
+  {"shot": "01-desktop", "desc": "Windows 95 desktop, booted from the Archive.org base image with the DK CD mounted"},
+  {"mem": true},
+  {"move": [400, 300], "desc": "pointer test 1"},
+  {"eval": "window.__spike.cursor()"},
+  {"move": [120, 400], "desc": "pointer test 2"},
+  {"eval": "window.__spike.cursor()"},
+  {"click": [30, 465], "desc": "click the Start button (pointer mapping test)"},
+  {"wait": 2000},
+  {"shot": "02-start-menu", "desc": "Start menu after one click at guest (30,465)"},
+  {"key": "Esc"},
+  {"logs": true},
+  {"events": true}
+]

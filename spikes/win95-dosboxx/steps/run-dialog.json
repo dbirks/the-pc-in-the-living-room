@@ -1,0 +1,60 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "shot": "50-desktop",
+  "desc": "Win95 desktop with the DK CD mounted"
+ },
+ {
+  "eval": "window.__spike.clickAt(30,465)",
+  "desc": "walk to the Start button and click"
+ },
+ {
+  "wait": 2200
+ },
+ {
+  "shot": "51-start-menu",
+  "desc": "Start menu, opened by one measured click"
+ },
+ {
+  "eval": "window.__spike.keyPress('r')",
+  "desc": "R = Run\u2026"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "shot": "52-run-dialog",
+  "desc": "the Run dialog"
+ },
+ {
+  "eval": "window.__spike.typeText('command.com /k dir d:')",
+  "desc": "type a dir of the CD"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "shot": "53-dir-d",
+  "desc": "dir of D: \u2014 the CD-ROM, seen by the guest"
+ },
+ {
+  "mem": true
+ }
+]

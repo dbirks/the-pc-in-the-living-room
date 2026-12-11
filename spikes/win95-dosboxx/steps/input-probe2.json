@@ -1,0 +1,21 @@
+[
+  {"untilReady": true, "timeout": 420000},
+  {"watch": true, "every": 1000},
+  {"untilDesk": true, "timeout": 300000},
+  {"eval": "window.__spike.btns()"},
+  {"shot": "30-desktop", "desc": "Win95 desktop before input"},
+  {"eval": "(async()=>await window.__spike.keyPress('CTRL+ESC'))()"},
+  {"wait": 2500},
+  {"shot": "31-ctrl-esc", "desc": "after Ctrl+Esc (KBD codes 29+256): the Start menu should be open"},
+  {"eval": "(async()=>await window.__spike.keyPress('ESC'))()"},
+  {"wait": 800},
+  {"eval": "(async()=>await window.__spike.clickAt(30,465))()"},
+  {"wait": 2500},
+  {"shot": "32-rel-click-start", "desc": "relative-pointer walk to the Start button, then one click"},
+  {"eval": "(async()=>await window.__spike.keyPress('ESC'))()"},
+  {"wait": 600},
+  {"eval": "(async()=>await window.__spike.clickAt(300,300))()"},
+  {"eval": "window.__spike.cursor()"},
+  {"shot": "33-rel-cursor-centre", "desc": "guest cursor after walking to (300,300) at pscale=2"},
+  {"mem": true}
+]

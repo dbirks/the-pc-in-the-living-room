@@ -1,0 +1,62 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,24,true)"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "window.__spike.keyPress('TAB')",
+  "desc": "focus the folder view"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "eval": "window.__spike.keyPress('DOWN')"
+ },
+ {
+  "wait": 1200
+ },
+ {
+  "shot": "j0-mycom-listing",
+  "desc": "My Computer, several objects down \u2014 look for a CD-ROM"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "shot": "j1-opened",
+  "desc": "whatever got opened"
+ },
+ {
+  "mem": true
+ }
+]

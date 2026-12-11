@@ -1,0 +1,54 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.deskMs"
+ },
+ {
+  "eval": "window.__spike.watch"
+ },
+ {
+  "eval": "window.__spike.bootMs"
+ },
+ {
+  "eval": "window.__spike.events"
+ },
+ {
+  "eval": "window.__spike.rclickAt(320,300)"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "window.__spike.keyPress('R')"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "window.__spike.clickAt(314,35)"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "eval": "window.__spike.clickAt(224,260)",
+  "desc": "the palette dropdown's arrow"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "shot": "r1-palette-list",
+  "desc": "Display Properties \u25b8 Settings with the Color palette dropdown open: the depths this guest offers"
+ },
+ {
+  "mem": true
+ }
+]

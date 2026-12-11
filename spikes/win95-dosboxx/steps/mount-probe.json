@@ -1,0 +1,21 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "wait": 25000,
+  "desc": "the autoexec block prints the mount results and stops at the shell"
+ },
+ {
+  "shot": "a0-shell",
+  "desc": "DOSBox-X shell after the mounts (no boot): imgmount's own words"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "shot": "a1-shell2",
+  "desc": "same, a few seconds later"
+ }
+]

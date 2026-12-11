@@ -1,0 +1,58 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,24,true)"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "window.__spike.keyPress('CTRL+TAB')",
+  "desc": "focus the folder pane? no-op guard"
+ },
+ {
+  "eval": "window.__spike.keyPress('PAGEDN')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "d0-mycomputer-pagedn",
+  "desc": "My Computer, scrolled: is there a CD-ROM drive?"
+ },
+ {
+  "eval": "window.__spike.keyPress('END')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "d1-mycomputer-end",
+  "desc": "last object in My Computer"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')",
+  "desc": "open the selected (last) object"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "shot": "d2-open-last",
+  "desc": "the last object opened \u2014 the disc's root?"
+ },
+ {
+  "mem": true
+ }
+]

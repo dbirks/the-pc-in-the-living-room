@@ -1,0 +1,67 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "shot": "p0-desktop",
+  "desc": "Windows 95 desktop: the Archive.org base image, booted fresh in js-dos 8.5.4 dosboxX, nothing saved"
+ },
+ {
+  "eval": "window.__spike.rclickAt(320,300)"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "window.__spike.keyPress('R')"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "window.__spike.clickAt(314,35)",
+  "desc": "Display Properties \u25b8 Settings tab"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "shot": "p1-display-settings",
+  "desc": "Settings tab: the adapter, the resolution and the colour palette"
+ },
+ {
+  "eval": "window.__spike.clickAt(452,170)",
+  "desc": "open the Palette dropdown"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "shot": "p2-palette-list",
+  "desc": "the palette dropdown open: which colour depths this guest offers"
+ },
+ {
+  "eval": "window.__spike.keyPress('ESC')"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "eval": "window.__spike.keyPress('ESC')"
+ },
+ {
+  "mem": true
+ },
+ {
+  "logs": true
+ }
+]

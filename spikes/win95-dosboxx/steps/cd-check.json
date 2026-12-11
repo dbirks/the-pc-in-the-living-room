@@ -1,0 +1,64 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,465)"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "window.__spike.keyPress('r')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "window.__spike.typeText('command.com /k dir d:')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 10000
+ },
+ {
+  "shot": "60-dir-d",
+  "desc": "the DK CD, listed by the guest's own DIR"
+ },
+ {
+  "eval": "window.__spike.typeText('d:')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "eval": "window.__spike.typeText('vol')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "61-vol-d",
+  "desc": "VOL of D: \u2014 the disc's own volume label"
+ },
+ {
+  "mem": true
+ }
+]

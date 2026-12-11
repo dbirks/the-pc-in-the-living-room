@@ -1,0 +1,5 @@
+# spike scratch: browser profiles (cookies, OPFS) and Playwright shots (regenerate with drive.mjs).
+# The OS image and the served www/ tree live outside the repo, under
+# ~/.cache/rl-work/ (see README.md).
+.p*/
+shots/

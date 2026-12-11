@@ -1,0 +1,67 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,465)"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "window.__spike.keyPress('r')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "window.__spike.typeText('command.com /k')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "eval": "window.__spike.typeText('dir d:/w')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "shot": "h0-dird-inside-windows",
+  "desc": "DIR D: inside a Windows DOS box: does the guest's Windows see the disc?"
+ },
+ {
+  "eval": "window.__spike.clickAt(30,24,true)"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "eval": "window.__spike.keyPress('PGDN')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "h1-my-computer",
+  "desc": "My Computer, scrolled \u2014 the CD-ROM drive?"
+ },
+ {
+  "mem": true
+ }
+]

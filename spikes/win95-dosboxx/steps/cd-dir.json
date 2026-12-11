@@ -1,0 +1,83 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "shot": "70-desktop",
+  "desc": "Win95 desktop, DK CD mounted as the second IDE device"
+ },
+ {
+  "eval": "window.__spike.clickAt(30,465)"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "window.__spike.keyPress('r')"
+ },
+ {
+  "wait": 1600
+ },
+ {
+  "shot": "71-run",
+  "desc": "Run dialog opened from the Start menu"
+ },
+ {
+  "eval": "window.__spike.typeText('command.com /k')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 10000
+ },
+ {
+  "shot": "72-dosbox",
+  "desc": "MS-DOS Prompt window, open and waiting"
+ },
+ {
+  "eval": "window.__spike.clickAt(300,220)",
+  "desc": "focus the DOS window"
+ },
+ {
+  "eval": "window.__spike.typeText('dir d:')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "shot": "73-dir-d",
+  "desc": "the guest's DIR of the CD-ROM"
+ },
+ {
+  "eval": "window.__spike.typeText('vol d:')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "74-vol-d",
+  "desc": "VOL D: \u2014 the disc's volume label, as the guest reads it"
+ },
+ {
+  "mem": true
+ },
+ {
+  "logs": true
+ }
+]

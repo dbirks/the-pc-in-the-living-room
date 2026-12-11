@@ -1,0 +1,20 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "wait": 30000
+ },
+ {
+  "shot": "e0-shell",
+  "desc": "DOSBox-X shell: imgmount list + VOL D: + DIR D: (text mode)"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "e1-shell2",
+  "desc": "a little later"
+ }
+]

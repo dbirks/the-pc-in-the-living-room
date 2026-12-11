@@ -1,0 +1,17 @@
+[
+  {"untilReady": true, "timeout": 420000, "desc": "the ISO is fetched whole (624 MB) before emu start"},
+  {"watch": true, "every": 1000},
+  {"untilDesk": true, "timeout": 300000},
+  {"shot": "01-desktop-cd", "desc": "Win95 desktop from the Archive.org base image, DK MMHB CD mounted"},
+  {"mem": true},
+  {"dbl": [30, 24], "desc": "My Computer"},
+  {"wait": 3500},
+  {"shot": "02-my-computer", "desc": "My Computer: does the CD show as D:?"},
+  {"move": [420, 300]},
+  {"eval": "window.__spike.cursor()"},
+  {"move": [120, 120]},
+  {"eval": "window.__spike.cursor()"},
+  {"move": [600, 440]},
+  {"eval": "window.__spike.cursor()"},
+  {"logs": true}
+]

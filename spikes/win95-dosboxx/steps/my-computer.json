@@ -1,0 +1,67 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(300,300)",
+  "desc": "click the desktop: the shell takes focus back"
+ },
+ {
+  "wait": 500
+ },
+ {
+  "eval": "window.__spike.clickAt(30,465)",
+  "desc": "walk to Start and click"
+ },
+ {
+  "wait": 2200
+ },
+ {
+  "shot": "80-start",
+  "desc": "Start menu open (pointer mapping proof)"
+ },
+ {
+  "eval": "window.__spike.keyPress('UP')"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "shot": "81-programs",
+  "desc": "Programs submenu"
+ },
+ {
+  "eval": "window.__spike.keyPress('RIGHT')"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "shot": "82-my-computer",
+  "desc": "My Computer: the drive list"
+ },
+ {
+  "mem": true
+ }
+]

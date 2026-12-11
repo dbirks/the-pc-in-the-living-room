@@ -1,0 +1,88 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.clickAt(30,24,true)"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "shot": "k0-my-computer",
+  "desc": "My Computer with the DK disc on IDE 1s and insertion delay 0"
+ },
+ {
+  "eval": "window.__spike.keyPress('PGDN')"
+ },
+ {
+  "wait": 1200
+ },
+ {
+  "shot": "k1-my-computer-scrolled",
+  "desc": "scrolled drive list"
+ },
+ {
+  "eval": "window.__spike.keyPress('ESC')"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "eval": "window.__spike.clickAt(30,300)"
+ },
+ {
+  "eval": "window.__spike.rclickAt(320,300)"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "shot": "k2-context-menu",
+  "desc": "desktop context menu (right button through the CommandInterface)"
+ },
+ {
+  "eval": "window.__spike.keyPress('R')"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "shot": "k3-display-properties",
+  "desc": "Display Properties"
+ },
+ {
+  "eval": "window.__spike.keyPress('CTRL+TAB')"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "eval": "window.__spike.keyPress('CTRL+TAB')"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "eval": "window.__spike.keyPress('CTRL+TAB')"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "shot": "k4-display-settings",
+  "desc": "Display Properties \u25b8 Settings: the colour palette line"
+ },
+ {
+  "mem": true
+ }
+]

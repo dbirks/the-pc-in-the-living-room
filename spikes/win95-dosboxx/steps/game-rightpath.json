@@ -1,0 +1,49 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 240000
+ },
+ {
+  "eval": "window.__spike.deskMs"
+ },
+ {
+  "eval": "window.__spike.keyPress('R',true,true)"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "shot": "r0-run",
+  "desc": "Run dialog open"
+ },
+ {
+  "eval": "window.__spike.typeText('d:\\\\dkcode\\\\mahb.exe')"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "window.__spike.keyPress('ENTER')"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "shot": "r1-after-enter",
+  "desc": "immediately after OK on d:\\dkcode\\mahb.exe"
+ },
+ {
+  "wait": 25000
+ },
+ {
+  "shot": "r2-after-30s",
+  "desc": "30 s later: the game's window if the disc were reachable"
+ },
+ {
+  "mem": true
+ }
+]

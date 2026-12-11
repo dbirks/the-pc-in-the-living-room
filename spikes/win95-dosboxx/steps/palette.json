@@ -1,0 +1,63 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "eval": "window.__spike.rclickAt(320,300)"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "window.__spike.keyPress('R')"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "window.__spike.clickAt(314,35)",
+  "desc": "the Settings tab"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "shot": "q1-settings",
+  "desc": "Display Properties \u25b8 Settings: the colour palette this guest boots with"
+ },
+ {
+  "eval": "window.__spike.clickAt(452,260)",
+  "desc": "open the Color palette dropdown"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "shot": "q2-palette-open",
+  "desc": "the palette dropdown: every mode the S3 driver offers"
+ },
+ {
+  "eval": "window.__spike.keyPress('ESC')"
+ },
+ {
+  "eval": "window.__spike.keyPress('ESC')"
+ },
+ {
+  "eval": "window.__spike.deskMs"
+ },
+ {
+  "mem": true
+ },
+ {
+  "logs": true
+ }
+]

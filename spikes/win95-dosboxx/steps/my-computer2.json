@@ -1,0 +1,47 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "watch": true,
+  "every": 1000
+ },
+ {
+  "untilDesk": true,
+  "timeout": 300000
+ },
+ {
+  "shot": "c0-desktop",
+  "desc": "Win95 desktop, CD mounted `-t iso -ide 2m`"
+ },
+ {
+  "eval": "window.__spike.clickAt(30,24,true)"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "c1-my-computer",
+  "desc": "My Computer, opened by a measured double-click"
+ },
+ {
+  "eval": "window.__spike.keyPress('ALT+D')"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "eval": "window.__spike.keyPress('L')"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "shot": "c2-my-computer-details",
+  "desc": "My Computer in Details view: the drive list"
+ },
+ {
+  "mem": true
+ }
+]

@@ -1,0 +1,13 @@
+[
+ {
+  "untilReady": true,
+  "timeout": 420000
+ },
+ {
+  "wait": 22000
+ },
+ {
+  "shot": "z0-probe",
+  "desc": "mount/IDE state"
+ }
+]
