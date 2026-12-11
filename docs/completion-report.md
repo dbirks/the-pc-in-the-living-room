@@ -128,6 +128,30 @@ use it did not start: the worker model's server answered 502 to every request on
 run `D:\DKCODE\MAHB.EXE`, install QuickTime if asked, reach the title, then wire a no-save Win95 recipe. The Win95 base
 image (Archive.org `win95_in_dosbox`) has no stated licence — a parent decision before it goes into the app.
 
+### Re-sweep on 2026-12-11 (build `8b3a49c`, after Try it, the sticky detail and the crash restart)
+
+Run by hand with `pnpx @playwright/cli` against the production build served by `server/serve.mjs`; shots in
+`docs/screenshots/walk/final-1211/`. Word Rescue, Cosmo, Putt-Putt, Solar System and Ocean were installed through the
+Shortlist in this run.
+
+- **Walk:** all nine grown-up screens at 1366×900, 1024×768 and 600 px (27 shots, each looked at on contact sheets
+  beside the 2026-12-09 set). Layout unchanged from the comparison above; the Archive.org tab now carries the
+  Try it reasons ("Open to see why", "Tested here") and keeps its detail panel beside the list.
+- **Shelf default:** each install ended on "Ready! … is on the kids' shelf", and the Library switch is on.
+- **Link paste:** a `/details/` and a `/download/` link both open "The Elf's Christmas Adventure — DOS, try it".
+- **Storage ⓘ bubble:** opens with a click and with Enter; Escape closes it and returns focus to ⓘ; an outside click
+  closes it. "Protect the games" answers "Protected."
+- **Lock now:** goes to the shelf; a typed `/admin/library` lands on `/admin/login`.
+- **Two-tab install:** tab B (unlocked in its own tab, since the unlock is per tab) showed Ocean "Installing ·
+  Downloading 13 %" in its tray and made **0** download requests while tab A ran 10 → 18 → … → 95 → 100 %.
+  In that in-memory test profile the install then failed at the end with the browser's quota error at 703 MB used.
+  The same install in an on-disk profile finished ("Ready!", ~300 s), so that failure was the test profile's
+  in-memory storage. The new CRC check only reads.
+- **Kids' screens:** shelf → tap Ocean → loading → Microsoft Kids Setup on screen → Home → "Stop playing?" →
+  Back to my games → shelf (`k1`–`k5`).
+- Typecheck, lint, 661 unit tests and the full Playwright suite (12 passed, one run) were green on `a761500`, the
+  last app change.
+
 ### Handoff checks and the walk
 
 These were run by hand with `pnpx @playwright/cli` against the production build:
