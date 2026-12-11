@@ -166,6 +166,14 @@ Shortlist in this run.
   R1); 8 "On the kids' shelf" switch (`01-library`); 9 installs land on the shelf (R0); 10 the bar only climbed
   across the two-tab run (10 → 18 → … → 95 → 100 %, never back); 11 Solar System zoom — ADR 0027, not re-measured
   today; 12 two-step setup with the four points (run at the start of this sweep); 13 flat buttons on every screen.
+- **Solar System zoom, re-measured:** first launch unzoomed (by design, Kids Setup runs then); second launch
+  zoomed by default — `data-zoom="on"`, `scale(1.93548)` at origin 51.6 % / 48.3 %, the ADR 0027 rectangle.
+  **Bug found:** the first session was left before Kids Setup was finished, so Kids Setup ran again on the second
+  launch, now zoomed onto the classroom rectangle — its Next/Quit/Help buttons are outside the crop, so a child
+  cannot get past it (`k6-solar-zoomed-1366.png`). Workaround: finish Kids Setup on the first launch, or turn the
+  zoom off for that game. Fix needed: switch the zoom on only once the game has reached its classroom (a signal
+  from the picture, or from Kids Setup's own write to C:), not merely after one earlier launch.
+- **Targets beside today's shots:** `compare-targets-01-07-04.png` (Library, Storage with the bubble, Shortlist).
 - **After Dark Games 1998** stays left out (C1, blocker in `research/compatibility/after-dark-games-1998.json`: no
   Win9x runtime in the app). ADR 0032 is the route that would change that.
 
@@ -240,6 +248,7 @@ re-walked: shelf, get ready, playing, mashing, Home, "Stop playing?", and back t
 ### Still open
 
 - The zoomed Solar System hotspot click is proven by geometry only.
+- The Solar System zoom crops Kids Setup's buttons if the first session ended before Kids Setup finished.
 - The Win 3.1 "game quit itself" path is wired but not measured.
 - A session the app is painting is polled four times a second, not pushed, so it is slightly less smooth until
   js-dos' own painter returns.
