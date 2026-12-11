@@ -1,0 +1,547 @@
+/**
+ * fat16 tests — an ISO 9660 disc, carried into a FAT16 hard-disk image, read back.
+ *
+ * The claim under test is the one the Windows 95 runtime depends on: a disc that
+ * `listIso` can walk comes out of `fat16DiskChunks` as an MBR + FAT16 volume whose
+ * files carry the same names, the same sizes and the same bytes, at the geometry
+ * the emulator is told about. `spikes/win95-hdd/checkfat.py` (an independent Python
+ * reader) reaches the same verdict on a real 624 MB disc; what is checked here is
+ * the port, so the assertions are byte offsets from the specification rather than
+ * whatever this file's own writer happened to emit.
+ *
+ * The image is never smaller than 306 cylinders — the BIOS legacy geometry below
+ * which DOS 6.x refuses to boot — so even a test disc of a few hundred kilobytes
+ * makes a ~158 MB volume. That is why the fixture image is built once and shared,
+ * why the long-name case overlays the root directory instead of building a second
+ * image, and why the rebuild check compares hashes rather than two arrays.
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { bytesSource, writeIso9660, type ByteSource, type IsoFileInput } from '../../src/runtime/iso9660';
+import {
+  fat16DiskChunks,
+  fat16FreeClusters,
+  fat16ReadDir,
+  fat16ReadFile,
+  fat16Volume,
+  listIso,
+  openIsoFile,
+  planFat16Disk,
+  type BytePatch,
+  type Fat16DiskInput,
+} from '../../src/runtime/fat16';
+
+const CLUSTER = 32 * 1024; // 64 sectors: the geometry the spike boots with
+const BPS = 512;
+const START_LBA = 63;
+const RES = 32;
+const ROOT_BYTES = 512 * 32;
+const CYLINDER_BYTES = 16 * 63 * BPS;
+const BOOT_AT = START_LBA * BPS;
+
+// ---------------------------------------------------------------------------
+// the fixture: a small disc, its image, and the streams between them
+// ---------------------------------------------------------------------------
+
+/** Deterministic pseudo-random bytes: the fixture content must not change per run. */
+function randomBytes(length: number, seed: number): Uint8Array {
+  let state = seed >>> 0;
+  const out = new Uint8Array(length);
+  for (let i = 0; i < length; i += 1) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    out[i] = state >>> 24;
+  }
+  return out;
+}
+
+const text = (value: string): Uint8Array => new TextEncoder().encode(value);
+const asText = (value: Uint8Array): string => new TextDecoder().decode(value);
+
+/** Every name is already 8.3, which is what the disc this runs on looks like. */
+const CONTENT: Record<string, Uint8Array> = {
+  'AAA/BBB/CCC/DEEP.TXT': text('deep file for the patch test'),
+  'AAA/BBB/MID.LOG': randomBytes(100, 7),
+  'CLUSTER.BIN': randomBytes(CLUSTER, 11), // exactly one cluster
+  'OVER1.BIN': randomBytes(CLUSTER + 1, 13), // one cluster, and one byte over it
+  'RND300K.BIN': randomBytes(300 * 1024, 17), // a file that spans ten clusters
+  'ZERO.DAT': new Uint8Array(0), // and one that takes no cluster at all
+};
+
+/** What the app adds itself, which is how `PROGRA~1` gets into a FAT name. */
+const EXTRA: Record<string, Uint8Array> = {
+  'LRPC/RUN.REG': text('[Running]\r\nShell=Explorer.exe\r\n'),
+  'PROGRA~1/X': text('a long name goes here'),
+};
+
+const PATCH: BytePatch = {
+  path: 'AAA/BBB/CCC/DEEP.TXT',
+  offset: 0,
+  expect: '64656570', // 'deep'
+  replace: '44454550', // 'DEEP'
+};
+const PATCHED = 'DEEP';
+
+function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function concat(parts: readonly Uint8Array[], total: number): Uint8Array {
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
+async function collect(chunks: AsyncIterable<Uint8Array>): Promise<Uint8Array> {
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for await (const chunk of chunks) {
+    if (chunk.length === 0) continue;
+    parts.push(chunk);
+    total += chunk.length;
+  }
+  return concat(parts, total);
+}
+
+/** The image's identity without holding the image: length plus FNV-1a. */
+async function fingerprint(chunks: AsyncIterable<Uint8Array>): Promise<string> {
+  let hash = 0x811c_9dc5;
+  let bytes = 0;
+  let blocks = 0;
+  for await (const chunk of chunks) {
+    bytes += chunk.length;
+    blocks += 1;
+    for (let i = 0; i < chunk.length; i += 1) {
+      hash ^= chunk[i];
+      hash = Math.imul(hash, 0x0100_0193) >>> 0;
+    }
+  }
+  return `${bytes} bytes, ${blocks} chunks, ${hash.toString(16)}`;
+}
+
+/** A byte source that substitutes whole ranges of another one. */
+function overlayed(base: ByteSource, ...overlays: { offset: number; bytes: Uint8Array }[]): ByteSource {
+  return {
+    size: base.size,
+    async read(offset, length) {
+      let got = await base.read(offset, length);
+      for (const one of overlays) {
+        const from = Math.max(offset, one.offset);
+        const to = Math.min(offset + got.length, one.offset + one.bytes.length);
+        if (to <= from) continue;
+        const out = new Uint8Array(got.length);
+        out.set(got);
+        out.set(one.bytes.subarray(from - one.offset, to - one.offset), from - offset);
+        got = out;
+      }
+      return got;
+    },
+  };
+}
+
+interface Fixture {
+  iso: Uint8Array;
+  image: Uint8Array;
+  disc: Awaited<ReturnType<typeof listIso>>;
+  input: Fat16DiskInput;
+}
+
+async function buildFixture(): Promise<Fixture> {
+  const files: IsoFileInput[] = Object.entries(CONTENT).map(([path, bytes]) => ({
+    path,
+    size: bytes.length,
+    open: async function* () {
+      for (let at = 0; at < bytes.length; at += 4096) yield bytes.subarray(at, at + 4096);
+    },
+  }));
+  const chunks: Uint8Array[] = [];
+  const written = await writeIso9660({ volumeId: 'DKTEST', files }, (chunk) => {
+    chunks.push(chunk);
+  });
+  const iso = concat(chunks, written.bytes);
+  const disc = await listIso(bytesSource(iso));
+  const input: Fat16DiskInput = {
+    label: 'DKMMMAHB',
+    entries: disc.entries,
+    open: (entry) => openIsoFile(bytesSource(iso), entry),
+    patches: [PATCH],
+    extraFiles: Object.entries(EXTRA).map(([path, bytes]) => ({ path, bytes })),
+  };
+  return { iso, image: await collect(fat16DiskChunks(input)), disc, input };
+}
+
+let fixture: Fixture;
+beforeAll(async () => {
+  fixture = await buildFixture();
+}, 180_000);
+
+const u16 = (bytes: Uint8Array, at: number): number =>
+  new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint16(at, true);
+const u32 = (bytes: Uint8Array, at: number): number =>
+  new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(at, true);
+const field = (bytes: Uint8Array, from: number, to: number): string =>
+  String.fromCharCode(...bytes.subarray(from, to));
+const boot = (): Uint8Array => fixture.image.subarray(BOOT_AT, BOOT_AT + BPS);
+const fatSectors = (): number => u16(boot(), 22);
+const rootAt = (): number => BOOT_AT + RES * BPS + 2 * fatSectors() * BPS;
+/** The data area starts after the fixed root directory; the root owns cluster 2. */
+const dataAt = (): number => rootAt() + ROOT_BYTES;
+const firstDirAt = (): number => dataAt() + CLUSTER;
+
+/** The clusters mkfat.py's allocator hands out for this fixture: one per directory
+ *  (the root's own allocation included), ceil(size/cluster) per non-empty file. */
+function usedClusters(): number {
+  const extraDirs = new Set(Object.keys(EXTRA).map((path) => path.split('/')[0]));
+  const dirClusters = fixture.disc.entries.filter((entry) => entry.dir).length + extraDirs.size + 1;
+  const fileClusters = Object.values(CONTENT)
+    .concat(Object.values(EXTRA))
+    .reduce((sum, bytes) => sum + Math.ceil(bytes.length / CLUSTER), 0);
+  return dirClusters + fileClusters;
+}
+
+// ---------------------------------------------------------------------------
+// 1. the disc, the image, and the same files on both sides
+// ---------------------------------------------------------------------------
+
+describe('listIso', () => {
+  it('reads the volume label and every file and directory, at the sizes the ISO carries', () => {
+    expect(fixture.disc.volumeId).toBe('DKTEST');
+    const byPath = new Map(fixture.disc.entries.map((entry) => [entry.path, entry]));
+    expect([...byPath.keys()].sort()).toEqual([
+      'AAA',
+      'AAA/BBB',
+      'AAA/BBB/CCC',
+      'AAA/BBB/CCC/DEEP.TXT',
+      'AAA/BBB/MID.LOG',
+      'CLUSTER.BIN',
+      'OVER1.BIN',
+      'RND300K.BIN',
+      'ZERO.DAT',
+    ]);
+    for (const [path, bytes] of Object.entries(CONTENT)) {
+      expect(byPath.get(path)?.dir, `${path} is a file`).toBe(false);
+      expect(byPath.get(path)?.size, `${path} size`).toBe(bytes.length);
+    }
+    for (const path of ['AAA', 'AAA/BBB', 'AAA/BBB/CCC']) {
+      expect(byPath.get(path)?.dir, `${path} is a directory`).toBe(true);
+    }
+  });
+
+  it('streams a file back exactly as the ISO holds it, in blocks of at most 64 KiB', async () => {
+    for (const [path, bytes] of Object.entries(CONTENT)) {
+      const entry = fixture.disc.entries.find((one) => one.path === path)!;
+      const parts: Uint8Array[] = [];
+      for await (const chunk of openIsoFile(bytesSource(fixture.iso), entry)) {
+        expect(chunk.length, `${path} block size`).toBeLessThanOrEqual(64 * 1024);
+        parts.push(chunk);
+      }
+      expect(equalBytes(concat(parts, bytes.length), bytes), `${path} bytes`).toBe(true);
+    }
+  });
+});
+
+describe('fat16DiskChunks', () => {
+  it('writes an MBR whose one bootable partition is FAT16 (0x06) at LBA 63', () => {
+    const mbr = fixture.image;
+    expect(mbr.length % CYLINDER_BYTES).toBe(0);
+    expect(mbr[510]).toBe(0x55);
+    expect(mbr[511]).toBe(0xaa);
+    expect(mbr[446]).toBe(0x80); // the boot indicator
+    expect(mbr[447]).toBe(1); // CHS of the start: head 1 …
+    expect(mbr[448]).toBe(1); // … sector 1 …
+    expect(mbr[449]).toBe(0); // … cylinder 0
+    expect(mbr[450]).toBe(0x06); // FAT16 >= 32 MB
+    expect(u32(mbr, 454)).toBe(START_LBA);
+    expect(u32(mbr, 458) + START_LBA).toBe(mbr.length / BPS); // ends on a cylinder boundary
+  });
+
+  it('writes the boot sector mkfat.py writes: 512 bytes a sector, 64 a cluster, FAT16, the label', () => {
+    expect(field(boot(), 0, 3)).toBe(String.fromCharCode(0xeb, 0x3c, 0x90));
+    expect(field(boot(), 3, 11)).toBe('MSWIN4.1');
+    expect(u16(boot(), 11)).toBe(BPS);
+    expect(boot()[13]).toBe(64);
+    expect(u16(boot(), 14)).toBe(RES);
+    expect(boot()[16]).toBe(2);
+    expect(u16(boot(), 17)).toBe(512);
+    expect(boot()[21]).toBe(0xf8); // fixed media
+    expect(u16(boot(), 24)).toBe(63);
+    expect(u16(boot(), 26)).toBe(16);
+    expect(u32(boot(), 28)).toBe(START_LBA); // hidden sectors
+    expect(u32(boot(), 32)).toBe(fixture.image.length / BPS - START_LBA);
+    expect(boot()[36]).toBe(0x80);
+    expect(boot()[38]).toBe(0x29);
+    expect(field(boot(), 43, 54)).toBe('DKMMMAHB   ');
+    expect(field(boot(), 54, 62)).toBe('FAT16   ');
+    expect(boot()[510]).toBe(0x55);
+    expect(boot()[511]).toBe(0xaa);
+  });
+
+  it('writes two identical FATs, and a root directory whose first entry is the label', () => {
+    const fat = fixture.image.subarray(BOOT_AT + RES * BPS, BOOT_AT + RES * BPS + fatSectors() * BPS);
+    const second = fixture.image.subarray(fat.byteOffset + fatSectors() * BPS, fat.byteOffset + 2 * fatSectors() * BPS);
+    expect(equalBytes(fat, second)).toBe(true);
+    expect(u16(fat, 0)).toBe(0xfff8); // the media byte, mirrored into the first FAT entry
+    expect(u16(fat, 2)).not.toBe(0); // cluster 2 is allocated: the root's own
+    const root = fixture.image.subarray(rootAt(), rootAt() + ROOT_BYTES);
+    expect(root[11]).toBe(0x08);
+    expect(field(root, 0, 11)).toBe('DKMMMAHB   ');
+    expect(u16(root, 26)).toBe(0);
+    expect(root[32 + 11]).toBe(0x10); // the first child, sorted, is the directory AAA
+    expect(field(root, 32, 43)).toBe('AAA        ');
+    expect(u16(root, 32 + 26)).toBe(3); // and it starts where the root's cluster left off
+  });
+
+  it('pads the . and .. records with spaces, the way DOS reads a directory', () => {
+    const body = fixture.image.subarray(firstDirAt(), firstDirAt() + 96);
+    expect(field(body, 0, 11)).toBe('.          '); // '.' plus ten spaces, never NULs
+    expect(body[11]).toBe(0x10);
+    expect(u16(body, 26)).toBe(3);
+    expect(field(body, 32, 43)).toBe('..         ');
+    expect(body[43]).toBe(0x10);
+    expect(u16(body, 26 + 32)).toBe(2); // .. names the root's own cluster
+    expect(u32(body, 28)).toBe(0);
+    expect(field(body, 72, 75)).toBe('   '); // a child's empty extension is spaces too
+  });
+
+  it('lists and reads back every file with the same size and the same bytes', async () => {
+    const source = bytesSource(fixture.image);
+    const root = await fat16ReadDir(source, '');
+    expect(root.map((entry) => entry.name).sort()).toEqual([
+      'AAA',
+      'CLUSTER.BIN',
+      'LRPC',
+      'OVER1.BIN',
+      'PROGRA~1',
+      'RND300K.BIN',
+      'ZERO.DAT',
+    ]);
+    expect(root.find((entry) => entry.name === 'ZERO.DAT')).toEqual({
+      name: 'ZERO.DAT',
+      shortName: 'ZERO.DAT',
+      size: 0,
+      dir: false,
+    });
+
+    expect((await fat16ReadDir(source, 'aaa')).map((entry) => entry.name)).toEqual(['BBB']);
+    expect((await fat16ReadDir(source, 'AAA/BBB')).map((entry) => entry.name).sort()).toEqual(['CCC', 'MID.LOG']);
+    expect((await fat16ReadDir(source, 'AAA/BBB/CCC')).map((entry) => entry.name)).toEqual(['DEEP.TXT']);
+    await expect(fat16ReadDir(source, 'NOPE')).rejects.toThrow('fat16: not found: NOPE');
+    await expect(fat16ReadDir(source, 'ZERO.DAT')).rejects.toThrow('fat16: not a directory: ZERO.DAT');
+
+    for (const [path, bytes] of Object.entries(CONTENT)) {
+      const want = path === PATCH.path
+        ? concat([text(PATCHED), bytes.subarray(PATCH.expect.length / 2)], bytes.length)
+        : bytes;
+      expect(await fat16ReadFile(source, path), `${path} is there`).not.toBeNull();
+      const got = (await fat16ReadFile(source, path)) ?? new Uint8Array();
+      expect(got.length, `${path} size`).toBe(want.length);
+      expect(equalBytes(got, want), `${path} bytes`).toBe(true);
+    }
+    for (const [path, bytes] of Object.entries(EXTRA)) {
+      expect(equalBytes((await fat16ReadFile(source, path)) ?? new Uint8Array(), bytes), `${path} bytes`).toBe(true);
+    }
+    expect(await fat16ReadFile(source, 'NOPE.FILE')).toBeNull();
+    expect(await fat16ReadFile(source, 'AAA')).toBeNull(); // a directory is not a file
+    expect(await fat16ReadFile(source, 'AAA/BBB/CCC')).toBeNull();
+
+    const volume = await fat16Volume(source);
+    expect(volume.bytesPerSector).toBe(BPS);
+    expect(volume.sectorsPerCluster).toBe(64);
+    expect(volume.fileSystemId).toBe('FAT16   ');
+    expect(volume.partitionType).toBe(0x06);
+    expect(volume.clusters).toBeGreaterThan(4085); // enough clusters to be FAT16, not FAT12
+    expect(volume.clusters).toBeLessThan(65524);
+    expect(await fat16FreeClusters(source)).toBe(volume.clusters - usedClusters());
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 2. byte patches
+// ---------------------------------------------------------------------------
+
+describe('patches', () => {
+  it('applies a patch while the file streams, so the reader sees the new bytes', async () => {
+    const got = (await fat16ReadFile(bytesSource(fixture.image), PATCH.path)) ?? new Uint8Array();
+    expect(asText(got.subarray(0, PATCHED.length))).toBe(PATCHED);
+    expect(asText(got.subarray(PATCHED.length))).toBe(' file for the patch test');
+  });
+
+  it('refuses to build when the bytes there are not the bytes it expected', async () => {
+    const input: Fat16DiskInput = { ...fixture.input, patches: [{ ...PATCH, expect: 'ffffffff' }] };
+    await expect(collect(fat16DiskChunks(input))).rejects.toThrow(`patch mismatch: ${PATCH.path}@${PATCH.offset}`);
+  });
+
+  it('refuses a patch that does not fit inside the file it names', async () => {
+    const input: Fat16DiskInput = {
+      ...fixture.input,
+      patches: [{ path: 'ZERO.DAT', offset: 0, expect: '00', replace: '01' }],
+    };
+    await expect(collect(fat16DiskChunks(input))).rejects.toThrow('patch mismatch: ZERO.DAT@0');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 3. extra files
+// ---------------------------------------------------------------------------
+
+describe('extraFiles', () => {
+  it('lands at its path, with the directory above it created on the way', async () => {
+    const source = bytesSource(fixture.image);
+    expect((await fat16ReadDir(source, 'LRPC')).map((entry) => entry.name)).toEqual(['RUN.REG']);
+    expect((await fat16ReadDir(source, 'lrpc')).length).toBe(1);
+    expect(await fat16ReadDir(source, 'PROGRA~1')).toMatchObject([
+      { name: 'X', shortName: 'X', size: EXTRA['PROGRA~1/X'].length, dir: false },
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 4. VFAT long names, on the reader's side
+// ---------------------------------------------------------------------------
+
+/** The VFAT long-name records for one name, in the order they precede the 8.3 entry. */
+function longNameEntries(long: string, short: string): Uint8Array {
+  const chars = Array.from(long, (char) => char.charCodeAt(0));
+  const records = Math.ceil(chars.length / 13);
+  const checksum = Array.from(short, (char) => char.charCodeAt(0)).reduce(
+    (sum, byte) => ((((sum & 1) << 15) | (sum >>> 1)) + byte) & 0xff,
+    0,
+  );
+  const out = new Uint8Array(records * 32);
+  for (let record = 0; record < records; record += 1) {
+    const at = record * 32;
+    out[at] = (record === 0 ? 0x40 : 0) | (records - record); // 0x40 marks the first of the set
+    out[at + 11] = 0x0f; // the long-name attribute
+    out[at + 12] = 0x00; // reserved
+    out[at + 13] = checksum;
+    for (const [slot, base] of [[1, 0], [14, 5], [28, 11]] as const) {
+      for (let i = 0; i < (slot === 1 ? 5 : slot === 14 ? 6 : 2); i += 1) {
+        const used = record * 13 + base + i;
+        const code = used < chars.length ? chars[used] : used === chars.length ? 0x0000 : 0xffff;
+        out[at + slot + i * 2] = code & 0xff;
+        out[at + slot + i * 2 + 1] = code >> 8;
+      }
+    }
+  }
+  return out;
+}
+
+/** The root directory of the fixture image, with long-name records pasted in. */
+function withLongNames(pairs: { short: string; long: string }[]): { offset: number; bytes: Uint8Array } {
+  const root = new Uint8Array(fixture.image.subarray(rootAt(), rootAt() + ROOT_BYTES));
+  for (const pair of pairs) {
+    let slot = 32; // the volume label owns the first record
+    while (slot < root.length && field(root, slot, slot + 11) !== pair.short.padEnd(11, ' ')) slot += 32;
+    expect(slot, `${pair.short} is in the root directory`).toBeLessThan(ROOT_BYTES);
+    let end = slot;
+    while (end < root.length && root[end] !== 0) end += 32;
+    const records = longNameEntries(pair.long, pair.short);
+    root.copyWithin(slot + records.length, slot, end); // make room in front of the 8.3 entry
+    root.set(records, slot);
+  }
+  return { offset: rootAt(), bytes: root };
+}
+
+describe('long names', () => {
+  it('reads a VFAT name and its 8.3 twin as one entry, either way up', async () => {
+    // The writer made the short names from the paths 'PROGRA~1' and 'LRPC'; the
+    // long-name records in front of them are pasted into a copy of the root
+    // directory by hand, because this writer never emits any. 'Program Files'
+    // fits one record, 'Little Games Runtimes' needs two.
+    const source = overlayed(
+      bytesSource(fixture.image),
+      // One paste call: both sets of records go into the same copy of the region.
+      withLongNames([{ short: 'PROGRA~1', long: 'Program Files' }, { short: 'LRPC', long: 'Little Games Runtimes' }]),
+    );
+    const listing = await fat16ReadDir(source, '');
+    expect(listing.find((entry) => entry.shortName === 'PROGRA~1')).toMatchObject({
+      name: 'Program Files',
+      shortName: 'PROGRA~1',
+      dir: true,
+    });
+    expect(listing.find((entry) => entry.shortName === 'LRPC')).toMatchObject({
+      name: 'Little Games Runtimes',
+      shortName: 'LRPC',
+      dir: true,
+    });
+    expect(listing.map((entry) => entry.name).sort()).toEqual([
+      'AAA',
+      'CLUSTER.BIN',
+      'Little Games Runtimes',
+      'OVER1.BIN',
+      'Program Files',
+      'RND300K.BIN',
+      'ZERO.DAT',
+    ]);
+    for (const path of ['PROGRAM FILES/X', 'Progra~1/x', 'program files/X', 'PROGRA~1/X']) {
+      expect(asText((await fat16ReadFile(source, path)) ?? new Uint8Array()), path).toBe(asText(EXTRA['PROGRA~1/X']));
+    }
+    expect(asText((await fat16ReadFile(source, 'Little Games Runtimes/RUN.REG')) ?? new Uint8Array()))
+      .toBe(asText(EXTRA['LRPC/RUN.REG']));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 5. the plan
+// ---------------------------------------------------------------------------
+
+describe('planFat16Disk', () => {
+  it('sizes the image to the whole number of bytes the writer then produces', async () => {
+    const plan = planFat16Disk(fixture.input);
+    expect(plan.sectorsPerCluster).toBe(64);
+    expect(plan.totalBytes).toBe(fixture.image.length);
+    expect(plan.cylinders * CYLINDER_BYTES).toBe(plan.totalBytes);
+    expect(Number.isInteger(plan.cylinders)).toBe(true);
+    expect(plan.cylinders).toBeGreaterThanOrEqual(306);
+
+    let streamed = 0;
+    let blocks = 0;
+    for await (const chunk of fat16DiskChunks(fixture.input, plan)) {
+      streamed += chunk.length;
+      blocks += 1;
+    }
+    expect(streamed).toBe(plan.totalBytes);
+    expect(blocks).toBeLessThan(700); // sparse free space comes out in runs, not in sectors
+  });
+
+  it('has room for every cluster it allocates, and says so when it has not', async () => {
+    const plan = planFat16Disk(fixture.input);
+    expect(plan.clusters).toBeGreaterThan(usedClusters());
+    expect(plan.clusters).toBeLessThanOrEqual(65534);
+
+    const huge: Fat16DiskInput = {
+      label: 'HUGE',
+      entries: [{ path: 'HUGE.BIN', size: 65_000 * CLUSTER, extents: [], dir: false }],
+      open: async function* () {
+        /* never read: the build stops before the data */
+      },
+    };
+    const big = planFat16Disk(huge);
+    expect(big.clusters).toBeGreaterThan(65534);
+    await expect(fat16DiskChunks(huge, big).next()).rejects.toThrow('too many clusters for FAT16');
+    await expect(fat16DiskChunks(huge, { ...big, cylinders: 400, totalBytes: 400 * CYLINDER_BYTES }).next())
+      .rejects.toThrow('image too small');
+  });
+
+  it('rejects a name it cannot write, and a source that is not an ISO', async () => {
+    const long: Fat16DiskInput = {
+      label: 'LBL',
+      entries: [{ path: 'SOMEFILEWITHALONGNAME.TXT', size: 1, extents: [], dir: false }],
+      open: async function* () {
+        yield new Uint8Array(1);
+      },
+    };
+    await expect(collect(fat16DiskChunks(long))).rejects.toThrow('name does not fit 8.3');
+    await expect(listIso(bytesSource(new Uint8Array(4096)))).rejects.toThrow('not an ISO 9660 image');
+  });
+
+  it('writes the same image twice, so a rebuild is byte for byte the old one', async () => {
+    const first = await fingerprint(fat16DiskChunks(fixture.input));
+    const second = await fingerprint(fat16DiskChunks(fixture.input));
+    expect(second).toBe(first);
+  });
+});
