@@ -91,7 +91,7 @@ describe('hitBadge (the row badge must agree with the detail panel)', () => {
   it('treats a missing access-restricted-item field as unknown, not as free', () => {
     // `undefined` is the index not answering; the wording still must not promise.
     expect(hitBadge(hit()).label).toBe('Might install');
-    expect(hitBadge(hit({ emulator: undefined })).label).toBe("Can't install yet");
+    expect(hitBadge(hit({ emulator: undefined })).label).toBe('Open to see why');
     expect(hitBadge(hit({ emulator: 'ruffle-swf' })).className).toContain(SAND);
   });
 });

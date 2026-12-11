@@ -17,6 +17,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
 import { recipes } from '../catalog/recipes';
 import { recipeFromArchiveItem } from '../catalog/fromArchive';
+import { classifyHit, classifyItem, KIND_TEXT, type ItemClass, type ItemKind } from '../catalog/classify';
+import { peekCandidateFile, peekItem, relayRangeReader, type ItemPeek } from '../catalog/peek';
+import { TryItPanel } from './TryItPanel';
 import type { Recipe } from '../catalog/types';
 import {
   getItemMetadata,
@@ -354,7 +357,11 @@ export function hitBadge(hit: ArchiveSearchHit): { label: string; className: str
     // (withdrawn items answer with an empty manifest) or that we can reach them.
     return { label: 'Might install', className: BADGE_BLUE };
   }
-  return { label: "Can't install yet", className: BADGE_SAND };
+  // The index rarely says enough to promise anything, so the badge points at the panel
+  // that does say why (docs/adr/0031-try-any-item.md).
+  const early = classifyHit(hit);
+  const tone = early.tone === 'green' ? BADGE_GREEN : early.tone === 'blue' ? BADGE_BLUE : BADGE_SAND;
+  return { label: early.label, className: tone };
 }
 
 /** Best guess at a platform for a search row, from the item's own naming habits. */
@@ -388,6 +395,30 @@ interface Detail {
   creator?: string;
   publisher?: string;
   year?: string;
+  /** What this item is and how we know (docs/adr/0031-try-any-item.md). */
+  klass: ItemClass;
+  /** The disc/archive peek behind that verdict, when one was possible. */
+  peek: ItemPeek | null;
+}
+
+/**
+ * Classify an item, peeking into its biggest file only when the metadata alone cannot decide
+ * it. A curated recipe or an explicit Archive hint needs no peek; an item that says nothing
+ * gets one, because the executable format is the only cheap physical evidence there is.
+ */
+async function classifyArchiveItem(
+  identifier: string,
+  meta: ArchiveItemMetadata,
+  curated: Recipe | null,
+  hit: ArchiveSearchHit | null,
+): Promise<{ klass: ItemClass; peek: ItemPeek | null }> {
+  const first = classifyItem({ identifier, meta, curated, hit });
+  if (first.kind !== 'unknown' || curated !== null) return { klass: first, peek: null };
+  const file = peekCandidateFile(meta.files);
+  if (file === null) return { klass: first, peek: null };
+  // A failed peek is an answer too: the classifier then says it could not read the file.
+  const peek = await peekItem(file.name, relayRangeReader(identifier, file)).catch(() => null);
+  return { klass: classifyItem({ identifier, meta, curated, hit, peek }), peek };
 }
 
 export default function AddGames() {
@@ -584,11 +615,17 @@ export default function AddGames() {
     try {
       const meta = await getItemMetadata(identifier);
       const curated = curatedRecipeFor(identifier) ?? null;
-      const recipe = curated ?? (await recipeFromArchiveItem(identifier, meta));
       const rawTitle = meta.metadata.title ?? seed?.title ?? identifier;
       const metaYear = yearFromMeta(meta) ?? seed?.year;
       const creator = seed?.creator ?? metaString(meta, 'creator');
       const publisher = metaString(meta, 'publisher');
+      const { klass, peek } = await classifyArchiveItem(identifier, meta, curated, seed ?? null);
+      // A Windows 3.1 item's own Emularity hint starts `d:\runapp …`, a batch that lives in
+      // Archive's guest and not in ours — installing that recipe is the black canvas recorded at
+      // the top of fromArchive.ts. Those items get the form instead, which builds the shape this
+      // app has actually booted (ADR 0020), and nothing else.
+      const recipe =
+        curated ?? (klass.kind === 'try-win31-cd' ? null : await recipeFromArchiveItem(identifier, meta));
       setDetail({
         identifier,
         title: typeof rawTitle === 'string' ? rawTitle : identifier,
@@ -598,6 +635,8 @@ export default function AddGames() {
         creator,
         publisher,
         year: metaYear,
+        klass,
+        peek,
       });
     } catch {
       setDetailError(NETWORK_ERROR);
@@ -684,11 +723,33 @@ export default function AddGames() {
       const runtime = detail.recipe.runtime === 'scummvm' ? 'ScummVM' : 'DOSBox';
       return `${platformLabel(detail.recipe.platform)} in ${runtime}`;
     }
+    // The classifier knows more than the two metadata fields did: it has read the disc.
+    if (detail.klass.kind === 'needs-win95') return 'Windows 95 or later (not supported here)';
+    if (detail.klass.kind === 'mac') return 'Macintosh';
+    if (detail.klass.kind === 'try-win31-cd') return 'Windows 3.1 in DOSBox-X';
+    if (detail.klass.kind === 'try-dos') return 'DOS in DOSBox';
     const platform = metaString(detail.meta, 'platform');
     const emulator = metaString(detail.meta, 'emulator');
     const words = metaLine(platform ?? null, emulator !== undefined ? `in ${emulator}` : null);
     return words === '' ? 'Not sure yet' : words;
   };
+
+  /** The dead ends keep the `add-not-ready` id the tests and the e2e spec look for. */
+  const DEAD_ENDS: ItemKind[] = ['needs-win95', 'mac', 'restricted', 'no-files', 'unknown'];
+
+/**
+ * The dead-end sentence, spelled out of the class label: "This one can't be installed
+ * automatically yet: needs Windows 95 or later." — the old flat line, with the because attached.
+ * The evidence list under it carries the rest.
+ */
+function deadEndLine(klass: ItemClass): string {
+  if (klass.kind === 'restricted') {
+    return "This item is access-restricted on Archive.org (stream only), so it can't be installed from here. Archive's own page may still play it in their player.";
+  }
+  if (klass.kind === 'no-files') return `${NOT_READY_LINE}: ${KIND_TEXT['no-files'].label.toLowerCase()}.`;
+  const short = klass.label.split(' \u2014 ')[0];
+  return `${NOT_READY_LINE}: ${short.charAt(0).toLowerCase()}${short.slice(1)}.`;
+}
 
   const renderDetail = (detail: Detail): ReactNode => {
     const publisher = detail.publisher ?? null;
@@ -696,6 +757,8 @@ export default function AddGames() {
     const description = rawDescription === '' ? '' : stripHtml(rawDescription, descriptionOpen ? 4000 : 260);
     const installable = detail.recipe !== null && !detail.meta.accessRestricted && !detail.meta.empty;
     const sizeText = detail.recipe === null ? '' : formatSize(totalRecipeSize(detail.recipe));
+    // "Tested here" always quotes the curated recipe's own summary, never the classifier's.
+    const tested = detail.curated ?? (detail.klass.kind === 'curated' ? detail.recipe : null);
     return (
       <aside
         className={`add__detail${panelPinned ? ' add__detail--pinned' : ''}`}
@@ -738,69 +801,86 @@ export default function AddGames() {
             </a>
           </dd>
         </dl>
-        {detail.meta.accessRestricted ? (
+        {detail.klass.kind === 'curated' && tested !== null ? (
+          <p className="add__status add__status--blue">{`✓ Tested here: ${soften(tested.compat.summary)}`}</p>
+        ) : DEAD_ENDS.includes(detail.klass.kind) ? (
           <p className="add__status add__status--sand" data-testid="add-not-ready">
-            This item is access-restricted on Archive.org, so it can&apos;t be installed from here. Archive&apos;s own
-            page may still play it in their player — the badge on its row said &quot;Can&apos;t download&quot; for the
-            same reason.
+            {deadEndLine(detail.klass)}
           </p>
-        ) : detail.meta.empty ? (
-          <p className="add__status add__status--sand" data-testid="add-not-ready">
-            {NOT_READY_LINE}: the item publishes no files.
-          </p>
-        ) : detail.curated !== null ? (
-          <p className="add__status add__status--blue">
-            {`✓ Tested here: ${soften(detail.curated.compat.summary)}`}
-          </p>
-        ) : installable ? (
-          <p className="add__status add__status--blue">Ready to install (Archive runs it in DOSBox)</p>
         ) : (
-          <p className="add__status add__status--sand" data-testid="add-not-ready">
-            {NOT_READY_LINE}.
+          <p className="add__status add__status--blue" data-testid={`add-class-${detail.identifier}`}>
+            {detail.klass.label}
           </p>
         )}
-        {installable ? (
-          <>
-            <div className="add__detail-actions">
-              <button
-                type="button"
-                className="add__cta"
-                data-testid={`add-install-${detail.identifier}`}
-                disabled={installingId !== null}
-                onClick={() => void install(detail.recipe as Recipe)}
-              >
-                {installingId === (detail.recipe as Recipe).id ? 'Starting…' : `Install · ${sizeText}`}
-              </button>
-              <button
-                type="button"
-                className="add__ghost"
-                aria-expanded={showFiles}
-                onClick={() => setShowFiles((open) => !open)}
-              >
-                {showFiles ? 'Hide files' : 'Show files'}
-              </button>
-            </div>
-            {showFiles ? (
-              <table className="add__filetable">
-                <thead>
-                  <tr>
-                    <th scope="col">File</th>
-                    <th scope="col">Size</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detail.meta.files.map((file) => (
-                    <tr key={file.name}>
-                      <td>{file.name}</td>
-                      <td>{formatSize(file.size)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : null}
-            <p className="add__shelf-note">{SHELF_NOTE}</p>
-          </>
+        {/* Every verdict says how it was reached — docs/adr/0031-try-any-item.md. */}
+        <ul className="add__why" data-testid="add-why">
+          {detail.klass.evidence.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        {/* Dead ends get their sentence too — it is the one that names the missing runtime. */}
+        {detail.klass.kind !== 'curated' && detail.klass.kind !== 'restricted' ? (
+          <p className="add__promise" data-testid="add-promise">
+            {detail.klass.promise}
+          </p>
         ) : null}
+        {installable && detail.curated === null ? (
+          <p className="add__hint" data-testid="add-hint-route">
+            Ready to install (Archive runs it in DOSBox)
+          </p>
+        ) : null}
+        <div className="add__detail-actions">
+          {installable ? (
+            <button
+              type="button"
+              className="add__cta"
+              data-testid={`add-install-${detail.identifier}`}
+              disabled={installingId !== null}
+              onClick={() => void install(detail.recipe as Recipe)}
+            >
+              {installingId === (detail.recipe as Recipe).id ? 'Starting…' : `Install · ${sizeText}`}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="add__ghost"
+            aria-expanded={showFiles}
+            onClick={() => setShowFiles((open) => !open)}
+          >
+            {showFiles ? 'Hide files' : 'Show files'}
+          </button>
+        </div>
+        {showFiles ? (
+          <table className="add__filetable">
+            <thead>
+              <tr>
+                <th scope="col">File</th>
+                <th scope="col">Size</th>
+              </tr>
+            </thead>
+            <tbody>
+              {detail.meta.files.map((file) => (
+                <tr key={file.name}>
+                  <td>{file.name}</td>
+                  <td>{formatSize(file.size)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+        {detail.klass.templates.length > 0 && !DEAD_ENDS.includes(detail.klass.kind) ? (
+          <TryItPanel
+            identifier={detail.identifier}
+            meta={detail.meta}
+            klass={detail.klass}
+            peek={detail.peek}
+            title={detail.title}
+            year={detail.year === undefined ? null : Number.isNaN(Number(detail.year)) ? null : Number(detail.year)}
+            busy={installingId !== null}
+            onInstall={(recipe) => void install(recipe)}
+          />
+        ) : null}
+        {installable ? <p className="add__shelf-note">{SHELF_NOTE}</p> : null}
       </aside>
     );
   };

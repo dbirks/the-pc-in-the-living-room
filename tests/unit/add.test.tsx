@@ -316,7 +316,9 @@ describe('AddGames / Search Archive.org', () => {
     // Screen 02: the facts are on the card, the file list sits behind “Show files”.
     expect(detail.textContent).toMatch(/Download/);
     expect(detail.textContent).toMatch(/1\.5 MB · 2 files/);
-    expect(detail.textContent).not.toMatch(/Richard_Scarrys_Busytown_1993\.zip/);
+    // The file *table* still sits behind "Show files"; the Try-it dropdown naming the same
+    // file is new and deliberate (docs/adr/0031-try-any-item.md: the parent picks the file).
+    expect(screen.queryByRole('table')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show files' }));
     expect(detail.textContent).toMatch(/Richard_Scarrys_Busytown_1993\.zip/);
     expect(detail.textContent).toMatch(/It goes on the kids' shelf as soon as it's installed\./);
@@ -336,9 +338,13 @@ describe('AddGames / Search Archive.org', () => {
     fireEvent.change(screen.getByTestId('add-search-input'), { target: { value: 'whatever' } });
     fireEvent.click(screen.getByTestId('add-search-submit'));
     fireEvent.click(await screen.findByTestId('add-search-result-msdos_Richard_Scarrys_Busytown_1993'));
-    expect((await screen.findByTestId('add-not-ready')).textContent).toMatch(
-      /can't be installed automatically yet/,
-    );
+    // An item with no hints is no longer a dead end: it says what it knows and offers a DOS
+    // try (docs/adr/0031-try-any-item.md). The reason line is the promise of this screen.
+    expect(screen.queryByTestId('add-not-ready')).toBeNull();
+    const detail = await screen.findByTestId('add-detail-msdos_Richard_Scarrys_Busytown_1993');
+    expect(detail.textContent).toMatch(/no hint/);
+    expect(detail.textContent).toMatch(/DOS — try it/);
+    expect((screen.getByTestId('add-tryit-install-msdos_Richard_Scarrys_Busytown_1993') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('reports an unreachable Archive.org with a Retry', async () => {
