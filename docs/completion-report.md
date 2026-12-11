@@ -151,6 +151,15 @@ Shortlist in this run.
   Back to my games → shelf (`k1`–`k5`).
 - Typecheck, lint, 661 unit tests and the full Playwright suite (12 passed, one run) were green on `a761500`, the
   last app change.
+- **Shortlist against the evidence:** Tested here = the eight C5 recipes (Putt-Putt, Busytown, Solar System,
+  Human Body, Ocean, Math Blaster 6–9, The Ultimate Human Body, Math Blaster 1st Grade), each card saying what was
+  tested; Worth a try = the two C4 recipes (Word Rescue, Cosmo). The two `testOnly` recipes are not on the
+  Shortlist; they are under Diagnostics ▸ Test games. Full-page shot `04-shortlist-full-1366.png`.
+- **Name:** the installed app's home-screen label (`short_name`) was still "Games"; it is now "Living Room PC"
+  (`c1f11f8`, deployed; the live manifest reads `"name":"Living Room PC","short_name":"Living Room PC"`). The tab
+  title, side menu and setup text already read Living Room PC; the old retro-learning Worker answers 404.
+- **After Dark Games 1998** stays left out (C1, blocker in `research/compatibility/after-dark-games-1998.json`: no
+  Win9x runtime in the app). ADR 0032 is the route that would change that.
 
 ### Handoff checks and the walk
 
