@@ -110,6 +110,24 @@ with it reverted as a control. The install race is real by construction, and a u
 but these runs do not show it causing a suite failure. The next normal run passed too, 12 of 12 on `f69a1a8`.
 The install fix is deployed.
 
+### Changes after the round, 2026-12-10/11 (asked for after review)
+
+| Asked for | What shipped | Evidence |
+|---|---|---|
+| See the error behind "needs a grown-up" | Diagnostics shows the emulator's own crash text; long details wrap | `4e23657`; the parent's screenshot showed `Uncaught RuntimeError: unreachable` |
+| Human Body crashes ~1 in 5 | One automatic restart when the emulator crashes while starting (< 60 s, no child input, nothing saved); the packed bundle's CRCs are checked at install | ADR 0030; `a761500`: 164 taps, 7 crashes, 7 restarts, **0 Trouble screens**. Cause of the damaged pack not found; the check is the fix |
+| Install anything, not only tested games | **Try it**: every Archive.org item gets a class and a reason; DOS and Windows 3.1 CD items install as "Not tested here" | ADR 0031, `61b3226`: Elf's Christmas Adventure past its title, Chip's Challenge at Lesson 1; DK My Amazing Human Body and Puzzle Bobble 2 read "Needs Windows 95 or later" with the evidence |
+| Detail panel visible far down the list; honest row badges | Sticky panel (scrolled into view when narrow); restricted rows read "Can't download" | `e20faeb`, shots in `docs/screenshots/walk/archive-ui/` |
+| Puzzle Bobble DOS "click to begin" on archive.org | Measured: the item is `stream_only` (access-restricted); its files do download without a login, so the block is a policy choice. Kept; **the parent's decision is pending** (block, or allow with a tick-box). Our own Putt-Putt carries the same flag | archive-ui report, above |
+| Magic School Bus Volcano Adventure | C1: needs Windows 98 or later (README, both EXEs PE32) | `d40d0d9`, `research/compatibility/msb-volcano.json` |
+| A Windows 95 emulator (saving not needed) | Two routes measured. **v86**: boots Win98 SE, sees the disc, stuck at 16 colours (`docs/research/win95-routes.md`). **DOSBox-X, no saves** (ADR 0032): Win95 desktop in ~15 s, mouse 1:1, 256 colours offered; Windows sees no CD drive, so the disc is given as a second hard disk built from the ISO in 0.5 s — Windows shows `Dkmmmahb (D:)` and DK's own setup runs to the QuickTime installer | `d4cf246`, `df5c69d`; shots `docs/screenshots/dk-my-amazing-human-body/` |
+
+**Where DK My Amazing Human Body stops.** The test harness typed `:` as `;` (it held Shift with PC scan code 42; js-dos wants
+340), so every path the installer was given was wrong. That is fixed in `spikes/win95-hdd/player.js`. The run that would
+use it did not start: the worker model's server answered 502 to every request on 2026-12-11. Next: type `C:\` to confirm,
+run `D:\DKCODE\MAHB.EXE`, install QuickTime if asked, reach the title, then wire a no-save Win95 recipe. The Win95 base
+image (Archive.org `win95_in_dosbox`) has no stated licence — a parent decision before it goes into the app.
+
 ### Handoff checks and the walk
 
 These were run by hand with `pnpx @playwright/cli` against the production build:
@@ -185,7 +203,8 @@ re-walked: shelf, get ready, playing, mashing, Home, "Stop playing?", and back t
 - A session the app is painting is polled four times a second, not pushed, so it is slightly less smooth until
   js-dos' own painter returns.
 - Escape inside a game opens our pause card rather than reaching the game. That is why Word Rescue quits on Q.
-- No Win9x runtime yet, so After Dark Games is not installable.
+- No Win9x runtime in the app yet (ADR 0032 is the route), so After Dark Games, DK My Amazing Human Body and
+  Volcano Adventure are not installable.
 - Ocean, Busytown and Math Blaster 6–9 still have the limits listed above.
 
 ## What was built

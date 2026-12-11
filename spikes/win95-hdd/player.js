@@ -234,14 +234,14 @@ ${hdd2 ? (hdd2Cmd ? hdd2Cmd.replace(/@FILE@/g, name(hdd2)) + '\n' : `imgmount 3 
   // ---- input routes ---------------------------------------------------------
   // js-dos' sendKeyEvent takes *its own* KBD_* codes (docs/adr/0025): named keys
   // live at 256…, letters/digits are their uppercase ASCII code, and the modifiers
-  // are the PC scan codes (SHIFT 42, CTRL 29, ALT 56).
+  // are the PC scan codes (KBD_leftshift 340, leftctrl 341, leftalt 342 — not PC scan codes).
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const KBD = {
     ESC: 256, ENTER: 257, TAB: 258, BACKSPACE: 259, INSERT: 260, DEL: 261,
     HOME: 268, END: 269, PGUP: 266, PGDN: 267, UP: 265, DOWN: 264, LEFT: 263,
     RIGHT: 262, F1: 290, F2: 291, F3: 292, F4: 293, F5: 294, F6: 295, F7: 296,
     F8: 297, F9: 298, F10: 299, F11: 300, F12: 301,
-    SHIFT: 42, CTRL: 29, ALT: 56, SPACE: 32, WIN: 347,
+    SHIFT: 340, CTRL: 341, ALT: 342, SPACE: 32, WIN: 347,
   };
   const PUNCT = { ' ': 32, '.': 46, ',': 44, '-': 45, '=': 61, ';': 59, "'": 39, '/': 47, '\\': 92, '[': 91, ']': 93, '`': 96 };
   // Shifted punctuation: the code is the *unshifted* key's, held with Shift.
@@ -257,10 +257,10 @@ ${hdd2 ? (hdd2Cmd ? hdd2Cmd.replace(/@FILE@/g, name(hdd2)) + '\n' : `imgmount 3 
       const ch = spec;
       const up = /[A-Z]/.test(ch);
       const sh = SHIFTED[ch];
-      if (sh !== undefined) codes = [42, sh];
+      if (sh !== undefined) codes = [340, sh];
       else {
         const c = PUNCT[ch] ?? ch.toUpperCase().charCodeAt(0);
-        codes = up && c < 256 ? [42, c] : [c];
+        codes = up && c < 256 ? [340, c] : [c];
       }
     } else {
       codes = [(KBD[spec.toUpperCase()] ?? spec.toUpperCase().charCodeAt(0))];
@@ -275,6 +275,33 @@ ${hdd2 ? (hdd2Cmd ? hdd2Cmd.replace(/@FILE@/g, name(hdd2)) + '\n' : `imgmount 3 
     for (const ch of t) await S.keyPress(ch, 60), await wait(gap);
     return t;
   };
+
+  // ---- round 2: raw key codes, to find a spelling of ':' that survives ----------
+  /** Press and release an explicit list of js-dos key codes together. */
+  S.tapKeys = async (codes, hold = 90) => {
+    for (const c of codes) S.key(c, true);
+    await wait(hold);
+    for (const c of [...codes].reverse()) S.key(c, false);
+    await wait(80);
+    return codes.join('+');
+  };
+  // Shifted characters whose code is the *unshifted* key's ASCII (the way
+  // sendKeyEvent seems to want it: shift held, base code pressed).
+  const SHIFT_BASE = { ':': 59, '"': 39, '<': 44, '>': 46, '+': 61, '_': 45, '?': 47, '!': 50, '&': 55, '%': 52, '$': 51, '(': 50, ')': 51, '~': 96, '{': 91, '}': 93, '|': 92, '^': 54, '*': 49 };
+  /** Type with an explicit colon strategy: 'ascii' (58), 'shift' (SHIFT+59), 'rshift' (54+59). */
+  S.type2 = async (t, strategy = 'ascii', gap = 60) => {
+    for (const ch of t) {
+      const up = /[A-Z]/.test(ch);
+      let codes;
+      if (ch === ':') codes = strategy === 'ascii' ? [58] : strategy === 'lshift' ? [340, 59] : [344, 59];
+      else if (SHIFT_BASE[ch]) codes = [340, SHIFT_BASE[ch]];
+      else codes = [PUNCT[ch] ?? (up ? ch.charCodeAt(0) : ch.toUpperCase().charCodeAt(0))];
+      await S.tapKeys(codes, 70);
+      await wait(gap);
+    }
+    return t;
+  };
+
   // --- pointer: the DOSBox-X guest sees a PS/2 mouse, so motion is relative.
   // Home = push the cursor into the top-left corner; then walk by mickeys.
   // Measured in spikes/win95-dosboxx/shots/ptr: one mickey = two guest pixels at
