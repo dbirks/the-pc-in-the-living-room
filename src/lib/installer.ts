@@ -517,12 +517,20 @@ async function buildBundle(
   if (!builder) throw new NoBuilder(`No runtime for ${recipe.runtime} yet`);
   const built = await builder.build(gameId, recipe, makeBuildTicker(gameId));
   const srcBytes = files.reduce((sum, file) => sum + (file.done ? file.size : file.bytesDone), 0);
-  await db.games.update(gameId, {
-    status: 'ready',
-    launch: built.launch as LaunchConfig,
-    sizeBytes: built.sizeBytes + srcBytes,
+  // One transaction: the game turning `ready` is what puts up the "Ready!" card, and a
+  // parent who leaves the page on that card ends the runner. Written separately, the job
+  // row could still say `building` when the next page loaded, and `resumeInstall` would
+  // then set the game back to `installing` — off the kids' shelf, the install re-run.
+  // Measured under load in e2e/pwa.spec.ts: Counter Test missing from the shelf after
+  // its install, and a second install whose done card never came.
+  await db.transaction('rw', db.games, db.installs, async () => {
+    await db.games.update(gameId, {
+      status: 'ready',
+      launch: built.launch as LaunchConfig,
+      sizeBytes: built.sizeBytes + srcBytes,
+    });
+    await db.installs.update(gameId, { state: 'done', error: undefined, updatedAt: Date.now() });
   });
-  await db.installs.update(gameId, { state: 'done', error: undefined, updatedAt: Date.now() });
   await logEvent('info', `Installed ${recipe.title}`, { gameId });
 }
 

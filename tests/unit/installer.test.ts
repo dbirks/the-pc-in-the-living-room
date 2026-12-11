@@ -259,6 +259,26 @@ describe('startInstall', () => {
     expect(logs.some((row) => row.level === 'info' && row.message === 'Installed The msb3 Adventures')).toBe(true);
   });
 
+  it('marks the game ready in the same transaction that marks its job done', async () => {
+    // Separate writes left a window where the game was ready (the done card up) and the
+    // job still said `building`; a parent leaving on that card made the next page resume
+    // the job and take the game off the shelf (measured under load in e2e/pwa.spec.ts).
+    const seen: string[][] = [];
+    const hook = (mods: object, _key: unknown, _obj: unknown, trans: { storeNames: string[] }): void => {
+      if ((mods as { status?: string }).status === 'ready') seen.push([...trans.storeNames].sort());
+    };
+    db.games.hook('updating', hook);
+    try {
+      serve(zipUrl('msb3'), PAYLOAD);
+      serve(thumbUrl('msb3'), COVER);
+      await startInstall(recipeFor('msb3'));
+      await until(async () => (await installRow('msb3'))?.state === 'done', 'install done');
+    } finally {
+      db.games.hook('updating').unsubscribe(hook);
+    }
+    expect(seen).toEqual([['games', 'installs']]);
+  });
+
   it('is a no-op for a game that is already ready', async () => {
     await seedRows('done1', {
       status: 'ready',
