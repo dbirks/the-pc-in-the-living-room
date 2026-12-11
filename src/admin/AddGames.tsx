@@ -11,7 +11,7 @@
  * Install always routes to /admin/install/<gameId>. Own styling in add.css on top of the
  * shared shell in admin.css.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
@@ -328,15 +328,33 @@ function curatedRecipeFor(identifier: string): Recipe | undefined {
   );
 }
 
-/** Badge for a search row: what do we know about installing this, before we open it? */
-function hitBadge(hit: ArchiveSearchHit): { label: string; className: string } {
+const BADGE_GREEN = 'add__chip-badge add__chip-badge--green';
+const BADGE_BLUE = 'add__chip-badge add__chip-badge--blue';
+const BADGE_SAND = 'add__chip-badge add__chip-badge--sand';
+
+/**
+ * Badge for a search row: what do we know about installing this, before we open it?
+ *
+ * The rule the parent report of 2026-12-10 asks for: the row must never promise what the detail
+ * panel then refuses. Two things the search index does tell us decide it — whether a curated
+ * recipe ships this item, and IA's `access-restricted-item` flag (lib/archive.ts). Everything
+ * else is a hint, so it is worded as one: "Might install", and the detail panel decides.
+ */
+export function hitBadge(hit: ArchiveSearchHit): { label: string; className: string } {
+  // Restricted first: the detail panel refuses these even when we have a recipe for them, so a
+  // green "Tested here" on such a row would be the same lie the report is about.
+  if (hit.accessRestricted === true) {
+    return { label: "Can't download", className: BADGE_SAND };
+  }
   if (curatedRecipeFor(hit.identifier) !== undefined) {
-    return { label: 'Tested here', className: 'add__chip-badge add__chip-badge--green' };
+    return { label: 'Tested here', className: BADGE_GREEN };
   }
   if ((hit.emulator ?? '').toLowerCase() === 'dosbox') {
-    return { label: 'Installs automatically', className: 'add__chip-badge add__chip-badge--blue' };
+    // `emulator: dosbox` says Archive runs it in DOSBox; it does not say the files are there
+    // (withdrawn items answer with an empty manifest) or that we can reach them.
+    return { label: 'Might install', className: BADGE_BLUE };
   }
-  return { label: "Can't install yet", className: 'add__chip-badge add__chip-badge--sand' };
+  return { label: "Can't install yet", className: BADGE_SAND };
 }
 
 /** Best guess at a platform for a search row, from the item's own naming habits. */
@@ -347,6 +365,16 @@ function hitPlatform(hit: ArchiveSearchHit): string | null {
   if ((hit.title ?? '').toLowerCase().includes('windows 3.1')) return 'Windows 3.1';
   if ((hit.title ?? '').toLowerCase().includes('windows 9')) return 'Windows';
   return null;
+}
+
+/**
+ * Is the detail panel rendered *beside* the result list (wide) rather than under it (narrow)?
+ * The split wraps on its own, so this is measured: side by side ⇔ the panel starts to the right
+ * of the list. jsdom gives every box all zeros, which reads as "beside" — the safe answer there,
+ * since it means "no scroll needed", and the real scroll is proven in a browser instead.
+ */
+function panelBesideResults(panel: HTMLElement, results: HTMLElement): boolean {
+  return panel.getBoundingClientRect().left >= results.getBoundingClientRect().right - 1;
 }
 
 interface Detail {
@@ -497,6 +525,50 @@ export default function AddGames() {
   const [showFiles, setShowFiles] = useState(false);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [lastQuery, setLastQuery] = useState('');
+  /** True while the panel sits *beside* the results, which is the only case stickiness helps. */
+  const [panelPinned, setPanelPinned] = useState(false);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
+  const detailRef = useRef<HTMLElement | null>(null);
+  const detailTitleRef = useRef<HTMLHeadingElement | null>(null);
+
+  /**
+   * The split wraps on its own — both columns are `flex: 1 1 …` — so "is the panel beside the
+   * list right now" gets measured rather than guessed from a media query we would have to keep
+   * in step with the flex bases. Sticky and scroll-into-view are the two answers to that.
+   */
+  const measureSplit = useCallback((): void => {
+    const panel = detailRef.current;
+    const results = resultsRef.current;
+    if (panel === null || results === null) {
+      // A pasted link shows the panel alone at the top of the page; nothing to pin it against.
+      setPanelPinned(false);
+      return;
+    }
+    setPanelPinned(panelBesideResults(panel, results));
+  }, []);
+
+  // Whenever an item opens while a result list is on screen — which is a pick from that list, or
+  // its Retry button, and nothing else — the panel comes to the parent.
+  useLayoutEffect(() => {
+    measureSplit();
+    const panel = detailRef.current;
+    const results = resultsRef.current;
+    if (detail === null || panel === null || results === null) return;
+    if (!panelBesideResults(panel, results)) {
+      // One column: the panel is stacked under the list, so bring it up. Reduced motion asks for
+      // a jump instead of an animation; the sticky panel beside the list needs no scroll at all.
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+      panel.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+    }
+    // Keyboard and screen-reader users land on the heading instead of on nothing; preventScroll
+    // keeps scrolling to the single decision above, so focus never moves the page by surprise.
+    detailTitleRef.current?.focus({ preventScroll: true });
+  }, [detail, measureSplit]);
+
+  useEffect(() => {
+    window.addEventListener('resize', measureSplit);
+    return () => window.removeEventListener('resize', measureSplit);
+  }, [measureSplit]);
 
   /**
    * Open one item's detail. `seed` is the search row it came from (its title and creator
@@ -626,8 +698,9 @@ export default function AddGames() {
     const sizeText = detail.recipe === null ? '' : formatSize(totalRecipeSize(detail.recipe));
     return (
       <aside
-        className="add__detail"
+        className={`add__detail${panelPinned ? ' add__detail--pinned' : ''}`}
         key={detail.identifier}
+        ref={detailRef}
         aria-label="Selected game"
         data-testid={`add-detail-${detail.identifier}`}
       >
@@ -637,7 +710,7 @@ export default function AddGames() {
           title={detail.title}
           testId={`add-detail-cover-${detail.identifier}`}
         />
-        <h2 className="add__detail-title">{detail.title}</h2>
+        <h2 className="add__detail-title" ref={detailTitleRef} tabIndex={-1} data-testid="add-detail-title">{detail.title}</h2>
         <p className="add__detail-meta">{metaLine(publisher, detail.creator, detail.year, runsOnLine(detail))}</p>
         {description === '' ? null : (
           <p className="add__detail-about">
@@ -667,7 +740,9 @@ export default function AddGames() {
         </dl>
         {detail.meta.accessRestricted ? (
           <p className="add__status add__status--sand" data-testid="add-not-ready">
-            This item is access-restricted on Archive.org, so it can&apos;t be installed from here.
+            This item is access-restricted on Archive.org, so it can&apos;t be installed from here. Archive&apos;s own
+            page may still play it in their player — the badge on its row said &quot;Can&apos;t download&quot; for the
+            same reason.
           </p>
         ) : detail.meta.empty ? (
           <p className="add__status add__status--sand" data-testid="add-not-ready">
@@ -779,7 +854,7 @@ export default function AddGames() {
       ) : null}
       <div className="add__split">
         {hits !== null && hits.length > 0 ? (
-          <div className="add__results-col">
+          <div className="add__results-col" ref={resultsRef}>
             <p className="add__found" data-testid="add-search-results-count">
               {hits.length} {hits.length === 1 ? 'game' : 'games'} found · software only
             </p>

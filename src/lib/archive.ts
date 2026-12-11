@@ -43,8 +43,24 @@ export interface ArchiveSearchHit {
   publisher?: string;
   /** Total item size in bytes (`item_size`); 0 when the index did not send it. */
   itemSize: number;
-  /** Archive's own emulation hint, e.g. `dosbox`. `dosbox` means we can install it. */
+  /** Archive's own emulation hint, e.g. `dosbox`. A hint, nothing more — see `hitBadge()`. */
   emulator?: string;
+  /**
+   * IA's `access-restricted-item` flag, straight off the search index, so a row's badge can
+   * agree with the detail panel instead of contradicting it (parent report 2026-12-10: Puzzle
+   * Bobble DOS badge said "Installs automatically", the panel said it is access-restricted).
+   * `undefined` means the index did not send the field at all — the badge must then promise
+   * nothing. Measured 2026-12-11 with `fl[]=access-restricted-item`: the field is accepted, and
+   * sent as the string `"true"` on restricted items (`msdos_Puzzle_Bobble_1994`, `PUTTMOON-DOS`)
+   * and omitted on free ones (`msdos_Richard_Scarrys_Busytown_1993`).
+   * IA sets it as a policy marker on items in an access-restricted collection; it is not a statement
+   * about the file URLs — a Range GET of `Puzzle_Bobble_1994.zip` without any login answered 302 →
+   * 206 with real ZIP bytes (measured 2026-12-11, see docs/adr/0003 for the download rules).
+   * Docs: https://archive.org/developers/metadata-schema/ (`access-restricted-item`: "Identifies
+   * item that is access-restricted", values `true`, added automatically to items in an
+   * access-restricted collection, edit access "IA admin").
+   */
+  accessRestricted?: boolean;
 }
 
 export interface ArchiveFileEntry {
@@ -150,6 +166,9 @@ export async function searchArchive(
   url.searchParams.set('q', query.trim() === '' ? '*' : query.trim());
   // The extra fields are what screen 02 of the redesign shows (year · creator · platform,
   // a size chip, and the badge rule that reads Archive's `emulator` hint).
+  // `access-restricted-item` is what keeps the row badge honest (see ArchiveSearchHit);
+  // `collection` would tell us the same via `stream_only`, but Archive fills that field with
+  // every `fav-*` list too, which costs ~6 KB per hit — the flag is the cheap answer.
   for (const field of [
     'identifier',
     'title',
@@ -160,6 +179,7 @@ export async function searchArchive(
     'publisher',
     'item_size',
     'emulator',
+    'access-restricted-item',
   ]) {
     url.searchParams.append('fl[]', field);
   }
@@ -189,6 +209,12 @@ export async function searchArchive(
       publisher: firstOfString(doc.publisher),
       itemSize: numOr(doc.item_size, 0),
       emulator: firstOfString(doc.emulator),
+      // Present-and-true is a refusal; absent is "unknown", not "free" — same tri-state the
+      // badge needs. The index sends "true"/"false" strings; the metadata API sends booleans.
+      accessRestricted:
+        doc['access-restricted-item'] === undefined
+          ? undefined
+          : doc['access-restricted-item'] === true || String(doc['access-restricted-item']) === 'true',
     };
     return [hit];
   });

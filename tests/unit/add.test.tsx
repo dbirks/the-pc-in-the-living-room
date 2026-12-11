@@ -281,7 +281,9 @@ describe('AddGames / Search Archive.org', () => {
     expect(archive.searchArchive.mock.calls[0]?.[0]).toContain('busytown');
     // Screen 02: “year · creator · platform”, not the raw mediatype.
     expect(row.textContent).toMatch(/1993 · Novotrade · DOS/);
-    expect(row.textContent).toMatch(/Installs automatically/);
+    // 2026-12-10 report: the row may not promise what the detail panel refuses, so the bare
+    // dosbox hint reads “Might install”. See tests/unit/add-badge.test.tsx.
+    expect(row.textContent).toMatch(/Might install/);
     expect(row.textContent).toMatch(/354 MB/);
     expect(screen.getByTestId('add-search-results-count').textContent).toBe('1 game found · software only');
   });

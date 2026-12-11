@@ -452,6 +452,25 @@
   padding: 20px;
 }
 
+.add__detail--pinned {
+  /* The panel is what the parent just picked, so on wide screens it travels with them down the
+     list — the 2026-12-10 report was "I have to scroll all the way back to the top to see it".
+     The class is only on while the split measures side-by-side (AddGames.tsx `measureSplit`);
+     when the two columns stack, the panel is scrolled into view instead of pinned. */
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Focus target for a freshly opened item: the heading, so keyboard and screen-reader users land
+   on the game's name. Programmatic focus (`focus({preventScroll:true})`) shows no ring. */
+.add__detail-title:focus-visible {
+  outline: 3px solid var(--pa-blue);
+  outline-offset: 4px;
+}
+
 .add__detail-cover {
   width: 100%;
   aspect-ratio: 4 / 3;
