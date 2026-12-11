@@ -381,6 +381,12 @@ export function createRelayHandler(options = {}) {
         if (!res.writableEnded) res.destroy();
       }
     } catch (err) {
+      // The client hung up first (a page that moved on while a cover loaded): `release`
+      // aborted the upstream on purpose. That is not an upstream failure, so say so.
+      if (released && !(err instanceof RelayError)) {
+        log(`relay: client went away before ${upstreamUrl} answered; upstream cancelled`);
+        return;
+      }
       const status = err instanceof RelayError ? err.status : 502;
       const message = err instanceof RelayError ? String(err.message) : `upstream fetch failed: ${err?.message ?? err}`;
       log(`relay: ${upstreamUrl} → ${status}: ${message}`);

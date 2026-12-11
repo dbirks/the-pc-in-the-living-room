@@ -59,7 +59,14 @@ const SHOTS = join(process.cwd(), 'docs', 'screenshots', 'walk', 'after');
 /** The emulator binary js-dos needs before it can boot anything. */
 const WASM = /vendor\/js-dos\/emulators\/wdosbox\.wasm/;
 /** Short watchdog clocks for the fault test: 90 s / 45 s played as 8 s / 4 s. */
-const WATCHDOG = { startMs: 8_000, silenceMs: 4_000 };
+/**
+ * The start clock must outlast the time it takes the app to even ask for the engine,
+ * or the watchdog fires on a slow start and the fault this test injects is never hit.
+ * Measured under load (8-core box at load 4–9): the engine request came 1.5–6.4 s after
+ * the tap, so the old 8 s left no margin and once fired first ("the injected fault was
+ * intercepted", 0). 20 s is three times the worst measured; the silence clock is unchanged.
+ */
+const WATCHDOG = { startMs: 20_000, silenceMs: 4_000 };
 /** How long the slow load in the second test holds the child waiting. */
 const SLOW_LOAD_MS = 12_000;
 
@@ -67,6 +74,9 @@ type Sabotage = 'off' | { kind: 'abort' } | { kind: 'delay'; ms: number };
 let sabotage: Sabotage = 'off';
 /** Requests the route really intercepted while sabotaging: proof the fault landed. */
 const killed: string[] = [];
+/** When the child tapped, and when each intercepted request arrived (ms since the tap). */
+let tappedAt = 0;
+const killedAfterTapMs: number[] = [];
 
 /**
  * One worker for the whole file. `fullyParallel: true` in playwright.config.ts otherwise
@@ -113,6 +123,7 @@ test.beforeAll(async () => {
     const mode = sabotage; // module-level and mutable: narrow it once
     if (mode === 'off') return route.fallback();
     killed.push(route.request().url().replace(BASE, ''));
+    killedAfterTapMs.push(Date.now() - tappedAt);
     if (mode.kind === 'abort') return route.abort('failed');
     return new Promise<void>((resolve) => setTimeout(resolve, mode.ms)).then(() => route.continue());
   });
@@ -148,16 +159,26 @@ test('a game whose engine bytes do not arrive goes to Trouble, and Home gets out
   await test.step('the child taps the game', async () => {
     killedBefore = killed.length;
     sabotage = { kind: 'abort' };
+    tappedAt = Date.now();
     await page.getByTestId(`shelf-tile-${GAME}`).click();
     await expect(page.getByTestId('play-loading')).toBeVisible({ timeout: 30_000 });
   });
 
   await test.step('the watchdog lands them on the friendly screen', async () => {
-    // 8 s of start plus 4 s of silence, plus the boot around it: well inside a
+    // 20 s of start plus 4 s of silence, plus the boot around it: well inside a
     // minute, and long enough that a start() which only hesitated would not do.
     await expect(page.getByTestId('trouble-screen')).toBeVisible({ timeout: 90_000 });
-    expect(killed.length, 'the injected fault was intercepted (otherwise this proves nothing)')
-      .toBeGreaterThan(killedBefore);
+    const troubleAfterMs = Date.now() - tappedAt;
+    const why = (await readLogRows(page, GAME)).slice(0, 3).map((row) => `${row.message} :: ${String(JSON.stringify(row.detail) ?? "").slice(0, 200)}`);
+    test.info().annotations.push({
+      type: 'detail',
+      description: `engine request intercepted at ${killedAfterTapMs.slice(killedBefore).join(', ') || 'never'} ms after the tap; Trouble at ${troubleAfterMs} ms`,
+    });
+    expect(
+      killed.length,
+      `the injected fault was intercepted (otherwise this proves nothing); Trouble came ${troubleAfterMs} ms after the tap, ` +
+        `and the app logged: ${why.join(' | ')}`,
+    ).toBeGreaterThan(killedBefore);
     const text = (await page.getByTestId('trouble-screen').textContent()) ?? '';
     expect(text).toContain('Uh-oh! This game needs a grown-up.');
     // Same trap one screen later: the one big button a stuck child must find has

@@ -161,9 +161,13 @@ export async function attachFile(testInfo: TestInfo, name: string, path: string,
 export async function setUpParentPassword(page: Page): Promise<void> {
   await page.goto(`${BASE}/`);
   await page.waitForURL('**/setup', { timeout: 30_000 });
-  if (await page.getByTestId('setup-start').isVisible().catch(() => false)) {
-    await page.getByTestId('setup-start').click();
-  }
+  // Setup renders nothing until it has read whether a password exists, so a one-shot
+  // isVisible() could run before either step was there, skip Start, and then wait the
+  // whole test out for a password field step 1 never shows (measured under load,
+  // pwa.spec.ts, 600 s). Wait for one of the two steps first, then decide.
+  const start = page.getByTestId('setup-start');
+  await expect(start.or(page.getByTestId('setup-password'))).toBeVisible({ timeout: 30_000 });
+  if (await start.isVisible()) await start.click();
   await page.getByTestId('setup-password').fill(PASSWORD);
   await page.getByTestId('setup-password2').fill(PASSWORD);
   await page.getByTestId('setup-submit').click();
