@@ -425,7 +425,10 @@ export default function Diagnostics() {
               <pre>
                 {log.detail === undefined
                   ? new Date(log.at).toISOString()
-                  : `${new Date(log.at).toISOString()}\n${JSON.stringify(log.detail, null, 2)}`}
+                  : `${new Date(log.at).toISOString()}\n${
+                      // A string detail (an error and its stack) reads as lines, not as one JSON string full of \n.
+                      typeof log.detail === 'string' ? log.detail : JSON.stringify(log.detail, null, 2)
+                    }`}
               </pre>
             </details>
           </div>

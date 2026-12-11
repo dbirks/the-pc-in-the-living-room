@@ -2048,7 +2048,9 @@ async function start(options: StartOptions): Promise<RunningGame> {
     // that fell over (docs/adr/0029).
     workerFailed = true;
     void logEvent('error', 'js-dos: the emulator crashed', { gameId: game.id, detail: text.slice(0, 500) });
-    onTrouble?.(new Error('the game stopped working'));
+    // The emulator's own words travel with it, so the grown-up's "Play:" row says what
+    // broke instead of only our stack (seen on a TV: two rows, the useful one separate).
+    onTrouble?.(new Error(`the game stopped working: the emulator crashed (${text.slice(0, 200) || 'no message'})`));
   };
   window.addEventListener(WORKER_ERROR_EVENT, onWorkerError);
   command.events().onExit?.(() => {

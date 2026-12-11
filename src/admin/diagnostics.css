@@ -306,6 +306,14 @@
 
 .dia-detail {
   flex: none;
+  min-width: 0;
+}
+
+/* Open, it takes its own full-width line: a closed `flex: none` box sized itself to the
+   longest line of the detail and ran off the card (seen on a real TV, a js-dos stack). */
+.dia-detail[open] {
+  flex: 1 1 100%;
+  max-width: 100%;
 }
 
 .dia-detail summary {
