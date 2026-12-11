@@ -92,11 +92,21 @@ ceiling, and in the archive-flow relay to archive.org. Neither appeared in the t
 | full Playwright suite | 0, 0 | 12 passed twice (2.1 and 2.5 min), retries 0 |
 | full Playwright suite on `0aaf4ad` (the storage bubble fix, the last app change) | 0 | 12 passed (2.5 min), retries 0; bubble re-measured on the live site at 1366/1024/600/390, no sideways scroll |
 
-All six full runs on `main` since the WebGL fix are green: three on `81fe94c`, two on `020c0e5` and one on `0aaf4ad`. That is not the
-whole record of the fix. In the worker's own copy, on a box at load about 7, the same fix had two failures in
-roughly seven full runs. One was the mouse spec hitting its 420 s ceiling; the other was the archive-flow spec,
-whose relay fetch from archive.org failed. Neither was the black stage. Neither has been reproduced on `main`, and
-neither was investigated further, so both stay open as possible load- or network-dependent failures.
+**Failures under load: reproduced, root-caused and fixed (2026-12-10).** The worker's two one-off failures had no
+saved logs, so they were reproduced. The full suite ran repeatedly while a CPU burner kept the 8-core box at load
+4–10, and every run kept its failure folder (`~/.cache/rl-work/load-runs/`, outside the repo). The first set failed
+2 of 6, then later sets surfaced three distinct causes:
+
+| Failure | Root cause | Fix |
+|---|---|---|
+| `pwa.spec.ts`: Counter Test missing from the shelf after its install; in another run, an install whose done card never came | **App bug.** A finished install wrote "game ready" and "job done" as two transactions. Leaving the "Ready!" card between them ended the runner; the next page resumed the job and set the game back to `installing`, off the kids' shelf, and re-ran the install. | One transaction (`src/lib/installer.ts`, commit `48a6b4c`), and a unit test that fails without it |
+| `pwa.spec.ts`: 600 s timeout waiting for the setup password field | The setup helper checked once, without waiting, whether Start was visible. Setup renders nothing until it has read whether a password exists, so under load the check ran too early, skipped Start, and waited for a field step 1 never shows. | The helper waits for either setup step before deciding (`e2e/helpers.ts`) |
+| `child-resilience.spec.ts`: Trouble shown, but "the injected fault was intercepted" was 0 | The test's start watchdog was 8 s. Measured under load, the engine request came 1.5–6.4 s after the tap, so the watchdog could fire on a slow start before the fault was hit. The app behaved correctly; the test proved nothing in that run. | 20 s start clock, and the test now records the request timing and the app's logged reason |
+| `play-dos.spec.ts` mouse test: 420 s timeout (2 of 6 in the first loaded set) | Not reproduced after the install fix: 0 failures in 12 loaded runs since. The test installs a game and then leaves the page, which is exactly the install race above. That is the likely cause, but the first set kept no failure folder, so it is inferred, not proven. | Covered by the install fix |
+| archive-flow "relay 502 … operation was aborted" seen in every run | Not a failure. The relay cancels the archive.org fetch when the browser drops a cover request, then logged that as a 502. | Logged as "client went away … upstream cancelled" (`server/archive-relay.mjs`) |
+
+After the fixes, **6 of 6 full runs passed at load 8–10**. The next normal run passed too, 12 of 12 on `f69a1a8`.
+The install fix is deployed.
 
 ### Handoff checks and the walk
 
