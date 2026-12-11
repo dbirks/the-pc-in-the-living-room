@@ -1,0 +1,128 @@
+{
+  "gameId": "msb-volcano",
+  "title": "Scholastic's The Magic School Bus Volcano Adventure (Activity Center, 2001, KnowWonder / Microsoft)",
+  "edition": {
+    "name": "MSB_VOLCANO.iso — the retail CD-ROM as published on Archive.org item `msb-volcano` (one ISO, ISO 9660 + Joliet, made by Adaptec Toast, Apple Partition Map present)",
+    "year": 2001,
+    "platform": "Windows 98 / ME / 2000 ONLY — Win32 PE32 (i386) payload on the Macromedia mTropolis engine. No Windows 3.1, no Windows 95, no DOS, no 16-bit path of any kind.",
+    "language": "en",
+    "publisher": "Microsoft Corporation (Scholastic licensed property); developer KnowWonder, Inc. (the installer's own script imports `MSBVInst!KWLaunchApp`)"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "msb-volcano",
+      "files": [
+        {
+          "name": "MSB_VOLCANO.iso",
+          "size": 443056128,
+          "sha1": "ba9871784a09993a748847c75f70e98f160dfeaa",
+          "md5": "f1be62b11cce32317fb5a70de0ee634e",
+          "crc32": "bda4ab3e"
+        }
+      ],
+      "notes": "Read live 2026-12-11 from https://archive.org/metadata/msb-volcano: one 443,056,128 B file, format 'ISO Image', filecount 90, collection `clearancebin_kidsoftware`/`clearancebin` (uncurated uploader `jasminelhemmings193@gmail.com`, 'Internet Archive HTML5 Uploader 1.6.4', publicdate 2020-04-20, curation note 'checked for malware'), description 'ISO Image of the 2001 game The Magic School Bus Volcano Adventure…'. NO Emularity hints (no emulator / emulator_start / emulator_ext fields). `advancedsearch.php?q=title:(\"magic school bus\" volcano)` returns numFound 2 — this item and a 2012 print book — so this is the only copy of the title in the archive. THE HASHES ABOVE ARE THE MANIFEST'S OWN: the ISO was never downloaded (443 MB against 5.7 G free and this task's own 3 G stop line, and no runtime in the app could use the bytes), so per docs/retro-learning/README.md:21 this stays C1 (media identified) and is NOT C2 (imported, hashes checked)."
+    }
+  ],
+  "runtime": {
+    "candidate": "v86 + a Windows 98 guest (ADR 0009/0012) — not implemented in the app",
+    "guestOs": "Windows 98 SE (the disc's own floor is Windows 98, not 95)",
+    "notes": "Three separate walls, any one of them fatal. (1) The app registers two runtimes only: src/runtime/register.ts:21-25 imports/registers the `jsdos` and `scummvm` builders, so a `runtime: 'v86'` recipe dies on src/lib/installer.ts:517 `throw new NoBuilder('No runtime for v86 yet')`. ADR 0009 chose v86 with `save_state()` slots for the Win9x slice; ADR 0012's two build-time prerequisites (a 256-colour guest with vmdisp9x fixed for v86's PCI ids, and 1:1 pointer motion) are left unmet in-browser by ADR 0016. (2) DOSBox-X cannot substitute: the app's Win3.1 route (ADR 0019/0020, the msb-human-body recipe) drives a 16-bit guest, and this disc has no 16-bit payload — see the evidence below. (3) ScummVM, the other runtime we ship, does have an mTropolis engine, but upstream marks THIS title `GAME_NOT_IMPLEMENTED` + `ADGF_UNSUPPORTED`, and our vendored browser build keeps exactly one engine plugin (scripts/fetch-scummvm.mjs:69 `data/plugins/libscumm.so`; the generated public/vendor/scummvm/data/plugins/index.json is literally `{\"libscumm.so\":16040735}`), so there is no mTropolis plugin here at any support level."
+  },
+  "install": {
+    "steps": [
+      "NOT ATTEMPTED — no Win9x runtime exists, and the disc's own minimum (Windows 98) is above anything this app can host. The route read off the disc without downloading it: AUTORUN.INF `[autorun] OPEN=MSBVAuto.exe ICON=MSBVAuto.exe,1` → MSBVAUTO.EXE (the KnowWonder autorun/installer front end) → `INSTALL\\SETUP.EXE` (InstallShield, with IKERNEL.EX_, SETUP.INX, SETUP.INI, LAYOUT.BIN, DATA1.CAB/DATA1.HDR/DATA2.CAB beside it).",
+      "If a Windows 98 guest ever exists: run `INSTALL\\SETUP.EXE`, take the default install, and let it lay down `MSBVolc.exe`, `Mtplay32.exe` (the mTropolis player), `Smackw32.dll` (Smacker video, Win32), `aboutbox.exe`, `MSBVInst.dll` and the InstallShield runtime (`isrt.dll`, `iKernel.exe`, `IScript.dll`) under `<TARGETDIR>\\System\\Player` (+ `mPlugins`) — those names come from the installer's own media header, INSTALL/DATA1.HDR. SETUP.INX's component tree is `<Data>\\Disk<1>`, `<Data>\\Player Resources`, `<Data>\\Aux Apps`, `<Data>\\Reg Shortcut`, with folders `<TARGETDIR>\\System`, `<TARGETDIR>\\System\\Player`, `<TARGETDIR>\\System\\Player\\mPlugins`.",
+      "The disc stays in the drive: README.TXT §1.4 'Do not eject … while running'. So a v86 recipe needs the CD mounted read-only at play time, the msb-ocean/msb-human-body shape — but as a Win32, 256-colour, Smacker-video title it is far heavier than any of them."
+    ],
+    "executable": "INSTALL\\SETUP.EXE (then the installed MSBVolc.exe, driven by Mtplay32.exe)"
+  },
+  "saves": {
+    "native": "unknown",
+    "location": "unexamined — the title was never booted",
+    "notes": "mTropolis Activity Centers keep progress in their install tree plus the Windows registry, which in this app would mean a whole-machine v86 `save_state()` slot rather than a file copy — the reason ADR 0009 chose slots. Nothing measured here."
+  },
+  "level": "C1",
+  "evidence": [
+    {
+      "date": "2026-12-11",
+      "by": "msb-volcano worker",
+      "what": "ITEM IDENTIFIED, AND IT IS THE ONLY ONE. `advancedsearch.php?q=title:(\"magic school bus\" volcano)` → numFound 2: `msb-volcano` (software, 2001) and `magicschoolbusin0000earh` (a 2012 print book). A `description:(volcano)` search inside `clearancebin_kidsoftware` returns only this item and ClueFinders 5th Grade. Metadata carries no emulator fields, so Emularity is not running it either."
+    },
+    {
+      "date": "2026-12-11",
+      "by": "msb-volcano worker",
+      "what": "DISC READ OVER HTTP RANGE, NOT DOWNLOADED, WITH THE APP'S OWN ISO 9660 READER. `~/.cache/rl-work/msb-volcano/probe-remote.mjs` wraps a Range-request `ByteSource` (206 responses; every range was cached under `~/.cache/rl-work/msb-volcano/range-cache/` while the session ran, and that cache was deleted afterwards, so a re-run re-fetches) around `parseIso9660`/`listIso9660` from src/runtime/iso9660.ts. Result: volume id `MSB_VOLCANO`, root at LBA 21 / 2,048 B, path tables at LBA 19/20 (52 B), block size 2048, volume space 216,019 sectors, file structure version 1, application id `TOAST ISO 9660 BUILDER COPYRIGHT (C) 1997 ADAPTEC, INC. - HAVE A NICE DAY`, creation date `2001053018060200`, 90 files, 438,050,078 B of payload. `parseIso9660`'s single complaint is 'the second volume descriptor is type 2, expected the 255 terminator' — LBA 17 is a Joliet supplementary descriptor (its volume id is UTF-16 `M S B _ V O L C A N O`) and the real terminator sits at LBA 18, so the disc is a normal 2001 Windows disc, not a corrupt one. Highest file extent ends at LBA 215,180 (byte 440,688,640), the declared payload sums to 438,050,078 B, and the final 2 KB read back as a single non-zero byte — zero padding, not a truncated transfer. Nothing here looked damaged."
+    },
+    {
+      "date": "2026-12-11",
+      "by": "msb-volcano worker",
+      "what": "FILE LIST (90 entries, from the root and directory extents over ranges): 11 `MSB/*.MFX` (169,584,594 B — the mTropolis media archives), 4 `MSB/*.CCD` (the mTropolis card files BOB/EXP/GAMES/ZONE, each a different little-endian header), 61 `MSB/MOVIES/*.SMK` (265,521,348 B; all 61 read over ranges open `53 4d 4b 34` = `SMK4`, Smacker video), the 9-file `INSTALL/` InstallShield tree, and at the root AUTORUN.INF 51, EULA.TXT 20,665, README.TXT 15,487, MSBVREG.URL 180, MSBVAUTO.EXE 315,392. No SETUP.EXE at the root: the installer lives in `INSTALL/`."
+    },
+    {
+      "date": "2026-12-11",
+      "by": "msb-volcano worker",
+      "what": "IT IS NOT A WINDOWS 3.1 TITLE, AND NOT EVEN A WINDOWS 95 ONE — THE DISC SAYS SO ITSELF. README.TXT §1.3 (read over a range, first 8 KB): 'Pentium 166 MHz or higher processor / Microsoft Windows 98 or later operating system. This includes Windows 98, Windows Millennium Edition, and Windows 2000. / 16 MB of RAM required for Windows 98 / 32 MB of RAM required for Windows Millennium Edition and Windows 2000 / 15 MB of available hard disk space / Quad speed or faster CD-ROM drive / Super VGA, 256 color monitor / 16-bit sound card'. Windows 3.1 is never mentioned; Windows 95 is *below* the stated floor."
+    },
+    {
+      "date": "2026-12-11",
+      "by": "msb-volcano worker",
+      "what": "PE HEADERS CONFIRM IT (`~/.cache/rl-work/msb-volcano/disc.py pe <path>`): the only two executables physically on the volume are INSTALL/SETUP.EXE 35,840 B → `PE@232 machine=0x14c (i386) magic=0x10b (PE32) characteristics=0x10f (IMAGE_FILE_32BIT_MACHINE set) linker 6.0`, and MSBVAUTO.EXE 315,392 B → `PE@216 machine=0x14c magic=0x10b characteristics=0x10f linker 6.0`, its version resource reading ProductName 'Scholastic's The Magic School Bus(r) Volcano Adventure' / OriginalFilename 'MSBBAuto.EXE' / 'Copyright (C) 1998' / MFC strings. Both are PE32 with 32BIT_MACHINE: an OS/2-or-Windows New-Executable header (`NE`/`LE` at e_lfanew) is absent everywhere in the 90-file list, so there is no 16-bit engine to route around a Win9x gap the way research/compatibility/dk-human-body.json and math-blaster-6-9.json did for their titles."
+    },
+    {
+      "date": "2026-12-11",
+      "by": "msb-volcano worker",
+      "what": "THE ENGINE IS MACROMEDIA mTROPOLIS, READ OFF THE DISC. INSTALL/DATA1.HDR (the InstallShield media header, 16,502 B, strings extracted over a range) names the payload `MSBVolc.exe`, `aboutbox.exe`, `Mtplay32.exe`, `Smackw32.dll`, `MSBVInst.dll`, `value.shl`, `isrt.dll`, `_IsRes.dll`, `iKernel.exe`, `IScript.dll`, `ILog.dll`, `iuser.dll`, `objectps.dll`, `ctor.dll`, `corecomp.ini`, and the components 'mTrop Player' → `<TARGETDIR>\\System\\Player`, 'mTrop Resources' → `<TARGETDIR>\\System\\Player\\mPlugins`, 'Aux Apps', 'Reg Shortcut'. INSTALL/SETUP.INX is InstallShield's compiled script ('aLuZ', 'Copyright (c) 1990-1999 Stirling Technologies') and carries the OS-test names bWin95/bWin9X/bWin98/bWinNT/bWinNT4/bWinNT351/bWin2000/bAdmin_Logged_On plus imports `MSBVInst!KWLaunchApp` and `GetPrevMTropInstance`. The media's own shape agrees: all 11 .MFX begin with one and the same 16-byte header `08 00 a5 a5 55 aa 00 00 00 02 0e 00 00 00 ea 03` and all 61 videos begin `SMK4` — every .MFX and every .SMK header was read over its own range, not sampled. INSTALL/DATA1.CAB and DATA2.CAB open with `ISc(` (InstallShield's own cabinet format), NOT `MSCF`, so their contents cannot be listed without an InstallShield-aware tool (`unshield` is not installed here) — the payload file names above come from the media header instead."
+    },
+    {
+      "date": "2026-12-11",
+      "by": "msb-volcano worker",
+      "what": "SCUMMVM CROSS-CHECK (our other runtime — the only hopeful thing on this disc): `https://raw.githubusercontent.com/scummvm/scummvm/master/engines/mtropolis/detection_tables.h` L1904-1931 lists exactly this game — comment 'The Magic School Bus Volcano Adventure (English, Windows) Published by Microsoft, 2001', id `msb_volcano`, `MetaEngineDetection::GAME_NOT_IMPLEMENTED`, `Common::kPlatformWindows`, `ADGF_UNSUPPORTED`, `GID_MSB_VOLCANO`, boot script `MTBOOT_MSB_VOLCANO_WIN_EN`; `boot.cpp:1615 bootMsbVolcanoWin()` = `addPlugIn(kPlugInStandard); addPlugIn(kPlugInKnowWonder); setMainSegmentFile(\"workspace/MSB/SignInV.mfx\")`. The five sibling MSB mTropolis titles in that table (animal, bugs, concert, flight, mars, whales) are flagged the same way. So upstream knows the disc and explicitly cannot run it — and our browser bundle ships only `libscumm.so` anyway (scripts/fetch-scummvm.mjs:13 and :69)."
+    },
+    {
+      "date": "2026-12-11",
+      "by": "msb-volcano worker",
+      "what": "A USEFUL DISAGREEMENT ABOUT THIS DUMP. ScummVM's (uncommented) detection entry asks for `Mtplay32.exe` 1,085,952 B md5 `ed776bfe63d17a7d57d9625c3efe5a0a` and `SignInV.mfx` 2,617,580 B md5 `04d2f5d7182d7e91ff3e207a6d7e5cde`. Our disc's MSB/SIGNINV.MFX is *exactly* 2,617,580 B and hashes to md5 `0ffe99cefb4f3e7966d7049509618565` — computed twice, once by the cached Range reader and once by a plain `curl -sSL -H 'Range: bytes=398864384-401481963'`, same digest. ART.MFX (7,297,320 B vs table `672cf2da…`), LLAVA.MFX (5,178,433 vs `05614efc…`) and SUBRACE.MFX (7,764,830 vs `1c3415b4…`) likewise match to the byte on size and not on hash. Same product, same sizes, different bytes: either upstream hashed *installed* copies or this is another press/dump than theirs. Either way it is a reason to keep this record at C1: we hold no verified copy of this media."
+    },
+    {
+      "date": "2026-12-11",
+      "by": "msb-volcano worker",
+      "what": "THE MAC SIDE IS A STUB AND THE PARTITION MAP IS STALE, SO THERE IS NO HYBRID ESCAPE. Block 0 of the image is an Apple Partition Map header (`45 52` 'ER'), block 1 a `PM` entry 'MRKS'/`Apple_partition_map` (1 sector at 512-block 2), block 2 a `PM` entry 'Toast 4.0 PPC Partition'/`Apple_HFS` of 5,846 × 512 B (2,993,152 B) starting at 512-block 858,228 = byte 439,412,736. Two things mark that entry as decorative in this image: the HFS master-block signature 1,024 B into it reads `82 6f`, not `BD`/`H+` (a scan of the final 4 MB on 512-byte strides found no other candidate), and byte 439,412,736 falls *inside* the ISO 9660 file extents, which run to LBA 215,180 = byte 440,688,640. So what survives of the Mac side is a Toast stub, not a Mac payload. (SheepShaver/68k is not a runtime this app has, or wants.)"
+    },
+    {
+      "date": "2026-12-11",
+      "by": "msb-volcano worker",
+      "what": "STOPPED HERE ON PURPOSE, per the task's 'Win32-only → no recipe, write the blocker' branch and 'one reasonable try per route'. No card was added to src/catalog/recipes.ts (untouched by this task), because a Win98-only recipe would render an Install button on a Recommended/Shortlist card that dies on `NoBuilder('No runtime for v86 yet')` (src/lib/installer.ts:517) — the after-dark-games-1998 reasoning, and tests/unit/recipes.test.ts exists to keep every curated card installable-shaped. No 443 MB download either: `df -h /home` read 4.6 G free at start / 5.7 G at the end of the probe session against this task's own 3 G stop line. No screenshot exists for this title in docs/screenshots/ because nothing was ever drawn."
+    }
+  ],
+  "knownIssues": [
+    "The app has no Windows 9x runtime, so no Win98 title can be on the shelf at all. This is a runtime-milestone gap, not one title's compat problem — it gates after-dark-games-1998 too.",
+    "The floor is Windows 98, not 95: the guest must be Win98-class with 256 colours and working 16-bit audio, and the game decodes Smacker video (61 SMK files, 265 MB) through `Smackw32.dll`. ADR 0012's prerequisites (256-colour vmdisp9x on v86's PCI ids, 1:1 pointer) and ADR 0016's 'still not achieved in-browser' all still apply, on top of ADR 0009's v86 state-slot model.",
+    "Heaviest install class in the catalog: a 443 MB image that must stay mounted at play time (README §1.4 forbids ejecting), a 15 MB+ install, and a whole-machine save slot per child. ADR 0009 measured that a merely-mounted image reappears in every saved state.",
+    "Provenance is thin: one ISO in an uncurated collection (`clearancebin_kidsoftware`), manifest hashes we never verified against bytes we hold, and the per-file md5 disagreement above.",
+    "Content unscreened for a 7-8-year-old by us. Independent coverage puts it at ages 6-10 and squarely educational (volcano science), but nothing was run here, and the app's rule is that a human looks before a child does.",
+    "Registration URL on the disc (`MSBVREG.URL` → http://www.microsoft.com/kids/msb/msbredirect/volcanoreg/) is long dead; the app must never let the guest reach it. The game's own Start-menu path is Programs ▸ Microsoft Kids ▸ Scholastic's The Magic School Bus Volcano."
+  ],
+  "blocker": "BLOCKER 1 (hard, structural): no Win9x runtime in the app. src/runtime/register.ts registers jsdos + scummvm builders only, and src/lib/installer.ts:517 throws `NoBuilder('No runtime for v86 yet')` for anything else; ADR 0009 specified v86 + `save_state()` slots for this slice and ADR 0012/0016 leave the required 256-colour + 1:1-pointer guest unbuilt. Until that ships, no recipe for this disc can install, so none was written. BLOCKER 2 (this title, specifically): there is no 16-bit or DOS payload anywhere on the disc to rescue it the way DK Human Body and Mega Math Blaster were rescued on Windows 3.1 — both on-disc executables are PE32/0x14c with IMAGE_FILE_32BIT_MACHINE, and the disc's own README asks Windows 98 or later. BLOCKER 3: the ScummVM hope is closed for now too — upstream flags `msb_volcano` GAME_NOT_IMPLEMENTED + ADGF_UNSUPPORTED, and our wasm bundle keeps only `libscumm.so`. No media was downloaded, so sha1/md5 remain unverified by us.",
+  "nextStep": "Ordered. (1) Do not revisit before the v86 Win9x runtime milestone exists; when it does, prove it on a title we already understand (Mega Math Blaster, per ADR 0012/0016) rather than on this one. (2) If an owner wants this title by name, first re-fetch the ISO into ~/retro-media/msb-volcano/ and verify md5 f1be62b11cce32317fb5a70de0ee634e / sha1 ba9871784a09993a748847c75f70e98f160dfeaa (needs ≥ 4 G free; /home read 5.7 G on 2026-12-11), then install `INSTALL\\SETUP.EXE` in a native Windows 98 SE box — that also produces the installed tree (MSBVolc.exe + Mtplay32.exe + `System\\Player\\mPlugins`) that a ScummVM mTropolis attempt would need anyway, and lets the per-file md5 disagreement be explained. (3) Watch `engines/mtropolis/detection_tables.h` upstream: the boot script for this exact game already exists (`bootMsbVolcanoWin`, main segment `workspace/MSB/SignInV.mfx`), so if it ever moves off ADGF_UNSUPPORTED the port here is one more entry in scripts/fetch-scummvm.mjs's pinned list plus a `scummvm` recipe — that is a smaller milestone than v86-with-Win98, and it is the only cheap path to this title. (4) Run the content screen with the parent present as part of whatever session first shows pixels, and record it here as C3/C4 evidence. (5) If it survives all that, its recipe is a `win9x` build block (one CD mount + a generated C:\\W9XAPP.BAT launcher, the shape ADR 0012 says the builder must add) — never a Win3.1 `files`/`patches` block. (6) Meanwhile the honest answer to the parent who asked for 'the Magic School Bus volcano one' is the Win 3.1-era shelf (msb-human-body, msb-solar-system, msb-ocean): Volcano Adventure is a 2001 mTropolis Activity Center from a different engine family, five years and one runtime after those.",
+  "references": [
+    "https://archive.org/details/msb-volcano",
+    "https://archive.org/metadata/msb-volcano",
+    "https://www.mobygames.com/game/9871/scholastics-the-magic-school-bus-volcano-adventure-activity-cent/",
+    "https://news.microsoft.com/2001-07-31/microsoft-and-scholastic-entertainment-heat-up-the-summer-with-a-mountain-of-volcanic-facts/",
+    "https://www.latimes.com/archives/la-xpm-2001-aug-23-tt-37471-story.html",
+    "https://www.macworld.com/article/162292/volcanoes.html",
+    "http://macintoshgarden.org/games/the-magic-school-bus-volcano-adventure",
+    "https://raw.githubusercontent.com/scummvm/scummvm/master/engines/mtropolis/detection_tables.h",
+    "https://raw.githubusercontent.com/scummvm/scummvm/master/engines/mtropolis/detection.cpp",
+    "https://raw.githubusercontent.com/scummvm/scummvm/master/engines/mtropolis/boot.cpp",
+    "https://wiki.archive.org/tutorials:toolkit:downloading_files_gracefully",
+    "file:///home/david/.cache/rl-work/msb-volcano/probe-remote.mjs",
+    "file:///home/david/.cache/rl-work/msb-volcano/disc.py",
+    "file:///home/david/.cache/rl-work/volcano-tree/docs/adr/0009-win9x.md",
+    "file:///home/david/.cache/rl-work/volcano-tree/docs/adr/0012-win9x-install.md",
+    "file:///home/david/.cache/rl-work/volcano-tree/docs/adr/0016-win9x-display.md",
+    "file:///home/david/.cache/rl-work/volcano-tree/docs/adr/0019-win31-int33-pointer.md",
+    "file:///home/david/.cache/rl-work/volcano-tree/docs/adr/0020-win31-integration-driver.md"
+  ]
+}
