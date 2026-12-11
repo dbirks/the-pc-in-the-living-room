@@ -2207,6 +2207,13 @@ async function build(
   const url = bundleUrlFor(gameId);
   await dropJsdosBundleCache(url);
   const bundle = await readFile(`games/${gameId}/${BUNDLE_FILE}`);
+  // ADR 0030 §4: the installer trusts each *source* (sha1, checked at download) and
+  // believed the bundle it wrote. One member whose bytes disagree with the header beside
+  // them kills the whole title — `_zip_to_fs` in `wdosbox-x.js` treats a CRC error as
+  // fatal — and looks to a parent exactly like the emulator bug: a black stage, a Trouble
+  // card, nothing to press. So read the bundle back and check every member.
+  onProgress?.(0.98, 'checking the packed game');
+  await verifyPackedBundle(bundle);
   onProgress?.(1, 'ready');
 
   const launch: LaunchConfig = {
@@ -2246,6 +2253,83 @@ function textEntry(name: string, text: string): PendingEntry {
     uncompressedSize: data.length,
     data,
   };
+}
+
+// ---------------------------------------------------------------------------
+// the packed bundle, read back and checked (docs/adr/0030 §4)
+// ---------------------------------------------------------------------------
+
+/** What {@link checkPackedBundle} walked over, and what disagreed with itself. */
+export interface PackedBundleCheck {
+  /** Members whose bytes were read and CRC'd (folders included: they carry a header too). */
+  members: number;
+  /** Uncompressed bytes of those members. */
+  bytes: number;
+  /** `name: why` for each member the bundle cannot vouch for, in archive order. */
+  bad: string[];
+}
+
+/**
+ * Read a written bundle member by member and check every member's CRC against the bytes
+ * the bundle really holds — the same promise the installer already makes about each
+ * *source*, turned around to point at its own output (docs/adr/0030 §4, where one member
+ * of `c/WINDOWS/SYSTEM/ARIALBI.TTF` was packed with a right header and wrong bytes and
+ * every launch of an installed, approved, 200 MB game died at `zip_to_fs: CRC error`).
+ *
+ * Streaming on purpose: a 2 GB bundle must not come back into memory. A deflated member
+ * is inflated through the same `zipEntryChunks` the builder copied with — a member whose
+ * stream will not stop where its header says it stops is exactly one of the damages this
+ * looks for, and a length mismatch is reported as a bad member rather than thrown.
+ */
+export async function checkPackedBundle(
+  file: File,
+  onStep?: (done: number, of: number) => void,
+): Promise<PackedBundleCheck> {
+  const entries = (await readZipIndex(file)).filter((entry) => !entry.isDirectory);
+  const bad: string[] = [];
+  let members = 0;
+  let bytes = 0;
+  for (const entry of entries) {
+    members += 1;
+    if (entry.method !== 0 && entry.method !== 8) {
+      bad.push(`${entry.name}: method ${entry.method} in a bundle we wrote ourselves`);
+      continue;
+    }
+    const crc = new Crc32();
+    let size = 0;
+    try {
+      const offset = await localDataOffset(file, entry);
+      for await (const chunk of zipEntryChunks(file, entry, offset)) {
+        crc.update(chunk);
+        size += chunk.length;
+      }
+    } catch (err) {
+      bad.push(`${entry.name}: ${(err as Error).message}`);
+      continue;
+    }
+    if (size !== entry.uncompressedSize) {
+      bad.push(`${entry.name}: ${size} bytes where the header says ${entry.uncompressedSize}`);
+    } else if (crc.value !== (entry.crc >>> 0)) {
+      bad.push(`${entry.name}: CRC ${crc.value.toString(16).padStart(8, '0')} where the header says ${entry.crc.toString(16).padStart(8, '0')}`);
+    }
+    bytes += size;
+    onStep?.(members, entries.length);
+  }
+  return { members, bytes, bad };
+}
+
+/**
+ * {@link checkPackedBundle}, as the install's answer: a damaged member fails the install
+ * with a row a parent can act on, and the repair is the one the app already offers —
+ * rebuild the bundle from the sources, which the failed install's *Try again* does.
+ */
+async function verifyPackedBundle(file: File): Promise<void> {
+  const check = await checkPackedBundle(file);
+  if (check.bad.length === 0) return;
+  throw new JsdosBuildError(
+    `the packed game came out damaged (${check.bad.length} of ${check.members} members;`
+    + ` first: ${check.bad[0]}) — repair rebuilds it from the game's files`,
+  );
 }
 
 export const jsdosBuilder: Builder = {

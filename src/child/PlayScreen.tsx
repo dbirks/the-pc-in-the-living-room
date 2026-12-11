@@ -187,6 +187,23 @@ function pictureNeverReachedScreen(err: unknown): boolean {
   );
 }
 
+/**
+ * The runtime's "the emulator thread trapped" signal, read off the error the same way
+ * `pictureNeverReachedScreen` is read — `src/runtime/jsdos.ts` is lazily loaded and this
+ * screen must not pull it in at module scope (docs/ARCHITECTURE.md "Runtime interface").
+ * ADR 0030 measures 5 traps in 26 launches of one Win 3.1 title, all 9.5 – 10.5 s after
+ * the tap, with the session's persistence archive byte-identical before and after; the
+ * gate is the runtime's own (`earlyEmulatorCrash`): under 60 s old, and not one key or
+ * tap of the child's had reached the guest. Anything else — a trap mid-game, a crash on
+ * an unmarked error — stays the Trouble screen it is today.
+ */
+function crashRelaunchOf(err: unknown): { msSinceStart: number } | null {
+  if (typeof err !== 'object' || err === null) return null;
+  const e = err as { emulatorCrashed?: unknown; earlyRelaunch?: unknown; msSinceStart?: unknown };
+  if (e.emulatorCrashed !== true || e.earlyRelaunch !== true) return null;
+  return { msSinceStart: typeof e.msSinceStart === 'number' ? e.msSinceStart : 0 };
+}
+
 function leaveToShelf(navigate: (to: string) => void): void {
   if (typeof navigator !== 'undefined' && navigator.userAgent.includes('jsdom')) {
     navigate('/');
@@ -243,6 +260,13 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
    * not a thing a seven-year-old can act on, and a second session in a clean host
    * paints (measured: 4 of 4 after the first stayed black), so the app retries the
    * start it already knows how to do — once — and only then admits it needs a grown-up.
+   *
+   * ADR 0030's early wasm trap spends **this same** budget rather than carrying a second
+   * one, and the reason is the child's waiting time, not our bookkeeping: both failures
+   * say the same sentence ("the app will start that again, once") and two budgets let a
+   * title that wedges and then traps make them watch three boots with no game in any of
+   * them. The two classes are also independent, so sharing costs a child who is unlucky
+   * in both roughly the product of their rates (a wedge is the rare one today).
    */
   const wedgedRelaunchRef = useRef(false);
   /**
@@ -258,6 +282,8 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   const launchRef = useRef<((container: HTMLElement, row: GameRecord, restore: SaveRecord | undefined) => Promise<void>) | null>(null);
   const goingHomeRef = useRef(false);
   const failedRef = useRef(false);
+  /** Any `running.save()` this session answered; ADR 0030's relaunch asks it. */
+  const savedThisSessionRef = useRef(false);
   const mountedRef = useRef(true);
   const slowTimerRef = useRef<number | null>(null);
 
@@ -361,6 +387,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     goPhase('saving');
     const running = runningRef.current;
     if (running !== null) {
+      savedThisSessionRef.current = true; // ADR 0030: from here on a crash is not relaunchable
       try {
         await running.save();
       } catch (err) {
@@ -487,17 +514,33 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
             // looking at the done card, the session has said all it has to say, and
             // a late crash signal must not take the card away from them.
             if (endedRef.current) return;
-            // The emulator is up and the screen is black: the runtime says so with
-            // `PictureNeverReachedScreenError`, and this is where the child's second
-            // chance lives. One relaunch, out loud in the parent's log; a second wedged
-            // session lands on Trouble like any other failure.
-            // Only relaunch the session the child is actually looking at. This error
-            // arrives from the runtime's background wake loop, which can report a wedge
-            // seconds after the child left (Home, the shelf, an unmount) — relaunching
-            // then would start a game behind their back and hold the runtime Web Lock
-            // from under the next tile they tap.
+            // Two failures look the same to a seven-year-old — a stage with no game on it,
+            // and no way out but Home — and both get the same answer: the app starts the
+            // session it was already asked for **once**, by itself, out loud in the parent's
+            // log, and shows Trouble if the second attempt fails too.
+            //   * the emulator is up and the canvas stayed black: `PictureNeverReachedScreenError`
+            //     (docs/adr/0028);
+            //   * the emulator thread trapped while the game was starting, before the child
+            //     had a key or a tap into it: `EmulatorCrashError` with `earlyRelaunch`
+            //     (docs/adr/0030 — 5 traps in 26 launches of one Win 3.1 title, all ~10 s in,
+            //     the session's persistence archive byte-identical across them).
+            // The budget is one per game the child asked for, shared by the two (see
+            // `wedgedRelaunchRef`), and the crash half additionally asks that nothing has been
+            // saved in this session: `save()` is the app's own signal that it took a state the
+            // child cared about, and a relaunch would then be a rewind nobody asked for.
+            // Only relaunch the session the child is actually looking at. These errors
+            // arrive from the runtime's background listeners, which can report seconds after
+            // the child left (Home, the shelf, an unmount) — relaunching then would start a
+            // game behind their back and hold the runtime Web Lock from under the next tile
+            // they tap.
+            const crash = crashRelaunchOf(err);
+            const relaunch = pictureNeverReachedScreen(err)
+              ? ('black' as const)
+              : crash !== null && !savedThisSessionRef.current
+                ? ('crash' as const)
+                : null;
             if (
-              pictureNeverReachedScreen(err)
+              relaunch !== null
               && !wedgedRelaunchRef.current
               && !goingHomeRef.current
               && mountedRef.current
@@ -505,9 +548,14 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
             ) {
               wedgedRelaunchRef.current = true;
               void (async (): Promise<void> => {
-                await logEvent('warn', 'Play: the game came up black, so the app started it again', {
+                await logEvent('warn', relaunch === 'crash'
+                  ? 'Play: the emulator crashed while starting, so the app started it again'
+                  : 'Play: the game came up black, so the app started it again', {
                   gameId,
-                  detail: `${describe(err)} — one relaunch, no child action needed`,
+                  detail: relaunch === 'crash'
+                    ? `${describe(err)} — ${crash?.msSinceStart ?? 0} ms into the session, no key or tap had reached it`
+                      + ' and nothing was saved, so one relaunch, no child action needed'
+                    : `${describe(err)} — one relaunch, no child action needed`,
                 });
                 await stopAndRelease();
                 if (!mountedRef.current || goingHomeRef.current) return;
@@ -642,6 +690,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     if (container === null) return;
     launchedRef.current = true;
     wedgedRelaunchRef.current = false; // a fresh ask from the child gets its own single retry
+    savedThisSessionRef.current = false; // a new session has not been asked to save anything
     endedRef.current = false; // and a fresh game has not ended yet (docs/adr/0029)
     void launch(container, gameRef.current, restoreRef.current);
   }, [launchNonce, phase, launch]);
@@ -711,6 +760,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     if (goingHomeRef.current) return; // Home wins the race with the green button
     endedRef.current = false;
     wedgedRelaunchRef.current = false; // a fresh ask gets its own single retry
+    savedThisSessionRef.current = false; // and this one has not been asked to save either
     void (async (): Promise<void> => {
       await stopAndRelease();
       if (!mountedRef.current || goingHomeRef.current) return;
@@ -945,6 +995,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   const goReady = (restore: SaveRecord | undefined) => {
     restoreRef.current = restore;
     wedgedRelaunchRef.current = false; // "Keep going"/"Start over" is a fresh ask
+    savedThisSessionRef.current = false; // and the child's choice starts a session that has saved nothing
     goPhase('loading');
     setLaunchNonce((n) => n + 1);
   };

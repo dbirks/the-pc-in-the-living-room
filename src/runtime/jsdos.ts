@@ -545,6 +545,66 @@ export function pictureNeverReachedScreen(err: unknown): boolean {
   );
 }
 
+/**
+ * How long after a session began a wasm trap is still early enough to answer with a
+ * relaunch (docs/adr/0030). Measured: the five traps of 26 launches all landed 9.5 –
+ * 10.5 s after the tile tap, as `WIN.COM` took over, and the 95 % CI of that rate
+ * (8.5 % – 37.9 %) is wide enough that the mitigation must not depend on the exact
+ * number. 60 s is a round multiple of the worst observed trap and still far short of
+ * the time a Win 3.1 title takes to reach something a child can lose; a later crash
+ * keeps the Trouble screen it has today.
+ */
+export const EARLY_CRASH_MS = 60_000;
+
+/**
+ * The emulator thread died (a wasm trap: `unreachable`, `null function`) — marked so
+ * the screen can tell it apart from every other `onTrouble` and give it the one
+ * automatic relaunch ADR 0030 proposes. The three numbers travel with it because the
+ * decision is not "did it crash" but "did the child have anything to lose": how far
+ * into the session the trap landed, whether their own key or tap had reached the
+ * guest by then, and whether the guest had painted anything.
+ */
+export class EmulatorCrashError extends Error {
+  /** Marker PlayScreen matches on without importing this module. */
+  readonly emulatorCrashed = true;
+  /** Milliseconds from the start of this session to the trap. */
+  readonly msSinceStart: number;
+  /** True once a trusted key or pointer event had reached the guest. */
+  readonly guestTookInput: boolean;
+  /** True if the canvas had already received a frame when the trap landed. */
+  readonly paintedBefore: boolean;
+  /**
+   * The gate, applied by the runtime — the half that owns the measurement — so the screen
+   * matches on one boolean instead of importing a threshold: early enough, and not one
+   * key or tap of the child's had reached the guest. "Nothing painted yet" (ADR 0030's
+   * words) is *not* the gate: the measured traps land with the DOS banner on screen (the
+   * canvas lit at ~5 s, the trap at ~10 s), so that wording would veto the relaunch in
+   * exactly the case it is built for, while "the child never touched it" is what actually
+   * guarantees there is nothing of theirs to lose.
+   */
+  readonly earlyRelaunch: boolean;
+
+  constructor(text: string, info: { msSinceStart: number; guestTookInput: boolean; paintedBefore: boolean }) {
+    super(`the game stopped working: the emulator crashed (${text.slice(0, 200) || 'no message'})`);
+    this.name = 'EmulatorCrashError';
+    this.msSinceStart = info.msSinceStart;
+    this.guestTookInput = info.guestTookInput;
+    this.paintedBefore = info.paintedBefore;
+    this.earlyRelaunch = info.msSinceStart < EARLY_CRASH_MS && info.guestTookInput === false;
+  }
+}
+
+/**
+ * "A crash the screen should answer by starting the game again itself" — read off an
+ * unknown error the way {@link pictureNeverReachedScreen} is read, so PlayScreen needs
+ * neither this module nor its threshold.
+ */
+export function earlyEmulatorCrash(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const e = err as { emulatorCrashed?: unknown; earlyRelaunch?: unknown };
+  return e.emulatorCrashed === true && e.earlyRelaunch === true;
+}
+
 type WakeOutcome = WakeVerdict;
 
 function wakeUntilPainted(
@@ -1407,17 +1467,30 @@ export function runLaunchSteps(
   return { done, cancel: () => finish('stopped') };
 }
 
-/** Watch `target` for input that came from the child themself; returns the detach. */
-function watchTrustedInput(target: EventTarget, onInput: () => void): () => void {
+/** Which of the two wires a child's input travels on; see {@link watchTrustedInput}. */
+type InputWire = 'key' | 'pointer';
+
+/**
+ * Watch `target` for input that came from the child themself; returns the detach.
+ * `wires` narrows it to one of the two (default: both) — the launch script watches
+ * both on `window`, a session watches its keys on `window` and its pointers on the
+ * game surface (docs/adr/0030).
+ */
+function watchTrustedInput(
+  target: EventTarget,
+  onInput: () => void,
+  wires: readonly InputWire[] = ['key', 'pointer'],
+): () => void {
   const note = (event: Event): void => {
     if (event.isTrusted) onInput();
   };
   const capture = { capture: true } as const;
-  target.addEventListener('keydown', note, capture);
-  target.addEventListener('pointerdown', note, capture);
+  const names: InputWire[] = [];
+  if (wires.includes('key')) names.push('key');
+  if (wires.includes('pointer')) names.push('pointer');
+  for (const wire of names) target.addEventListener(wire === 'key' ? 'keydown' : 'pointerdown', note, capture);
   return () => {
-    target.removeEventListener('keydown', note, capture);
-    target.removeEventListener('pointerdown', note, capture);
+    for (const wire of names) target.removeEventListener(wire === 'key' ? 'keydown' : 'pointerdown', note, capture);
   };
 }
 
@@ -1758,6 +1831,22 @@ async function start(options: StartOptions): Promise<RunningGame> {
   // Which emulator worker belongs to this session: `watchWorkerErrors` stamps the
   // moment each one was built, and the exit watcher compares (docs/adr/0029).
   const sessionBeginsAtMs = Date.now();
+  /**
+   * Has the child's own input reached the guest yet (docs/adr/0030)? Keys are watched on
+   * `window` because that is where js-dos 8.5.4 hangs its keydown handler (see
+   * `JsdosGame.focus`); pointers on the game surface, because that is where our own
+   * forwarder and js-dos' mouse plugin pick them up — a tap on the round Home button or
+   * on a loading screen is not the child steering the guest. Untrusted events do not
+   * count, so neither does the audio wake's synthetic `pointerdown` below. Cheap: two
+   * capture listeners, one boolean, detached with the session.
+   */
+  let guestTookInput = false;
+  const detachKeyWatch = watchTrustedInput(window, () => {
+    guestTookInput = true;
+  }, ['key']);
+  const detachGuestPointerWatch = watchTrustedInput(host, () => {
+    guestTookInput = true;
+  }, ['pointer']);
   const props = Dos(host, {
     url,
     pathPrefix: `${VENDOR_BASE}/emulators/`,
@@ -1810,6 +1899,9 @@ async function start(options: StartOptions): Promise<RunningGame> {
     if (launchWatch === null) revealPicture();
   } catch (err) {
     navigator.serviceWorker.removeEventListener('message', forwardProgress);
+    // The session is over before it had a `running` to hang its detachers on.
+    detachKeyWatch();
+    detachGuestPointerWatch();
     try {
       await props.stop();
     } catch {
@@ -1869,6 +1961,8 @@ async function start(options: StartOptions): Promise<RunningGame> {
     rescue.stop();
     detachPointer?.();
     detachExitWatch();
+    detachKeyWatch();
+    detachGuestPointerWatch();
     // ADR 0025: stopping the session stops the script with it, whatever step it
     // had reached.
     launchRun?.cancel();
@@ -2050,7 +2144,13 @@ async function start(options: StartOptions): Promise<RunningGame> {
     void logEvent('error', 'js-dos: the emulator crashed', { gameId: game.id, detail: text.slice(0, 500) });
     // The emulator's own words travel with it, so the grown-up's "Play:" row says what
     // broke instead of only our stack (seen on a TV: two rows, the useful one separate).
-    onTrouble?.(new Error(`the game stopped working: the emulator crashed (${text.slice(0, 200) || 'no message'})`));
+    // The error is marked, because PlayScreen gives an early crash ADR 0030's one
+    // automatic relaunch and a late one the Trouble screen it has always shown.
+    onTrouble?.(new EmulatorCrashError(text, {
+      msSinceStart: Date.now() - sessionBeginsAtMs,
+      guestTookInput,
+      paintedBefore: painted,
+    }));
   };
   window.addEventListener(WORKER_ERROR_EVENT, onWorkerError);
   command.events().onExit?.(() => {

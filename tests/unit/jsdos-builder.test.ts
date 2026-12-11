@@ -21,6 +21,8 @@ import { __resetMemoryOpfs, __setOpfsBackend, readFile, writeFile } from '../../
 import {
   archiveLayoutFromHint,
   autoexecLines,
+  BUNDLE_FILE,
+  checkPackedBundle,
   dosboxConf,
   findCdImage,
   jsdosBuilder,
@@ -1422,5 +1424,87 @@ describe('the game-ended step', () => {
     );
     const bundle = await bundleOf('unit-game');
     expect(autoexecOf(bundle.conf).slice(-1)).toEqual([GAME_END_STEP]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// the packed bundle, read back and checked (docs/adr/0030 §4)
+// ---------------------------------------------------------------------------
+
+describe('checkPackedBundle — does the bundle we wrote agree with itself', () => {
+  /**
+   * Flip one byte inside the *data* of one member, leaving every header exactly as it
+   * was — the damage docs/adr/0030 §4 measured: a right header over wrong bytes. The
+   * member is found through the central directory, so this works on a deflated stream
+   * too, where the content is not visible as bytes.
+   */
+  function damageMember(zip: Uint8Array, name: string): Uint8Array {
+    const bytes = Uint8Array.from(zip);
+    const view = new DataView(bytes.buffer);
+    const local = findLocalHeader(bytes, view, name);
+    const dataAt = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    if (dataAt >= bytes.length - 1) throw new Error(`${name}: no data to damage in the fixture`);
+    bytes[dataAt + 1] = (bytes[dataAt + 1] ?? 0) ^ 0xff;
+    return bytes;
+  }
+
+  /** The offset of a member's local file header, read off the central directory. */
+  function findLocalHeader(bytes: Uint8Array, view: DataView, name: string): number {
+    for (let i = 0; i + 46 <= bytes.length; i += 1) {
+      if (view.getUint32(i, true) !== 0x02014b50) continue;
+      const nameLength = view.getUint16(i + 28, true);
+      if (new TextDecoder().decode(bytes.subarray(i + 46, i + 46 + nameLength)) !== name) continue;
+      return view.getUint32(i + 42, true);
+    }
+    throw new Error(`no central directory record for ${name}`);
+  }
+
+  it('says nothing about a bundle the builder just wrote', async () => {
+    const zip = makeZip([
+      { name: 'GAME/README.TXT', content: 'read me first' },
+      { name: 'GAME/LEVEL1.DAT', content: 'p'.repeat(400), method: 8 },
+    ]);
+    await stageSource('unit-game', 'game.zip', zip);
+    await jsdosBuilder.build(
+      'unit-game',
+      recipeFor({ mounts: [{ drive: 'C', source: 'game.zip' }], start: 'GAME\\README.TXT' }, { 'game.zip': zip.length }),
+    );
+    const check = await checkPackedBundle(await readFile(`games/unit-game/${BUNDLE_FILE}`));
+    // The generated `.jsdos/` files and the folder records are members too; only the
+    // files among them carry a CRC worth checking.
+    expect(check.members).toBeGreaterThanOrEqual(5);
+    expect(check.bytes).toBeGreaterThan(0);
+    expect(check.bad).toEqual([]);
+  });
+
+  it('names a stored member whose bytes disagree with the header beside them', async () => {
+    const zip = damageMember(makeZip([{ name: 'WINDOWS/SYSTEM/ARIALBI.TTF', content: 'a'.repeat(500) }]), 'WINDOWS/SYSTEM/ARIALBI.TTF');
+    await stageSource('unit-game', 'win31.zip', zip);
+    await expect(
+      jsdosBuilder.build(
+        'unit-game',
+        recipeFor({ mounts: [{ drive: 'C', source: 'win31.zip' }] }, { 'win31.zip': zip.length }),
+      ),
+    ).rejects.toThrow(/damaged[\s\S]*ARIALBI\.TTF[\s\S]*CRC/s);
+  });
+
+  it('names a deflated member whose stream will not stop where its header says', async () => {
+    const zip = damageMember(makeZip([{ name: 'GAME/DATA.DAT', content: 'b'.repeat(600), method: 8 }]), 'GAME/DATA.DAT');
+    await stageSource('unit-game', 'game.zip', zip);
+    const check = await checkPackedBundle(new File([zip as unknown as ArrayBuffer], 'game.jsdos'));
+    expect(check.bad).toHaveLength(1);
+    expect(check.bad[0]).toContain('GAME/DATA.DAT');
+    // …and the install refuses the game rather than handing it to a child.
+    await expect(
+      jsdosBuilder.build('unit-game', recipeFor({ mounts: [{ drive: 'C', source: 'game.zip' }] }, { 'game.zip': zip.length })),
+    ).rejects.toThrow(/came out damaged/);
+  });
+
+  it('says how many members it walked over, and fails the install once', async () => {
+    const zip = damageMember(makeZip([{ name: 'A.TXT', content: 'c'.repeat(300) }]), 'A.TXT');
+    await stageSource('unit-game', 'game.zip', zip);
+    await expect(
+      jsdosBuilder.build('unit-game', recipeFor({ mounts: [{ drive: 'C', source: 'game.zip' }] }, { 'game.zip': zip.length })),
+    ).rejects.toThrow(/came out damaged \(1 of \d+ members[\s\S]*repair rebuilds it/);
   });
 });

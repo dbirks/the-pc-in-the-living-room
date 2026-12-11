@@ -4,7 +4,14 @@
  * window so jsdos.ts can send the child to the Trouble screen.
  */
 import { describe, expect, it } from 'vitest';
-import { WORKER_ERROR_EVENT, watchWorkerErrors } from '../../src/runtime/jsdos';
+import {
+  earlyEmulatorCrash,
+  EARLY_CRASH_MS,
+  EmulatorCrashError,
+  PictureNeverReachedScreenError,
+  WORKER_ERROR_EVENT,
+  watchWorkerErrors,
+} from '../../src/runtime/jsdos';
 
 class FakeWorker extends EventTarget {
   constructor(public url: string | URL) {
@@ -72,3 +79,44 @@ function message(data: unknown): Event {
   Object.defineProperty(event, 'data', { value: data });
   return event;
 }
+
+/**
+ * The same trap, now marked (docs/adr/0030): PlayScreen gives an early one the app's own
+ * relaunch and a late one the Trouble screen, and it decides from the error alone — it
+ * may not import this lazily loaded module at module scope (docs/ARCHITECTURE.md).
+ */
+describe('EmulatorCrashError — what the screen is allowed to read off a crash', () => {
+  const at = (msSinceStart: number, guestTookInput: boolean): EmulatorCrashError =>
+    new EmulatorCrashError('Uncaught RuntimeError: null function', { msSinceStart, guestTookInput, paintedBefore: true });
+
+  it('carries the emulator\'s own words, the moment it landed, and the child\'s input', () => {
+    const err = at(10_400, false);
+    expect(err.name).toBe('EmulatorCrashError');
+    expect(err.message).toContain('the emulator crashed');
+    expect(err.message).toContain('Uncaught RuntimeError: null function');
+    expect(err.msSinceStart).toBe(10_400);
+    expect(err.guestTookInput).toBe(false);
+    // ADR 0030's five traps all landed with the DOS banner on the canvas: the picture is
+    // not the data-loss gate, the child's own input is.
+    expect(err.paintedBefore).toBe(true);
+  });
+
+  it('says relaunchable for a trap in the first minute with no input, and not otherwise', () => {
+    expect(at(9_500, false).earlyRelaunch).toBe(true);
+    expect(at(EARLY_CRASH_MS - 1, false).earlyRelaunch).toBe(true);
+    expect(at(10_400, true).earlyRelaunch).toBe(false); // the child had a key into the guest
+    expect(at(EARLY_CRASH_MS, false).earlyRelaunch).toBe(false); // mid-game: Keep going may have a state
+    expect(at(300_000, true).earlyRelaunch).toBe(false);
+  });
+
+  it('is read off an unknown error by the marker pair, and by nothing else', () => {
+    expect(earlyEmulatorCrash(at(10_000, false))).toBe(true);
+    expect(earlyEmulatorCrash(at(10_000, true))).toBe(false);
+    expect(earlyEmulatorCrash(new Error('the game stopped working: the emulator crashed (boom)'))).toBe(false);
+    expect(earlyEmulatorCrash(new PictureNeverReachedScreenError())).toBe(false);
+    expect(earlyEmulatorCrash(null)).toBe(false);
+    expect(earlyEmulatorCrash('the emulator crashed')).toBe(false);
+    // A crash that says so but carries no gate is not a licence to restart.
+    expect(earlyEmulatorCrash({ emulatorCrashed: true })).toBe(false);
+  });
+});

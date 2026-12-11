@@ -1,6 +1,7 @@
 # 0030. The Windows 3.1 wasm trap: measured rate, what it is not, and the one cheap mitigation
 
-Status: Proposed (measured; no recipe change shipped, and one open question for the next round)
+Status: Accepted for the mitigation (measured 2026-12-10; both proposals implemented 2026-12-11 — see
+"Implemented". The trap itself is not fixed: the vendored emulator is unchanged and a boot still traps)
 Date: 2026-12-10
 Refines: `0028` (which recovers a wedged black session but not a trapped one), documents the crash `0023`/`0025` only mentioned in passing
 
@@ -210,3 +211,159 @@ pnpm exec playwright test -c ~/.cache/rl-work/win31-trap/harness/pw.config.ts -g
   `node_modules/js-dos/dist/emulators/types/emulators.d.ts` (no `updateConfig` in this version's
   `CommandInterface`, which is why a config change means a new bundle), and the vendored
   `public/vendor/js-dos/emulators/wdosbox-x.js` (`_zip_to_fs` → `Unable to extract bundle archive`).
+
+## Implemented (2026-12-10/11, the win31-relaunch slice)
+
+Both proposals in "Decision" are shipped. Nothing in `src/catalog/recipes.ts` changed; the emulator was not
+bumped; the trap itself is still there. What changed is what the child wears, and what a damaged pack costs.
+
+**1. An early trap restarts the game once, by itself** (`src/runtime/jsdos.ts`, `src/child/PlayScreen.tsx`).
+
+* `onWorkerError` now raises `new EmulatorCrashError(text, { msSinceStart, guestTookInput, paintedBefore })`
+  instead of a bare `Error`: same words for the parent's log, plus the three facts the decision needs.
+  `EARLY_CRASH_MS = 60_000`, and the class computes `earlyRelaunch = msSinceStart < EARLY_CRASH_MS &&
+  !guestTookInput`, so the gate lives with the measurement and the screen matches on one marker pair
+  (`emulatorCrashed` + `earlyRelaunch`) exactly as it already matches on `pictureNeverReachedScreen` —
+  `src/runtime/jsdos.ts` stays lazily loaded (docs/ARCHITECTURE.md "Runtime interface").
+* `guestTookInput` is the cheap input flag this file did not have: two capture listeners installed with the
+  session, `keydown` on `window` (where js-dos 8.5.4 hangs its key wire) and `pointerdown` on the game surface
+  (where our forwarder and js-dos' mouse plugin pick pointers up), trusted events only — so the audio wake's
+  synthetic `pointerdown` does not count and a tap on the round Home button is not "the child steering the
+  guest". Detached with the session, one boolean in between.
+* **"Nothing painted yet" is not the gate, and could not be.** A clean boot shows the guest 6.0 – 6.7 s after
+  the tap (measured with a harness that counts only a picture the child can actually see — the loading cover
+  carries the game's own cover art and its pixels are as bright as a booted guest; an early version of this
+  harness was fooled by that, which is why the first batches' "paint" numbers read ~3.5 s), and every trap here
+  landed 7.9 – 12.1 s after the tap, i.e. *after* the canvas lit. Gating on "not one frame painted" would have
+  vetoed 7 of 7 relaunches. What does guarantee there is nothing of the child's to lose is their own input and
+  the app's own save: no trusted key or pointer event had reached the guest (`guestTookInput`, watched at the
+  two wires a child's input actually uses — `keydown` on `window`, where js-dos 8.5.4 hangs its key handler, and
+  `pointerdown` on the game surface, where our forwarder and js-dos' mouse plugin pick pointers up; the audio
+  wake's synthetic `pointerdown` is untrusted and does not count), and the session had never been asked to
+  `save()` (`savedThisSessionRef` — today the only app save point is the round Home button, so this half is a
+  restatement of the rule rather than a second net, and it is written down so a future auto-save cannot quietly
+  break the promise).
+
+* PlayScreen's relaunch path takes `PictureNeverReachedScreenError` **or** an early `EmulatorCrashError` on
+  the same single budget per tap (one `wedgedRelaunchRef`, not two): both say "the app will start that again,
+  once", and two budgets let a title that wedges and then traps make a child watch three boots with no game
+  in any of them. The log row names which one it was: `warn` `Play: the emulator crashed while starting, so
+  the app started it again`, detail carrying the emulator's own words, the milliseconds and the two conditions.
+  A second crash of the same tap → Trouble, unchanged (`Play: The game stopped working`).
+
+**2. The packed bundle is read back and CRC'd at install** (`src/runtime/jsdos-builder.ts`).
+
+* `checkPackedBundle(file)` walks the written `game.jsdos` member by member through the same
+  `readZipIndex` + `zipEntryChunks` the builder copied with, streaming (one `COPY_CHUNK` at a time), and
+  returns `{ members, bytes, bad }`, where `bad` names each member whose bytes disagree with its header —
+  a CRC that does not match, a length that does not, a stream that will not stop where the header says, an
+  unexpected method. `build()` calls it after writing and before reporting `ready`; a non-empty `bad` throws
+  `JsdosBuildError: the packed game came out damaged (N of M members; first: <name>) — repair rebuilds it
+  from the game's files`, which lands as the install's error row and the parent's *Try again* re-packs it.
+* Cost, measured on the biggest thing we ship: **4 s** for a 191 MB / 2,130-member `msb-human-body` bundle
+  (2,059 file members, all clean) with a page-side CRC32 + `DecompressionStream('deflate-raw')` walk
+  (`~/.cache/rl-work/win31-relaunch/run/crc/check.json`); the app's own fflate walk runs inside the same
+  install that took 297 s end to end, the 197 MB download included. The install's progress label for the walk
+  is "checking the packed game" (`0.98`), so a parent watching the bar sees the pause for what it is.
+
+**Did the ADR's damaged member come out of the builder? Not on this evidence, and the check is the fix anyway.**
+
+* The fresh install of `msb-human-body` through the app passed the check (0 bad of 2,130 members), and the
+  js-dos cache copy the worker actually opens (`jsdos/caches/bundles/_opfs_games_msb-human-body_bundle_game.jsdos`,
+  200,642,137 B) matched the written file member for member after 171 boots of play — also 0 bad. So neither
+  the write nor the served copy corrupted anything in this profile, and the packing of this donor is
+  reproducible-clean today.
+* The donor itself (`emularity_win31/win31_nonshell.zip`, re-fetched, sha1 `28a5a7af…` as the recipe says):
+  83 file members, every one CRC-clean under a *strict* inflate, **no member with general-purpose bit 3 set**,
+  and for every deflated member the recorded `csize` is exactly what its stream occupies. That kills the
+  mechanism this round liked — "a streamed source member whose recorded compressed size counts its data
+  descriptor, so the verbatim copy swallows the following bytes" — for this archive: the builder's
+  `localDataOffset` + `compressedSize` range is right, so the transplant of a *clean* donor cannot come out
+  wrong by arithmetic.
+* What is left is a wrong-byte-range that only appears once and then sticks: ADR 0030 saw the same member go
+  bad twice in one profile, the second time after normal play. Consistent suspects, in the order the evidence
+  now ranks them: (a) an interrupted or partially applied **streamed write** of the bundle — nothing has ever
+  read that write back until this slice; (b) the worker's **cached copy** of the bundle, which is the bytes
+  `_zip_to_fs` really reads and which this slice verified only once, at the end; (c) the ADR's own in-place
+  `.jsdos/dosbox.conf` patcher, which writes into a packed bundle with `createWritable({keepExistingData:true})`
+  + `seek` and, if the written body is a different length than the member's, shifts every later member and
+  rewrites a neighbour's payload — that tool is what poisoned the batches in "Blocked", and it is the one
+  component here that is *designed* to write a wrong length into a packed member. So: no fix shipped for the
+  cause, a check shipped for the damage, and the child's route now refuses to install a game it cannot vouch for.
+
+**Rates, on this box, the shipped app, `msb-human-body`, ten batches of one install and one profile.**
+Every launch is the child's route — tile ▸ *Start over* ▸ watch ▸ Home — and every number is read from the
+app's own `db.logs` rows plus what is on the screen; `--use-gl=swiftshader`, ~6.5 s tap-to-picture on a clean
+boot, batches of 8–30 launches (`~/.cache/rl-work/win31-relaunch/run/*/runs.jsonl`, scratch):
+
+| | |
+| --- | --- |
+| taps | 164 recorded (one more launch, with a trap and both its screenshots, lost its record line to a harness bug and is not counted) |
+| traps (`js-dos: the emulator crashed`) | **7**, all `Uncaught RuntimeError: null function` or `unreachable`, 7.9 – 12.1 s after the tap (median 8.5 s) — the same timing profile ADR 0030 measured |
+| relaunches (`Play: the emulator crashed while starting…`) | **7**, exactly one per trap, never a second for a tap |
+| boots (taps + relaunches) | 171 → **4.1 % per boot**, Wilson 95 % CI 2.0 – 8.3 % |
+| relaunched sessions that reached the guest again | **7 of 7** — each ended its launch on a running game with the Home button on it, no Trouble. The trap's own log row and the relaunch's are 0.1 s apart, and the one relaunch timed with the corrected picture detector was back on screen 23.3 s after the tap (≈15 s after the trap); the other repaint figures in `runs.jsonl` were written by the harness before that fix and are cover-art timings, so they are not quoted |
+| Trouble screens the child saw | **0** |
+
+Two things to read carefully in that table. The rate is below this ADR's own 5/26 = 19.2 %, and its CI
+(2.0 – 8.3 %) only touches the bottom of that one (8.5 – 37.9 %) — with 171 boots the two measurements are
+consistent with a true rate somewhere around 5 – 15 % on a quiet-ish box, not with a claim of "1 in 5"; the
+harness here is lighter than the trap rig (no worker-message probe), and the two runs are 24 h apart on a box
+with other things on it. Do not quote either number for the other Win 3.1 titles. And the Trouble column is
+the point of the slice: with the relaunch in place, not one of the 164 taps ended on the card that needs a
+grown-up, where 19 % would have predicted about 4 % (≈6 screens) and 4 % about 0.2 % (≈0). A child who is
+unlucky twice in one tap still gets Trouble, and that path is unit-tested rather than waited for.
+
+Screenshots, both read before committing, in `docs/screenshots/msb-human-body/`:
+`r-30-relaunch-in-progress.png` (launch 9 of batch `b20c`, a real trap — the loading cover is back over the
+stage, its bar moving, the warn row already in the parent's log), `r-30-game-after-relaunch.png` (the same
+tap's guest: the DOSBox-X banner, the picture the relaunched session painted, no Trouble anywhere on it), and
+`r-30-relaunch-reached-the-title-injected.png` (the same machinery driven by a dispatched
+`rl-emulator-worker-error` carrying the emulator's usual words — the crash text and its timing injected, the
+gate, the relaunch, the second boot and the log rows all the shipped app — taken because the harness needed
+the screen at a specific moment of a 4 % event; it shows Program Manager and the *Microsoft Kids Setup* title
+card, which is where a relaunched session arrives).
+
+**Tests.** `tests/unit/play-crash-relaunch.test.tsx` (7): relaunch once on an early crash, one `warn` row and
+no `error` row; a second crash of the same tap → Trouble and never a third boot; no relaunch after the child's
+input or after 60 s; an unmarked error is not relaunchable; the wedge path and the crash path share the budget;
+the relaunched session is the one Home asks to save. `tests/unit/jsdos-crash.test.ts` (+3): the marked error
+carries the emulator's words, the gate is true only for `< 60 s` with no input, and `earlyEmulatorCrash` reads
+the marker pair and nothing else. `tests/unit/jsdos-builder.test.ts` (+4): a freshly built bundle checks clean;
+a stored member with one flipped byte fails the install and the row names `ARIALBI.TTF` and the CRC; a deflated
+member whose stream disagrees with its header is named and fails the install; the count and the repair sentence
+are in the row. `pnpm typecheck`, `pnpm lint`, `pnpm test` (661 tests) green.
+
+**Follow-ups worth their own slice.** (i) Re-check a packed bundle *after* install — Diagnostics reading
+`checkPackedBundle` for each installed game, and the same check over js-dos' cached copy, which is the file the
+child's emulator opens; (ii) a parent-visible row for a game that was ready and is now damaged (today only the
+install can fail loudly); (iii) if anyone repeats ADR 0030's config sweep, repack through the app's builder
+with the recipe edited, and never patch a member inside a packed bundle.
+
+### Implemented: evidence
+
+```
+pnpm typecheck && pnpm lint && pnpm test        # tsc clean · eslint clean · 44 files, 661 tests passed
+                                                # (11 of them new: 7 + 3 + 4 across the three files named above)
+pnpm exec vite build --outDir ~/.cache/rl-work/win31-relaunch/dist     # 77 MB dist, vendor copied
+node server/serve.mjs --port 8828 --dir ~/.cache/rl-work/win31-relaunch/dist
+pnpm exec playwright test -c ~/.cache/rl-work/win31-relaunch/harness/pw.config.ts \
+   env MODE=install → then MODE=launch N=8..30, ten batches          # run/{install.log,launch*.log,b*/runs.jsonl}
+```
+
+* install through the app: 297 s end to end (197 MB download + pack + the new read-back check), one
+  `Installed Magic School Bus: Human Body` info row, **no** row naming a damaged pack
+  (`run/install-logs.json`).
+* `run/crc/check.json` — the same arithmetic the shipped check does, run page-side over the installed file:
+  `members 2130`, `checked 2059`, `bad 0`, `ms 4000ish`; the worker's cached copy
+  `jsdos/caches/bundles/_opfs_games_msb-human-body_bundle_game.jsdos` (200,642,137 B) walked identically.
+* `donor/probe.json` — the donor `win31_nonshell.zip` (sha1 `28a5a7af…`, as the recipe says) checked in Node
+  with strict inflate + CRC and a block walker: `{ members: 83, withDataDescriptor: [], csizeOvershoot: [],
+  bad: [] }`.
+* traps, all seven: `runs.jsonl` records with `crashes: 1`, `relaunches: 1`, `workerErrors:
+  ["Uncaught RuntimeError: null function"|"unreachable"]`, `tCrashMs` 7877 – 12146, outcome
+  `played-after-relaunch`; zero records with `troubleSeen`.
+* URLs relied on: none new — the shipped js-dos 8.5.4 vendor tree was read in place
+  (`src/runtime/jsdos.ts`'s key-wire comment for where the guest's keyboard hangs, and
+  `readZipIndex`/`zipEntryChunks`/`localDataOffset` in `src/runtime/jsdos-builder.ts` for the zip reading the
+  check reuses).
