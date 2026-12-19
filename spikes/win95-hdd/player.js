@@ -69,7 +69,11 @@ cycledown=20
 integration device=${mouse === 'integration' ? 'true' : 'false'}
 
 [sblaster]
-sbtype=sb16vibra
+sbtype=${q.get('sbtype') || 'sb16vibra'}
+irq=${q.get('sbirq') || '5'}
+dma=1
+hdma=5
+sbbase=220
 
 [fdc, primary]
 int13fakev86io=true

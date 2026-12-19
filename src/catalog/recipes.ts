@@ -1,4 +1,5 @@
 import type { Recipe } from './types';
+import { DK_MAHB_PREPARE, LRPC_RUN_REG, runAtStartupReg, WIN95_OS_ENTRY, WIN95_OS_FILE, WIN95_OS_SOURCE } from './win95Steps';
 
 /**
  * The Video-for-Windows + OLE 2.01 payload the two Music Pen titles (Ocean, Solar
@@ -1545,6 +1546,55 @@ export const recipes: Recipe[] = [
       level: 'C4',
       saves: 'native-fs',
       summary: 'Plays; hold the arrow keys to move (a quick tap is ignored). Shareware episode 1.',
+    },
+  },
+
+  {
+    // DK My Amazing Human Body (1997), a Windows 95 CD title, on the Windows 95 route of
+    // docs/adr/0033: Archive.org's win95_in_dosbox drive is prepared once at install (the
+    // disc's own Setup with QuickTime 2.1.2 and DirectX 3, High Color, the Sound Blaster's
+    // resource conflict fixed) and the disc is the guest's second hard disk. MAHB.EXE only
+    // runs from a drive Windows calls a CD-ROM, so the built disc carries a 9-byte patch of
+    // its drive-type wrapper: drive D: answers DRIVE_CDROM (5), every other drive is asked
+    // as before. Measured 2026-12-11 (docs/screenshots/dk-win95/): title, the name prompt,
+    // Contents, "Take me apart". Nothing is saved between sessions, so not C5.
+    id: 'dk-my-amazing-human-body',
+    title: 'My Amazing Human Body',
+    edition: 'DK My Amazing Human Body (DK Multimedia 1997, Windows 95 CD), on Windows 95 from Archive.org',
+    year: 1997,
+    platform: 'Win95',
+    runtime: 'jsdos',
+    sources: [
+      WIN95_OS_SOURCE,
+      {
+        identifier: 'DKMMMAHB',
+        name: 'DKMMMAHB.iso',
+        size: 624_304_128,
+        sha1: '7b5cdb440af983b06fc683b78783260184857a14',
+        md5: '42cede05ac0ef979984a24410f54ab27',
+        role: 'cd',
+      },
+    ],
+    build: {
+      win95: {
+        os: WIN95_OS_FILE,
+        osEntry: WIN95_OS_ENTRY,
+        cd: 'DKMMMAHB.iso',
+        label: 'DKMMMAHB',
+        patches: [
+          // cmp esi,1 / jne / xor esi,esi  ->  cmp bl,'D' / jne / mov al,5 / mov esi,eax
+          { path: 'DKCODE/MAHB.EXE', offset: 0x7e92c, expect: '8bf083fe01750233f6', replace: '80fb447502b0058bf0' },
+        ],
+        extraFiles: [{ path: LRPC_RUN_REG, text: runAtStartupReg('D:\\DKCODE\\MAHB.EXE') }],
+        prepare: DK_MAHB_PREPARE,
+        expectOnC: ['WINDOWS/SYSTEM/WING32.DLL'],
+      },
+    },
+    coverFrom: 'DKMMMAHB',
+    compat: {
+      level: 'C4',
+      saves: 'none',
+      summary: 'Plays on Windows 95. The first install takes about ten minutes; nothing is kept between sessions.',
     },
   },
 

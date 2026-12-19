@@ -18,6 +18,7 @@ import {
   type TryItRequest,
 } from '../catalog/tryIt';
 import type { Recipe, SourceFile } from '../catalog/types';
+import { WIN95_OS_SOURCE } from '../catalog/win95Steps';
 import { type ArchiveItemMetadata } from '../lib/archive';
 import { peekItem, relayRangeReader, type ItemPeek } from '../catalog/peek';
 import './add.css';
@@ -134,6 +135,7 @@ export function TryItPanel(props: TryItPanelProps): ReactNode {
   const totalSize = (): number => {
     const game = chosen?.file.size ?? 0;
     if (template === 'win31-cd') return game + (guest?.size ?? 2_799_978) + 1470;
+    if (template === 'win95-cd') return game + WIN95_OS_SOURCE.size;
     return game;
   };
 
@@ -211,7 +213,7 @@ export function TryItPanel(props: TryItPanelProps): ReactNode {
           </p>
         ) : null}
       </div>
-      {template === 'win31-cd' ? (
+      {template === 'win31-cd' || template === 'win95-cd' ? (
         <label className="add__check">
           <input
             type="checkbox"
@@ -222,6 +224,12 @@ export function TryItPanel(props: TryItPanelProps): ReactNode {
           />{' '}
           Run SETUP from the CD first (the disc&apos;s own installer knows where the game goes)
         </label>
+      ) : null}
+      {template === 'win95-cd' && setupFirst ? (
+        <p className="add__hint" data-testid={`add-tryit-win95-hint-${props.identifier}`}>
+          The install boots Windows 95, runs <code>D:\SETUP</code> and presses Enter through its pages, then Windows starts the program below
+          every time. That takes several minutes. Nothing is kept between sessions.
+        </p>
       ) : null}
       {template === 'win31-cd' && setupFirst ? (
         <p className="add__hint">
@@ -286,7 +294,8 @@ export function TryItPanel(props: TryItPanelProps): ReactNode {
       )}
       <p className="add__hint" data-testid={`add-tryit-size-${props.identifier}`}>
         Downloads {formatSize(totalSize())}
-        {template === 'win31-cd' ? ' (including the Windows 3.1 guest from Archive.org)' : ''} · installed as “
+        {template === 'win31-cd' ? ' (including the Windows 3.1 guest from Archive.org)' : ''}
+        {template === 'win95-cd' ? ' (including Windows 95 from Archive.org)' : ''} · installed as “
         {typeof props.meta.metadata.title === 'string' ? props.meta.metadata.title.trim() : props.identifier}”.
       </p>
       {error !== null ? (

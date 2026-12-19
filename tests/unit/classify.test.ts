@@ -253,7 +253,7 @@ describe('classifyItem: DOS gets a try, and only DOS when DOS is what we saw', (
   });
 });
 
-describe('classifyItem: Windows 95 and later is a wall, and it is explained', () => {
+describe('classifyItem: Windows 95 and later is explained, and offered on the Windows 95 route (ADR 0033)', () => {
   it("DK My Amazing Human Body (the parent's item) is PE32 with DirectX on the disc", () => {
     // Real: https://archive.org/metadata/DKMMMAHB — 624 MB ISO, no emulator, no platform field,
     // collection cdromsoftware, year 1997. Decided by DKCODE/MAHB.EXE's PE header + DKCODE/DIRECTX.
@@ -278,13 +278,14 @@ describe('classifyItem: Windows 95 and later is a wall, and it is explained', ()
       }),
       peek: DK_PEEK,
     });
-    expect(klass.kind).toBe('needs-win95');
-    expect(klass.label).toBe('Needs Windows 95 or later — not supported yet');
+    expect(klass.kind).toBe('try-win95');
+    expect(klass.label).toBe('Windows 95 — try it');
     expect(klass.evidence.join(' ')).toMatch(/DKCODE\/MAHB\.EXE/i);
     expect(klass.evidence.join(' ')).toMatch(/32-bit Windows program/);
     expect(klass.evidence.join(' ')).toMatch(/subsystem version 4\.0/);
-    expect(klass.promise).toMatch(/docs\/adr\/0009/);
-    expect(klass.templates).toEqual([]);
+    expect(klass.promise).toMatch(/docs\/adr\/0033/);
+    expect(klass.templates).toEqual(['win95-cd']);
+    expect(klass.defaultFile).toBe('DKMMMAHB.iso');
   });
 
   it('still says Windows 95 when the PE header could not be read but DirectX is on the disc', () => {
@@ -297,7 +298,7 @@ describe('classifyItem: Windows 95 and later is a wall, and it is explained', ()
       }),
       peek: { ...DK_PEEK, exes: [{ path: 'SETUP.EXE', size: 14968, kind: 'dos' }] },
     });
-    expect(klass.kind).toBe('needs-win95');
+    expect(klass.kind).toBe('try-win95');
     expect(klass.evidence.join(' ')).toMatch(/DKCODE\/DIRECTX/i);
   });
 
@@ -326,7 +327,8 @@ describe('classifyItem: Windows 95 and later is a wall, and it is explained', ()
         },
       }),
     });
-    expect(klass.kind).toBe('needs-win95');
+    expect(klass.kind).toBe('try-win95');
+    expect(klass.templates).toEqual(['win95-cd']);
     expect(klass.evidence.join(' ')).toMatch(/Windows 95\/98\/ME\/NT program/);
     // The cue is the same disc as the bin, so it is not offered as a second choice.
     const cueBin = meta({
@@ -338,7 +340,7 @@ describe('classifyItem: Windows 95 and later is a wall, and it is explained', ()
     });
     // The cue is the same disc as the bin, so it is not a second choice of its own.
     expect(gameFileCandidates(cueBin.files)).toEqual([
-      { file: { name: 'puzzle-bobble-2x-win.bin', size: 417155424 }, templates: ['dos-cd', 'win31-cd'] },
+      { file: { name: 'puzzle-bobble-2x-win.bin', size: 417155424 }, templates: ['dos-cd', 'win31-cd', 'win95-cd'] },
     ]);
   });
 
@@ -371,7 +373,7 @@ describe('classifyHit: what the search index alone allows us to say', () => {
     expect(classifyHit(hit({ emulator: 'dosbox', title: 'Whatever' }))).toMatchObject({ label: 'DOS — try it', tone: 'blue' });
   });
   it('flags Windows 9x wording in the title', () => {
-    expect(classifyHit(hit({ title: 'Bryce3D (Windows 95/NT)' }))).toMatchObject({ kind: 'needs-win95', tone: 'sand' });
+    expect(classifyHit(hit({ title: 'Bryce3D (Windows 95/NT)' }))).toMatchObject({ kind: 'try-win95', tone: 'sand', label: 'Windows 95 — try it' });
   });
   it('otherwise points at the panel that will explain it', () => {
     expect(classifyHit(hit({ title: 'Random Pack' }))).toMatchObject({ kind: 'unknown', label: 'Open to see why' });

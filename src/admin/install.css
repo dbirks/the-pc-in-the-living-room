@@ -105,6 +105,14 @@
   color: var(--pa-blue, #2b6cb0);
 }
 
+/* What a long build is doing right now (docs/adr/0033). */
+.inst__sub {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-ink-soft, #5c5346);
+}
+
 /* ---------- progress ---------- */
 
 .inst__progress {

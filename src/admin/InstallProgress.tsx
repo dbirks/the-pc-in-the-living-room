@@ -251,6 +251,11 @@ export default function InstallProgress() {
               <p className="inst__state" data-testid="install-state-line">
                 {state === undefined ? 'Not started' : STATE_LINE[state]}
               </p>
+              {state === 'building' && install?.buildLabel ? (
+                <p className="inst__sub" data-testid="install-build-label">
+                  {install.buildLabel.charAt(0).toUpperCase() + install.buildLabel.slice(1)}
+                </p>
+              ) : null}
             </div>
           </div>
 

@@ -494,15 +494,18 @@ async function fetchCover(gameId: string, recipe: Recipe, runner: Runner): Promi
 function makeBuildTicker(gameId: string): (fraction: number, label: string) => void {
   let lastWrite = 0;
   let pending: Promise<void> = Promise.resolve();
+  let lastLabel = '';
   return (fraction, label) => {
     void fraction;
-    void label;
     const now = Date.now();
-    if (now - lastWrite < PROGRESS_PERSIST_MS) return;
+    // A new label is written at once: a step that then runs for minutes must not be
+    // shown as the one before it.
+    if (now - lastWrite < PROGRESS_PERSIST_MS && label === lastLabel) return;
     lastWrite = now;
+    lastLabel = label;
     pending = pending
       .then(async () => {
-        await db.installs.update(gameId, { updatedAt: now });
+        await db.installs.update(gameId, { updatedAt: now, buildLabel: label });
       })
       .catch(() => undefined);
   };

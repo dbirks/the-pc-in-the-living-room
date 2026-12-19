@@ -22,6 +22,15 @@ import type { ArchiveFileEntry, ArchiveItemMetadata } from '../lib/archive';
 import { recipeIdForArchiveItem } from './fromArchive';
 import { extensionOf, type TryTemplate } from './classify';
 import type { Recipe, SourceFile } from './types';
+import {
+  LRPC_RUN_REG,
+  runAtStartupReg,
+  WIN95_BASE_FIX_STEPS,
+  WIN95_OS_ENTRY,
+  WIN95_OS_FILE,
+  WIN95_OS_SOURCE,
+  type Win95PrepareStep,
+} from './win95Steps';
 
 /** Archive.org's own Windows 3.1 guest, the same one msb-human-body boots. */
 export const WIN31_OS_ITEM = 'emularity_win31';
@@ -36,6 +45,28 @@ export const DRIVER_FILE: SourceFile = {
 };
 
 export class TryItError extends Error {}
+
+/**
+ * The generic Windows 95 install script: the base fixes, the line that starts the chosen
+ * program with Windows, and — when asked — the disc's own installer with Enter pressed
+ * through its pages (most InstallShield setups take every default that way). A setup that
+ * needs more than Enter is exactly what "not tested here" warns about.
+ */
+export function genericWin95Prepare(runSetup: boolean): Win95PrepareStep[] {
+  const steps: Win95PrepareStep[] = [
+    { op: 'desktop' },
+    ...WIN95_BASE_FIX_STEPS,
+    { op: 'run', text: `regedit /s d:\\${LRPC_RUN_REG.replace('/', '\\')}` },
+  ];
+  if (runSetup) {
+    steps.push({ op: 'run', text: 'd:\\setup.exe' }, { op: 'settle', minMs: 5000, quietMs: 3000, maxMs: 120_000 });
+    for (let page = 0; page < 10; page += 1) {
+      steps.push({ op: 'keys', keys: ['ENTER'] }, { op: 'settle', minMs: 3000, quietMs: 5000, maxMs: 300_000 });
+    }
+  }
+  steps.push({ op: 'shutdown' });
+  return steps;
+}
 
 /** `true` when the item publishes a file the given template can be built from. */
 export function templateOfferable(template: TryTemplate, files: ArchiveFileEntry[]): boolean {
@@ -186,6 +217,26 @@ export function buildTryItRecipe(request: TryItRequest): Recipe {
       start: `d:/${program}`,
     };
     edition = `${rawTitle} — DOS CD-ROM, tried automatically, not tested here (Archive.org ${request.identifier})`;
+  } else if (request.template === 'win95-cd') {
+    if (ext !== 'iso' && ext !== 'bin') throw new TryItError('The Windows 95 route reads an .iso or .bin disc image; this item\'s file is not one.');
+    sources.unshift(WIN95_OS_SOURCE);
+    platform = 'Win95';
+    // `MAHB.EXE`, `DKCODE\MAHB.EXE` and `d:\dkcode\mahb.exe` all mean the disc; a C: path stays C:.
+    const start = /^[A-Za-z]:/.test(request.program.trim())
+      ? request.program.trim().replace(/\//g, '\\')
+      : `D:\\${dosPath(program)}`;
+    build = {
+      win95: {
+        os: WIN95_OS_FILE,
+        osEntry: WIN95_OS_ENTRY,
+        cd: file.name,
+        // '' = the disc's own volume label, read from the ISO at build time.
+        label: '',
+        extraFiles: [{ path: LRPC_RUN_REG, text: runAtStartupReg(start) }],
+        prepare: genericWin95Prepare(request.setupFirst !== false),
+      },
+    };
+    edition = `${rawTitle} — Windows 95 from Archive.org, tried automatically, not tested here (Archive.org ${request.identifier})`;
   } else {
     const guest = request.win31Guest;
     if (guest === undefined) throw new TryItError('The Windows 3.1 guest could not be loaded from Archive.org.');

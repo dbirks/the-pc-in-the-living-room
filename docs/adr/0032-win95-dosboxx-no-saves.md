@@ -1,6 +1,6 @@
 # 32. Windows 95 boots in js-dos' DOSBox-X with no saving at all — and still cannot play a CD game
 
-Status: accepted (2026-12-10). Measures and **narrows** ADR 0009 option B: the
+Status: Superseded by 0033 (accepted 2026-12-10). Measures and **narrows** ADR 0009 option B: the
 objection that sank it is gone, the route is blocked by something else, and the
 decision (v86 for Win9x, ADR 0005) stands. ADR 0009 itself is left untouched.
 Supersedes only its **reason** for B ("every save copies the ≥300 MB image"): there

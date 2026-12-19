@@ -39,6 +39,7 @@ import { launchStepKeys, parseLaunchSteps, type JsdosLaunchStep } from './jsdos-
 import { frameProofOf, installFrameProof } from './frame-proof';
 import { AppPainter } from './app-painter';
 import { registerRuntime } from './index';
+import { readFile } from '../lib/opfs';
 import type { LaunchScriptOutcome, RunningGame, RunningLaunchScript, Runtime, StartOptions } from './types';
 
 const VENDOR_BASE = '/vendor/js-dos';
@@ -90,7 +91,7 @@ const SAVE_COPY_LIMIT = 16 * 1024 * 1024;
  */
 const AUDIO_WAKE_WINDOW_MS = 180_000;
 
-interface DosPropsLike {
+export interface DosPropsLike {
   save(): Promise<boolean>;
   stop(): Promise<void>;
   getLocalChanges(key: string): Promise<Uint8Array | null>;
@@ -101,7 +102,7 @@ interface DosPropsLike {
   getVersion?(): [string, string];
 }
 
-interface CommandInterfaceLike {
+export interface CommandInterfaceLike {
   pause(): void;
   resume(): void;
   exit(): Promise<void>;
@@ -121,9 +122,11 @@ interface CommandInterfaceLike {
    * itself rather than borrowing that one. ADR 0025.
    */
   sendKeyEvent?(code: number, pressed: boolean): void;
+  /** Read a file of the emulator's in-memory filesystem (a Windows 95 guest's C: image, ADR 0033). */
+  fsReadFile?(path: string): Promise<Uint8Array>;
   events(): { onExit?(consumer: () => void): void };
 }
-interface DosGlobal {
+export interface DosGlobal {
   (element: HTMLElement, options: Record<string, unknown>): DosPropsLike;
 }
 
@@ -145,6 +148,31 @@ function bundleUrlOf(launch: LaunchConfig): string | null {
   const path = launch['bundlePath'];
   if (typeof path === 'string' && path.startsWith('games/')) return `${BUNDLE_PREFIX}${path}`;
   return null;
+}
+
+/**
+ * A Windows 95 session (docs/adr/0033): no bundle at all. The builder leaves the
+ * guest's disks in OPFS (`c` = the prepared Windows drive, `d` = the disc as a
+ * second hard disk) and a DOSBox-X conf that mounts them by drive number and boots
+ * C:. Nothing the guest writes is ever kept: the session reads both images into the
+ * emulator's memory and throws them away at the end.
+ */
+export interface DiskLaunch {
+  dosboxConf: string;
+  files: { name: string; path: string }[];
+}
+
+export function disksOf(launch: LaunchConfig): DiskLaunch | null {
+  const d = launch['disks'];
+  const conf = launch['dosboxConf'];
+  if (d === null || typeof d !== 'object' || !Array.isArray((d as { files?: unknown }).files)) return null;
+  if (typeof conf !== 'string' || conf.length === 0) return null;
+  const files = ((d as { files: unknown[] }).files).filter(
+    (f): f is { name: string; path: string } => typeof f === 'object' && f !== null
+      && typeof (f as { name?: unknown }).name === 'string' && typeof (f as { path?: unknown }).path === 'string'
+      && (f as { path: string }).path.startsWith('games/'),
+  );
+  return files.length === 0 ? null : { dosboxConf: conf, files };
 }
 
 /** Wait until the service worker actually controls this document. */
@@ -202,7 +230,7 @@ function alreadyReloadedForController(): boolean {
 }
 
 /** Inject js-dos once; resolve with `window.Dos`. */
-async function loadJsDos(): Promise<DosGlobal> {
+export async function loadJsDos(): Promise<DosGlobal> {
   if (window.Dos) return window.Dos;
   await injectOnce(STYLE_ID, () => {
     const link = document.createElement('link');
@@ -926,6 +954,14 @@ export interface PointerInputOptions {
    * the child's one tap opens a place.
    */
   retryFirstTapMs?: number;
+  /**
+   * ms to wait between the single moves of one walk (`pointerStepMs`), 0 = send the
+   * walk as one batch. A Windows 95 guest adds up every move it receives between
+   * two polls, and a sum past the PS/2 packet's range lands the cursor short: DK
+   * My Amazing Human Body, 2026-12-19, a 274-mickey walk in three moves landed
+   * 360 px short of its aim, every time, with any `flushMs`.
+   */
+  stepMs?: number;
 }
 
 /** Measured defaults of `pointerForward: 'relative'` (ADR 0018). */
@@ -1002,6 +1038,7 @@ export function attachPointerInput(
   let detached = false;
   let chain: Promise<void> = Promise.resolve();
   const flushMs = Math.max(0, options.flushMs ?? POINTER_DEFAULTS.flushMs);
+  const stepMs = Math.max(0, options.stepMs ?? 0);
 
   // --- first-tap replay (ADR 0023, Update 2026-12-08 busytown-aim) ----------
   // One deferred, exact copy of the first tap gesture, armed only while the
@@ -1069,7 +1106,15 @@ export function attachPointerInput(
         if (detached) return;
       }
       for (const batch of reanchor ? rest : step.batches) {
-        sendBatch(batch);
+        if (stepMs > 0) {
+          for (const move of batch) {
+            ci.sendMouseRelativeMotion?.(move.x, move.y);
+            await sleep(stepMs);
+            if (detached) return;
+          }
+        } else {
+          sendBatch(batch);
+        }
       }
       belief = step.belief;
       // Let the guest consume the walk before a button event rides along.
@@ -1667,6 +1712,8 @@ class JsdosGame implements RunningGame {
    */
   async save(): Promise<SaveRecord | null> {
     if (this.stopped || this.exited) return null;
+    // A Windows 95 disk session keeps nothing (docs/adr/0033).
+    if (this.url.startsWith('disks:')) return null;
     const deadline = deadlineError(SAVE_DEADLINE_MS, 'the filesystem diff took too long');
     let changes: Uint8Array | null;
     try {
@@ -1768,7 +1815,9 @@ const STOP_TIMEOUT_MS = 10_000;
 async function start(options: StartOptions): Promise<RunningGame> {
   const { game, container, restore, onProgress, onTrouble, onGameEnded } = options;
   const launch = game.launch ?? {};
-  const url = bundleUrlOf(launch);
+  const disks = disksOf(launch);
+  // A disk session has no bundle URL; the pseudo URL keys nothing (save() is off for it).
+  const url = disks !== null ? `disks:${game.id}` : bundleUrlOf(launch);
   if (url === null) throw new Error(`game ${game.id} has no js-dos bundle in its launch config`);
   const backend = launch['backend'] === 'dosboxX' ? 'dosboxX' : 'dosbox';
   // ADR 0028's addendum: a session whose canvas never drew is not revived by
@@ -1783,11 +1832,28 @@ async function start(options: StartOptions): Promise<RunningGame> {
   // A bundle that is gone (storage cleared, a half-finished install) would make
   // js-dos paint its own "Oops… Resource not avalible (404)" page under the loading
   // screen until the watchdog fires. Ask first, and hand the child Trouble at once.
-  await assertBundleReachable(url);
+  let initFs: { path: string; contents: Uint8Array }[] | null = null;
+  if (disks !== null) {
+    // Read the disks first: a missing image is the same "Trouble" as a missing bundle.
+    try {
+      initFs = [];
+      for (const [i, f] of disks.files.entries()) {
+        const file = await readFile(f.path);
+        initFs.push({ path: f.name, contents: new Uint8Array(await file.arrayBuffer()) });
+        onProgress?.(0.05 + (0.3 * (i + 1)) / disks.files.length);
+      }
+    } catch (err) {
+      const error = new Error(`a disk of ${game.id} is missing: ${err instanceof Error ? err.message : String(err)}`);
+      onTrouble?.(error);
+      throw error;
+    }
+  } else {
+    await assertBundleReachable(url);
+  }
   onProgress?.(0.15);
 
   // Only replay our own generation when js-dos has nothing of its own.
-  if (restore !== undefined && restore.kind === 'fs' && (await hasNativeChanges(url)) === false) {
+  if (disks === null && restore !== undefined && restore.kind === 'fs' && (await hasNativeChanges(url)) === false) {
     try {
       const file = await readSave(restore);
       await putNativeChanges(url, new Uint8Array(await file.arrayBuffer()));
@@ -1848,7 +1914,9 @@ async function start(options: StartOptions): Promise<RunningGame> {
     guestTookInput = true;
   }, ['pointer']);
   const props = Dos(host, {
-    url,
+    ...(initFs !== null && disks !== null
+      ? { dosboxConf: disks.dosboxConf, initFs }
+      : { url }),
     pathPrefix: `${VENDOR_BASE}/emulators/`,
     pathSuffix: '',
     backend,
@@ -1924,6 +1992,7 @@ async function start(options: StartOptions): Promise<RunningGame> {
   const scaleY = Number(launch['pointerScaleY']);
   const flushMs = Number(launch['pointerFlushMs']);
   const chunk = Number(launch['pointerChunkMickeys']);
+  const stepMsRaw = Number(launch['pointerStepMs']);
   // The first-tap replay is recipe data (ADR 0023): only a recipe that says
   // `pointerFirstTapRetryMs` gets it, and only on the relative wire. Every
   // other game keeps the wire it was measured with, byte for byte.
@@ -1940,6 +2009,7 @@ async function start(options: StartOptions): Promise<RunningGame> {
       flushMs: Number.isFinite(flushMs) && flushMs >= 0 ? flushMs : POINTER_DEFAULTS.flushMs,
       chunkMickeys: Number.isFinite(chunk) && chunk > 0 ? chunk : POINTER_DEFAULTS.chunkMickeys,
       retryFirstTapMs,
+      stepMs: Number.isFinite(stepMsRaw) && stepMsRaw > 0 ? stepMsRaw : undefined,
     })
     : () => undefined;
 

@@ -26,12 +26,13 @@ import type { Recipe } from './types';
 import type { ItemPeek, PeekExe } from './peek';
 
 /** Which "try it" runtime template a file can be installed with. */
-export type TryTemplate = 'dos' | 'dos-cd' | 'win31-cd';
+export type TryTemplate = 'dos' | 'dos-cd' | 'win31-cd' | 'win95-cd';
 
 export const TEMPLATE_LABEL: Record<TryTemplate, string> = {
   dos: 'DOS game (hard-disk folder)',
   'dos-cd': 'DOS CD-ROM',
   'win31-cd': 'Windows 3.1 CD',
+  'win95-cd': 'Windows 95 CD',
 };
 
 export type ItemKind =
@@ -63,7 +64,8 @@ export const KIND_TEXT: Record<ItemKind, { label: string; promise: string }> = {
   },
   'try-win95': {
     label: 'Windows 95 — try it',
-    promise: 'Not tested here — it might not work. This needs the Windows 9x runtime, which is still being built.',
+    promise:
+      "Not tested here — it might not work. It installs onto Windows 95 from Archive.org: the app runs the disc's installer for you, pressing Enter through it, and Windows then starts the program you name. Nothing is kept between sessions (docs/adr/0033).",
   },
   'needs-win95': {
     label: 'Needs Windows 95 or later — not supported yet',
@@ -138,7 +140,8 @@ export function templatesForFile(name: string, size: number): TryTemplate[] {
   if (size < 512) return [];
   const ext = extensionOf(name);
   if (ext === 'zip') return ['dos', 'win31-cd'];
-  if (ext === 'iso' || ext === 'img' || ext === 'bin' || ext === 'cue') return ['dos-cd', 'win31-cd'];
+  if (ext === 'iso' || ext === 'bin') return ['dos-cd', 'win31-cd', 'win95-cd'];
+  if (ext === 'img' || ext === 'cue') return ['dos-cd', 'win31-cd'];
   if (ext === 'exe' || ext === 'com' || ext === 'bat') return ['dos'];
   return [];
 }
@@ -205,13 +208,11 @@ const DOS_WORDS = /\bdos\b|ms-?dos|ibm\s*pc|\bdosbox\b/i;
 const WIN95_MEMBERS = /(^|\/)directx([._/]|$)|_inst32i\.ex_|vbeuid\.dll|ddraw\.vxd|\bw95\b/i;
 
 /**
- * The switch-point for the Windows 9x runtime two other workers are building (docs/adr/0009,
- * 0012, 0016). Flipping this to true is the whole change: `needs-win95` items then classify as
- * `try-win95`, which means adding one `ItemKind`, one `KIND_TEXT` row, one `TryTemplate` and a
- * `buildTryItRecipe` branch that mounts the disc on a v86 hard disk. Nothing here guesses at a
- * runtime that does not exist yet, so the flag stays false until a builder ships.
+ * The switch-point for the Windows 9x runtime. On since ADR 0033 shipped one (js-dos DOSBox-X,
+ * a prepared Windows 95 drive, the disc as a second hard disk): `needs-win95` items now
+ * classify as `try-win95`, whose template is `win95-cd` (`buildTryItRecipe`).
  */
-export const WIN95_RUNTIME_AVAILABLE = false;
+export const WIN95_RUNTIME_AVAILABLE = true;
 
 function metaText(meta: ArchiveItemMetadata, key: string): string {
   return allStrings(meta.metadata[key]);
@@ -305,9 +306,10 @@ export function programCandidates(input: {
 // the classifier
 // ---------------------------------------------------------------------------
 
-const TRY_TEMPLATES: Record<'try-dos' | 'try-win31-cd', TryTemplate[]> = {
+const TRY_TEMPLATES: Record<'try-dos' | 'try-win31-cd' | 'try-win95', TryTemplate[]> = {
   'try-dos': ['dos', 'dos-cd', 'win31-cd'],
   'try-win31-cd': ['win31-cd', 'dos-cd', 'dos'],
+  'try-win95': ['win95-cd'],
 };
 
 /**
@@ -326,7 +328,7 @@ export function classifyItem(input: ClassifyInput): ItemClass {
 
   const finish = (kind: ItemKind, extra: string[] = []): ItemClass => {
     const text = KIND_TEXT[kind];
-    const tryIt = kind === 'try-dos' || kind === 'try-win31-cd';
+    const tryIt = kind === 'try-dos' || kind === 'try-win31-cd' || kind === 'try-win95';
     const templates = tryIt ? TRY_TEMPLATES[kind].filter((t) => candidates.some((c) => c.templates.includes(t))) : [];
     const wanted = templates[0] ?? 'dos';
     const candidate = pickDefaultFile(candidates, wanted);
@@ -516,7 +518,11 @@ export function classifyHit(hit: ArchiveSearchHit): { label: string; tone: 'gree
   const emulator = (hit.emulator ?? '').trim().toLowerCase();
   if (emulator === 'dosbox') return { label: 'DOS — try it', tone: 'blue', kind: 'try-dos' };
   const words = `${hit.title} ${hit.creator ?? ''} ${hit.publisher ?? ''}`;
-  if (WIN95_WORDS.test(words)) return { label: 'Needs Windows 95 or later', tone: 'sand', kind: 'needs-win95' };
+  if (WIN95_WORDS.test(words)) {
+    return WIN95_RUNTIME_AVAILABLE
+      ? { label: 'Windows 95 — try it', tone: 'sand', kind: 'try-win95' }
+      : { label: 'Needs Windows 95 or later', tone: 'sand', kind: 'needs-win95' };
+  }
   if (WIN31_WORDS.test(words)) return { label: 'Windows 3.1 — try it', tone: 'blue', kind: 'try-win31-cd' };
   if (MAC_WORDS.test(words)) return { label: 'Mac only', tone: 'sand', kind: 'mac' };
   return { label: 'Open to see why', tone: 'sand', kind: 'unknown' };

@@ -99,6 +99,11 @@ export interface InstallRecord {
    * lib/installer.ts; a row without one can only be cancelled.
    */
   recipe?: Recipe;
+  /**
+   * What the builder says it is doing while `state` is `building` — "setting up inside
+   * Windows 95: step 12 of 40" (docs/adr/0033). A long build is otherwise one silent line.
+   */
+  buildLabel?: string;
 }
 
 /** Row of `saves` (`'++id, gameId, createdAt'`). */

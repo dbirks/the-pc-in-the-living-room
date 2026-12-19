@@ -949,7 +949,7 @@ function crcOf(bytes: Uint8Array): number {
 // ZIP reading — headers only
 // ---------------------------------------------------------------------------
 
-interface ZipEntry {
+export interface ZipEntry {
   name: string;
   flags: number;
   method: number;
@@ -1393,7 +1393,7 @@ async function applyArchiveCd(
 }
 
 /** Where an entry's data starts, according to its own local header. */
-async function localDataOffset(file: File, entry: ZipEntry): Promise<number> {
+export async function localDataOffset(file: File, entry: ZipEntry): Promise<number> {
   const header = await readSlice(file, entry.localOffset, 30);
   const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
   if (header.length < 30 || view.getUint32(0, true) !== SIG_LOCAL) {
@@ -1722,7 +1722,7 @@ async function readZipEntryText(file: File, entry: ZipEntry): Promise<string | n
  * on the way through (fflate's streaming `Inflate`), so a 118 MB media file
  * never exists whole in memory on the way onto the disc.
  */
-async function* zipEntryChunks(
+export async function* zipEntryChunks(
   file: File,
   entry: ZipEntry,
   offset: number,
@@ -2016,6 +2016,11 @@ async function build(
   recipe: Recipe,
   onProgress?: ProgressFn,
 ): Promise<{ launch: LaunchConfig; sizeBytes: number }> {
+  // A Windows 95 game has no bundle: two disk images and a prepared drive (ADR 0033).
+  if (recipe.build['win95'] !== undefined) {
+    const win95 = await import('./win95');
+    return win95.buildWin95(gameId, recipe, win95.readWin95Spec(recipe)!, onProgress);
+  }
   const spec = await resolveBuildSpec(gameId, recipe);
   const sizeOf = (name: string): number => recipe.sources.find((source) => source.name === name)?.size ?? 0;
 
