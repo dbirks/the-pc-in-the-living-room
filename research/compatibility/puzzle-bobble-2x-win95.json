@@ -1,0 +1,41 @@
+{
+  "gameId": "ia-puzzlebobble2win9x",
+  "title": "Puzzle Bobble 2X (Windows 95)",
+  "edition": {
+    "name": "Puzzle Bobble 2X for Windows 9x (Taito), raw MODE1/2352 dump",
+    "year": 1998,
+    "platform": "Windows 95 (PE32 DATA/PUZBOB.EXE; DirectX 5 on the disc)",
+    "language": "en",
+    "publisher": "Taito"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "PuzzleBobble2Win9X",
+      "files": [{ "name": "puzzle-bobble-2x-win.bin", "size": 417155424, "sha1": "5d25f405002bf0bb06de76594d972b967de7057f" }],
+      "notes": "Raw .bin, 417,155,424 B (sha1 from the install record, verified by the app at download); read as MODE1/2352 by src/runtime/win95.ts discSource. Volume label PUZZLEBOBBLE2X (11-character FAT label PUZZLEBOBBL). 12 programs listed by the Try it panel."
+    }
+  ],
+  "runtime": {
+    "candidate": "jsdos-dosboxx",
+    "guestOs": "Win95",
+    "notes": "Try it, class 'Windows 95 CD' (ADR 0033 generic prepare): first-boot pause, base fixes, the disc's SETUP with Enter on every page, program DATA/PUZBOB.EXE started by the Run key."
+  },
+  "install": {
+    "steps": [
+      "Add games > Archive.org > PuzzleBobble2Win9X > Try it: Windows 95 CD, Run SETUP first, program DATA/PUZBOB.EXE (443 MB of downloads).",
+      "2026-12-19: the first attempt failed to build the disc (an 11-character volume label was checked as an 8.3 name; fixed in 1a21b40); the second built it, but the guest setup's keys went to the desktop because Display Properties opened slowly (fixed in fd1716b); the third ran SETUP, InstallShield and DirectX 5 to a clean desktop (docs/screenshots/win95-tryit/pb2-00-setup-directx5.png)."
+    ]
+  },
+  "saves": { "native": "none kept", "location": null, "notes": "Nothing is kept between sessions (ADR 0033)." },
+  "level": "C1",
+  "evidence": [
+    { "date": "2026-12-19", "what": "Installed through Try it on a profile with DK installed; played from the kids' shelf: Windows boots, the Run key starts PUZBOB.EXE, which stops at 'Please set Puzzle Bobble 2X CD-ROM on your CD-ROM Drive.' (docs/screenshots/win95-tryit/pb2-01-cd-check.png).", "by": "orchestrator" }
+  ],
+  "knownIssues": [
+    "BLOCKER: the game checks that its files are on a CD-ROM drive. On the ADR 0033 route the disc is a hard disk (D:), so the check fails. DK My Amazing Human Body passes the same kind of check only through a per-title byte patch (MAHB.EXE, ADR 0033); a generic Try it install cannot carry one."
+  ],
+  "nextStep": "Either find PUZBOB.EXE's drive-type check and ship a Puzzle Bobble 2X recipe with a byte patch like DK's, or give Windows 95 a real CD-ROM drive (the wall ADR 0032 records).",
+  "blocker": "CD-ROM check in PUZBOB.EXE: the disc is a hard disk on this runtime.",
+  "references": ["https://archive.org/details/PuzzleBobble2Win9X", "docs/adr/0033-win95-prepared-drive.md"]
+}
