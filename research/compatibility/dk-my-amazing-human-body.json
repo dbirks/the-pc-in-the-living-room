@@ -1,0 +1,63 @@
+{
+  "gameId": "dk-my-amazing-human-body",
+  "title": "My Amazing Human Body",
+  "edition": {
+    "name": "My Amazing Human Body (DK Interactive Learning, 1997), Windows 95 CD",
+    "year": 1997,
+    "platform": "Windows 95 (PE32 player MAHB.EXE; QuickTime 2.1.2 and DirectX 3 on the disc)",
+    "language": "en",
+    "publisher": "DK Interactive Learning"
+  },
+  "sources": [
+    {
+      "kind": "archive",
+      "identifier": "win95_in_dosbox",
+      "files": [
+        { "name": "package.zip", "size": 47310594, "sha1": "a7d2bf01d486658ed7aba2d19aa7cef8c481eb59" }
+      ],
+      "notes": "The Windows 95 C: drive (member drive-c.img). Approved by the owner for this personal tool; fetched at install, never committed."
+    },
+    {
+      "kind": "archive",
+      "identifier": "DKMMMAHB",
+      "files": [
+        { "name": "DKMMMAHB.iso", "size": 624304128, "sha1": "7b5cdb440af983b06fc683b78783260184857a14" }
+      ],
+      "notes": "Single-track ISO 9660, volume DKMMMAHB. Becomes D:, a FAT16 hard disk built in the browser (src/runtime/fat16.ts), with MAHB.EXE's CD-ROM check patched (ADR 0033)."
+    }
+  ],
+  "runtime": {
+    "candidate": "jsdos-dosboxx",
+    "guestOs": "Win95",
+    "notes": "ADR 0033: js-dos 8.5.4 DOSBox-X boots Archive.org's win95_in_dosbox C: plus the disc as a second hard disk. The C: is prepared once at install by a hidden, keyboard-only Setup script (src/catalog/win95Steps.ts DK_MAHB_PREPARE): High Color, MPU-401 removed, DK Setup + QuickTime 2.1.2 + DirectX 3, a Run key that starts D:\\DKCODE\\MAHB.EXE."
+  },
+  "install": {
+    "steps": [
+      "Add games > Shortlist > My Amazing Human Body > Install (671 MB of downloads).",
+      "The app builds D: from the ISO, boots a hidden Windows 95, runs DK's Setup, QuickTime and DirectX by keyboard, shuts Windows down and keeps the C: it leaves (about 4.5 minutes inside the guest).",
+      "Measured 2026-12-19 on a fresh profile: the whole install took about 8.5 minutes and needs no grown-up input; 1,439,049,986 bytes stored."
+    ]
+  },
+  "saves": {
+    "native": "none kept",
+    "location": null,
+    "notes": "The game asks for a name for 'Build me a body' and keeps a Secret file on C:, but nothing is kept between sessions: every launch boots the prepared C: as it was installed (ADR 0033)."
+  },
+  "level": "C4",
+  "evidence": [
+    { "date": "2026-12-11", "what": "Spike: title, Contents and 'Take me apart' in High Color with sound, after the MPU-401 and CD-check fixes (docs/screenshots/dk-win95/).", "by": "orchestrator" },
+    { "date": "2026-12-19", "what": "Through the app on a fresh profile: install from Add games, play from the kids' shelf; the title starts by itself, 'Click here to start' opens the intro, a click reaches Contents (docs/screenshots/dk-win95/app-*).", "by": "orchestrator" }
+  ],
+  "knownIssues": [
+    "Pointer: taps land right up to about guest x 400; further right they land in the wrong place (measured 450 -> 505, 547 -> 274, 600 -> 87). 'Take me apart' and 'Me and my day' are not reliably clickable yet. Being measured on the bare desktop (docs/research/win95-pointer.md).",
+    "Between presses the guest cursor does not follow the finger; it jumps to the tap when the press lands.",
+    "Enter does not press OK in the game's name box; a click does.",
+    "First launch of a session takes about 75 s (Windows boot) before the title."
+  ],
+  "nextStep": "Fix the right-hand pointer error, then play each of the four Contents activities and re-test after a restart for C5.",
+  "references": [
+    "docs/adr/0033-win95-prepared-drive.md",
+    "https://archive.org/details/DKMMMAHB",
+    "https://archive.org/details/win95_in_dosbox"
+  ]
+}
