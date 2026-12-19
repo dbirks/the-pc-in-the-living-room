@@ -1,6 +1,10 @@
 # Win95 routes: v86 vs DOSBox-X for a Windows-95 CD game, **without saving**
 
 Worker `win95-v86`, 2026-12-10. Research only — nothing here is wired into the app.
+
+> **Superseded (2026-12-11):** ADR 0033 chose the js-dos DOSBox-X prepared-drive route for Windows 95
+> games (disc as a second FAT16 hard disk, Setup run once at install, nothing kept from play) — not v86.
+> The v86 256-colour blocker below is therefore moot for that route. This note is kept as history.
 Question from the parent: *"if Windows 95 would work without saving, that's fine."*
 Companion worker: `win95-dosboxx` (js-dos 8.5.4 / DOSBox-X route). ADRs read: 0005, 0009,
 0012, 0016 (incl. both Update sections). Media: `~/retro-media/DKMMMAHB/DKMMMAHB.iso`
@@ -141,6 +145,10 @@ guest, then read `__spike.vgaInfo()`:
   A third option exists on paper only: run the guest under QEMU/DOSBox-X **natively** (not wasm).
 
 ## 5. Recommendation
+
+> Superseded by ADR 0033 (see banner above): v86 was not kept as the Win9x runtime; the js-dos
+> DOSBox-X prepared-drive route shipped instead. The recommendations below record what was true on
+> 2026-12-10.
 
 1. **Keep v86 as the Win9x runtime; do not switch, and do not wire anything yet.** For a no-save
    Win95 CD game v86 is the only route in this repo with a measured, repeated, offline, licence-clean

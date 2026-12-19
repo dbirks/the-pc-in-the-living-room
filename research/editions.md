@@ -371,7 +371,7 @@ README (11,546 B) whose first line reads *"Davidson's Math Blaster Ages 4-6 for 
 dump — different trees. Use it only for the Win95 path, and never as the evidence line for "what the box required".
 
 Runtime implication: **a 32-bit Win95/98 build exists** (`MBJR32.EXE`, PE32, InstallShield 3) → the DOSBox-X + Windows
-3.1 plan does not cover *that* binary; needs the Win9x guest decision (v86 vs js-dos Sockdrive). But the same disc
+3.1 plan does not cover *that* binary; needs the Win9x guest decision (v86 vs js-dos Sockdrive) — superseded by ADR 0033 (js-dos DOSBox-X prepared-drive runtime). But the same disc
 carries the native 16-bit `MBJR.EXE` (NE, expects 3.10), so **the Win 3.1 path is now a first-class candidate rather
 than a rumour**: the Eli's catalogue Windows 3.1 block (486-33, 8 MB, 2× CD, SVGA 256) and the DOSBox/Win3.1 community
 list entry "Davidson Math Blaster Jr = Runs Well" (<https://steamcommunity.com/sharedfiles/filedetails/?id=573312915>)
@@ -452,7 +452,7 @@ and the runtime assignment must be argued per dump, not per title.
 **Saves: yes (named players), location unverified.** The README's Passport warning proves a named-player record is
 shown in the UI; `RK32.DLL` is the RealKeeper records runtime. Verify at C5 (install dir + registry).
 
-Runtime: **v86 / Win9x guest**, same decision gate as math-blaster-4-6 — but see the C8 split below. A 32-bit Win95
+Runtime: **v86 / Win9x guest**, same decision gate as math-blaster-4-6 — superseded by ADR 0033 (js-dos DOSBox-X prepared-drive runtime) — but see the C8 split below. A 32-bit Win95
 game also needs working VfW AVI playback, so it doubles as a test of the guest's codec stack.
 
 ---
@@ -504,8 +504,7 @@ sources; the disc itself carries no machine-readable requirement block. Budget t
 because it is the only edition with a documented Windows 3.1 path (fits the DOSBox-X plan), has a confirmed dump set
 (three independent images), and is richer than v1.0. Two facts argue against, and must be weighed by the parent:
 2.0 is marketed at **ages 10+** (DK reseller sheet) and needs QuickTime; and a parent who remembers a "cartoonish
-kid version with See More Skinless" means **My Amazing Human Body** (1997), which is Win95-only and needs the v86/
-Win9x path plus a 437 MB single file. **Deciding evidence:** the physical disc's label/copyright year and imprint
+kid version with See More Skinless" means **My Amazing Human Body** (1997), which is Win95-only and needs the Windows 95 path — now the ADR 0033 prepared-drive runtime (shipped, C4) — plus a 437 MB single file. **Deciding evidence:** the physical disc's label/copyright year and imprint
 (DK Multimedia vs DK Interactive Learning), its ISBN/UPC, or the mastering SID; in software terms, one giant
 `MAHB.MNG` → 1997; root `*.MOV` + `BODY2.ICO` → 2.0; `SETUP.EXE` + `GLB*/SMB*` folders → 1994.
 
@@ -524,9 +523,9 @@ products with a quiz, not progress games), and no user-profile files show in the
 | msb-solar-system | jsdos-dosboxx | Win3.1 | 16-bit Windows app, needs VfW codecs + WinG + CD mounted (`dosbox-x` Win 3.1 guides: <https://github.com/joncampbell123/dosbox-x/wiki/Guide:Installing-Windows-3.1x>, <https://github.com/joncampbell123/dosbox-x/blob/master/NOTES/Microsoft%20Windows%203.11>) |
 | msb-human-body | jsdos-dosboxx | Win3.1 | same engine family; single native save + snapshot fallback |
 | msb-ocean | jsdos-dosboxx | Win3.1 | Win 3.1+ app but **mixed-mode CD is mandatory**; native licence slots |
-| math-blaster-4-6 | jsdos-dosboxx **(first)** / v86 (fallback) | Win3.1 / Win95 | **C8 (2026-12-06): the retail 1996 and 1997 discs ship a native 16-bit `MBJR.EXE` (NE, `expectedWindowsVersion` 0x030A = 3.10) next to the PE32 `MBJR32.EXE`**, and the discs' own READMEs say "for Windows® 3.1 and Windows® 95" — so try the Win 3.1 guest first; keep the Win95 guest as the fallback for the 32-bit build and for the `mb-46` rebuild (which has no 16-bit app) |
-| math-blaster-6-9 | v86 | Win95 | The 1996 Mega disc is PE32-only (`MEGAMB.EXE` 416,768 = PE32; NE files there are only InstallShield stubs) → Win 3.1 is out for that dump. Exception: the 2001 re-master dumped as `Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin` ships `MATH1/MATHB16.EXE` (NE, expects 3.10) as well as `MATHB32.EXE` (PE32), so *that edition* has a Win 3.1 candidate — but it is not the 1997 v1.0C a 1998-era family owned |
-| dk-human-body | jsdos-dosboxx (2.0) / v86 (My Amazing) | Win3.1 / Win95 | edition-dependent; do not schedule until the edition is fixed. Note (C4): the published 2.0 dumps are **data-only** (single MODE1/2352 track), so no CD-audio dependency is evidenced for 2.0; My Amazing's root carries `DKCODE/DIRECTX/` (Win95-era DirectX) |
+| math-blaster-4-6 | jsdos-dosboxx **(first)** / jsdos DOSBox-X prepared drive (ADR 0033, fallback) | Win3.1 / Win95 | **C8 (2026-12-06): the retail 1996 and 1997 discs ship a native 16-bit `MBJR.EXE` (NE, `expectedWindowsVersion` 0x030A = 3.10) next to the PE32 `MBJR32.EXE`**, and the discs' own READMEs say "for Windows® 3.1 and Windows® 95" — so try the Win 3.1 guest first; keep the Win95 guest as the fallback for the 32-bit build and for the `mb-46` rebuild (which has no 16-bit app) |
+| math-blaster-6-9 | jsdos DOSBox-X prepared drive (ADR 0033) | Win95 | The 1996 Mega disc is PE32-only (`MEGAMB.EXE` 416,768 = PE32; NE files there are only InstallShield stubs) → Win 3.1 is out for that dump. Exception: the 2001 re-master dumped as `Math_Blaster_Age6-9_-_Windows95_Eng/MB69.bin` ships `MATH1/MATHB16.EXE` (NE, expects 3.10) as well as `MATHB32.EXE` (PE32), so *that edition* has a Win 3.1 candidate — but it is not the 1997 v1.0C a 1998-era family owned |
+| dk-human-body | jsdos-dosboxx (2.0) / jsdos DOSBox-X prepared drive (ADR 0033, My Amazing — shipped C4) | Win3.1 / Win95 | edition-dependent; 2.0 still unscheduled. Note (C4): the published 2.0 dumps are **data-only** (single MODE1/2352 track), so no CD-audio dependency is evidenced for 2.0; My Amazing's root carries `DKCODE/DIRECTX/` (Win95-era DirectX) |
 
 ## Open questions that block C2
 
@@ -539,7 +538,7 @@ products with a quiz, not progress games), and no user-profile files show in the
    (C8, 2026-12-06):** yes in principle for Math Blaster Jr / Ages 4-6 — both retail discs carry a 16-bit NE
    `MBJR.EXE` declaring Windows 3.10 and their READMEs document a Program Manager install path; no for the 1996 Mega
    disc (PE32 only). Still unproven until someone actually boots it: decide at C3 by launching `MBJR.EXE` under a
-   Win 3.1 guest (`MBJR32.EXE` under Win95 as the control), and separately test `MATH1/MATHB16.EXE` from the 2001
+   Win 3.1 guest (`MBJR32.EXE` under Win95 as the control — now via the ADR 0033 prepared-drive runtime), and separately test `MATH1/MATHB16.EXE` from the 2001
    Ages 6-9 re-master if that edition is chosen.
 6. **Does the Math Blaster 4-6 acquisition source matter?** New, from C8: use `math-blaster-ages-4-6` (= redump 59589,
    sha1 `25a5f249…`, contains `MBJR.EXE`) and/or `dson_Math_Blaster_Jr._Win31Mac_1996_Eng`; treat `mb-46/MB_46.iso`

@@ -785,6 +785,9 @@ Every hypothesis left makes the same measurement unnecessary if this one says "n
 > VBE path is unusable from this guest, milestone 6's Win9x titles need a different emulator
 > or a DOS/Win3.1 edition, and ADR 0016 should be superseded on that evidence.
 
+> Superseded by ADR 0033: the "different emulator" turned out to be js-dos DOSBox-X with a prepared
+> drive (see banner above); the `vesamode` probe was never needed.
+
 ### 14.6 Levels, storage, honesty
 
 * `math-blaster-6-9` **C3** unchanged; `dk-human-body` **C2** unchanged. Neither was re-run:
