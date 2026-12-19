@@ -44,12 +44,18 @@
       "date": "2026-12-19",
       "what": "Installed through Try it on a profile with DK installed; played from the kids' shelf: Windows boots, the Run key starts PUZBOB.EXE, which stops at 'Please set Puzzle Bobble 2X CD-ROM on your CD-ROM Drive.' (docs/screenshots/win95-tryit/pb2-01-cd-check.png).",
       "by": "orchestrator"
+    },
+    {
+      "date": "2026-12-19",
+      "by": "orchestrator",
+      "what": "With the patch (an uncommitted trial recipe, the same generic Setup plus PUZBOB.EXE 0x1d61f 05 75 -> 00 74), installed from the Shortlist and played from the shelf: the CD-ROM message is gone and the game opens full screen on Taito's logo with 'CREDIT 6' (docs/screenshots/win95-tryit/pb2-02-patched-taito-logo.png), then the picture never changes again: Enter, 1, 5, Space, Z, arrows and F1 over four minutes left the frame byte-identical."
     }
   ],
   "knownIssues": [
-    "BLOCKER: the game checks that its files are on a CD-ROM drive. On the ADR 0033 route the disc is a hard disk (D:), so the check fails. DK My Amazing Human Body passes the same kind of check only through a per-title byte patch (MAHB.EXE, ADR 0033); a generic Try it install cannot carry one. The exact test and a two-byte patch are now known (docs/research/pb2-cdcheck.md); a generic Try it install still cannot apply it."
+    "BLOCKER: the game checks that its files are on a CD-ROM drive. On the ADR 0033 route the disc is a hard disk (D:), so the check fails. DK My Amazing Human Body passes the same kind of check only through a per-title byte patch (MAHB.EXE, ADR 0033); a generic Try it install cannot carry one. The exact test and a two-byte patch are now known (docs/research/pb2-cdcheck.md); a generic Try it install still cannot apply it.",
+    "After the CD check is patched, the game hangs on the Taito logo. Not diagnosed; the likeliest cause is its MCI CD-audio use (mciSendStringA/mciSendCommandA, docs/research/pb2-cdcheck.md) with no CD-ROM drive in the guest, or DirectInput not seeing the keyboard."
   ],
-  "nextStep": "Ship a Puzzle Bobble 2X recipe with a byte patch like DK's. The check is found (docs/research/pb2-cdcheck.md, static, not yet run): DATA/PUZBOB.EXE scans drives with GetDriveTypeA and accepts only DRIVE_CDROM, then opens <drive>\\\\PB2.WRI (a zero-byte marker in the disc root). Patch file offset 0x1d61f: 05 75 -> 00 74 (cmp eax,0 / je next) offers every drive to the marker test, so D: as a hard disk passes and a real CD would too.",
+  "nextStep": "Blocked twice over: the CD check (solved by a known two-byte patch) and a hang on the Taito logo after it. Next: find what PUZBOB.EXE waits on after the logo (MCI cdaudio open/play with no CD drive is the first suspect), e.g. by patching the cdaudio open to fail fast, before any recipe goes on the Shortlist.",
   "blocker": "CD-ROM check in PUZBOB.EXE: the disc is a hard disk on this runtime.",
   "references": [
     "https://archive.org/details/PuzzleBobble2Win9X",
