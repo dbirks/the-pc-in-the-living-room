@@ -601,7 +601,10 @@ function buildLayout(input: Fat16DiskInput, plan: Fat16Plan): Layout {
   if (plan.sectorsPerCluster !== SPC) throw new Error(`this writer only does ${SPC} sectors per cluster`);
   const label = input.label.toUpperCase();
   if (label.length === 0 || label.length > 11) throw new Error(`volume label must be 1 to 11 characters: ${input.label}`);
-  const labelBytes = nameBytes(label); // the root entry has to fit 8.3, as mkfat.py insists
+  // A label's directory record is its 11 raw bytes, not an 8.3 name: `PUZZLEBOBBL` is a valid label
+  // (Puzzle Bobble 2X's disc, 2026-12-19). For a label of 8 or fewer characters this is the same
+  // bytes `nameBytes` gives, so the DKMMMAHB image stays byte-identical to mkfat.py's.
+  const labelBytes = encodeName(label.padEnd(11, ' '));
 
   const tree = buildTree(input);
   const need = clustersNeeded(tree);

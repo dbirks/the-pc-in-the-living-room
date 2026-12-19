@@ -569,6 +569,22 @@ describe('planFat16Disk', () => {
     await expect(listIso(bytesSource(new Uint8Array(4096)))).rejects.toThrow('not an ISO 9660 image');
   });
 
+  it('takes an 11-character label with no 8.3 split (Puzzle Bobble 2X: PUZZLEBOBBL)', async () => {
+    const input: Fat16DiskInput = {
+      label: 'PUZZLEBOBBL',
+      entries: [{ path: 'A.TXT', size: 1, extents: [], dir: false }],
+      open: async function* () {
+        yield new Uint8Array(1);
+      },
+    };
+    const image = await collect(fat16DiskChunks(input));
+    const volume = await fat16Volume(bytesSource(image));
+    expect(volume.label).toBe('PUZZLEBOBBL');
+    const root = image.subarray(volume.rootDirOffset, volume.rootDirOffset + 32);
+    expect(String.fromCharCode(...root.subarray(0, 11))).toBe('PUZZLEBOBBL');
+    expect(root[11]).toBe(0x08);
+  });
+
   it('writes the same image twice, so a rebuild is byte for byte the old one', async () => {
     const first = await fingerprint(fat16DiskChunks(fixture.input));
     const second = await fingerprint(fat16DiskChunks(fixture.input));
