@@ -130,6 +130,24 @@ describe('classifyItem: the dead ends say what they are', () => {
     expect(klass.kind).toBe('mac');
     expect(klass.evidence.join(' ')).toMatch(/Macintosh archive files/);
   });
+
+  it('reads the PC side of a disc that says both Windows 95 and Macintosh', () => {
+    // Real: https://archive.org/metadata/after-dark-games-1998-berkeley-systems-mac-pc
+    const identifier = 'after-dark-games-1998-berkeley-systems-mac-pc';
+    const klass = classifyItem({
+      identifier,
+      meta: meta({
+        identifier,
+        files: [{ name: 'After Dark Games (1998)(Berkeley Systems)[Mac-PC].iso', size: 320499712 }],
+        metadata: {
+          title: 'After Dark Games (1998)',
+          description: 'CD-ROM collection of desktop games inspired by the After Dark series of screensavers, for Windows 95 and Macintosh.',
+        },
+      }),
+    });
+    expect(klass.kind).not.toBe('mac');
+    expect(klass.evidence.join(' ')).toMatch(/hybrid disc/);
+  });
 });
 
 describe('classifyItem: curated items are the only "Tested here"', () => {

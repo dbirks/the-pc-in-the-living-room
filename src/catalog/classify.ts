@@ -379,7 +379,11 @@ export function classifyItem(input: ClassifyInput): ItemClass {
     return finish('no-files');
   }
 
-  if (MAC_WORDS.test(words)) {
+  // A hybrid disc says both ("for Windows 95 and Macintosh", After Dark Games 1998): the
+  // Windows words win, as they do on the search badge, and the disc itself decides below.
+  if (MAC_WORDS.test(words) && WIN95_WORDS.test(words)) {
+    evidence.push('The item describes itself as both Windows 95 and Macintosh — a hybrid disc, so its PC side is read.');
+  } else if (MAC_WORDS.test(words)) {
     evidence.push('The item describes itself as Macintosh and publishes no PC-only evidence.');
     return finish('mac');
   }
