@@ -41,6 +41,15 @@ export const WIN95_OS_SOURCE = {
  * game that checks its sound driver then quits. Both settings take effect at the next
  * boot, which is the play session's.
  */
+/**
+ * The first boot of the prepared drive: reach the desktop, then let Windows finish installing
+ * the Sound Blaster it finds as new hardware (a dialog that takes keys while it is up).
+ */
+export const WIN95_FIRST_BOOT: Win95PrepareStep[] = [
+  { op: 'desktop' },
+  { op: 'settle', minMs: 5000, quietMs: 5000, maxMs: 120_000 },
+];
+
 export const WIN95_BASE_FIX_STEPS: Win95PrepareStep[] = [
   // Keyboard only: dialogs open at different places from boot to boot, and Device
   // Manager's tree grows rows when Windows finds new hardware (measured 2026-12-11:
@@ -72,9 +81,7 @@ export const LRPC_RUN_REG = 'LRPC/RUN.REG';
  * Windows and DirectX 3, walked exactly as measured on 2026-12-11.
  */
 export const DK_MAHB_PREPARE: Win95PrepareStep[] = [
-  { op: 'desktop' },
-  // First boot finds the Sound Blaster as new hardware and installs it on its own.
-  { op: 'settle', minMs: 5000, quietMs: 5000, maxMs: 120_000 },
+  ...WIN95_FIRST_BOOT,
   ...WIN95_BASE_FIX_STEPS,
   { op: 'run', text: `regedit /s d:\\${LRPC_RUN_REG.replace('/', '\\')}` },
   { op: 'run', text: 'd:\\setup.exe' },

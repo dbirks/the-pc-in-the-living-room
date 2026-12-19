@@ -524,7 +524,10 @@ export async function runPrepareSteps(
         await pause(1500);
         await driver.type(step.text);
         await driver.key('ENTER');
-        if (!settles) await driver.settle();
+        // A program can take seconds to show its window while only an hourglass moves, and
+        // a short quiet spell then reads as "settled": measured 2026-12-19, Display Properties
+        // opened after the next keys had already gone to the desktop (and opened Recycle Bin).
+        if (!settles) await driver.settle({ minMs: 4000, quietMs: 4000 });
         break;
       case 'keys':
         for (const k of step.keys) {

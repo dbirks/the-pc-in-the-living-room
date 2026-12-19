@@ -163,8 +163,8 @@ describe('runPrepareSteps: the script walk', () => {
     expect(fake.trace).toEqual([
       // desktop: wait for the desktop, then settle with its fixed options.
       'step(0)', 'waitFor(240000)', 'settle(explicit)',
-      // run: CTRL+ESC, r, the text, ENTER — next is keys, so a bare auto-settle.
-      'step(1)', 'key(CTRL+ESC)', 'key(r)', 'type(regedit /s test.reg)', 'key(ENTER)', 'settle(auto)',
+      // run: CTRL+ESC, r, the text, ENTER — then a longer settle (4 s minimum, 4 s quiet): windows open slowly.
+      'step(1)', 'key(CTRL+ESC)', 'key(r)', 'type(regedit /s test.reg)', 'key(ENTER)', 'settle(explicit)',
       // keys a, b — next is keys, so a bare auto-settle.
       'step(2)', 'key(a)', 'key(b)', 'settle(auto)',
       // keys c — next is settle, so NO auto-settle; the settle step itself follows.
@@ -180,9 +180,9 @@ describe('runPrepareSteps: the script walk', () => {
       'step(8)', 'key(CTRL+ESC)', 'key(u)', 'key(ENTER)', 'waitFor(90000)',
     ]);
 
-    // Five settles: desktop's, three bare auto-settles, and the settle step's own.
+    // Five settles: desktop's, run's longer settle, two bare auto-settles, and the settle step's own.
     expect(fake.settleCalls).toHaveLength(5);
-    expect(fake.settleCalls.filter((o) => o === undefined)).toHaveLength(3);
+    expect(fake.settleCalls.filter((o) => o === undefined)).toHaveLength(2);
     expect(fake.settleCalls[0]).toEqual({ minMs: 1000, quietMs: 3000, maxMs: 30_000 });
     // The settle step hands its whole step object to driver.settle.
     expect(fake.settleCalls[3]).toBe(steps[4]);

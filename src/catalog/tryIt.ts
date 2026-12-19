@@ -26,6 +26,7 @@ import {
   LRPC_RUN_REG,
   runAtStartupReg,
   WIN95_BASE_FIX_STEPS,
+  WIN95_FIRST_BOOT,
   WIN95_OS_ENTRY,
   WIN95_OS_FILE,
   WIN95_OS_SOURCE,
@@ -54,7 +55,7 @@ export class TryItError extends Error {}
  */
 export function genericWin95Prepare(runSetup: boolean): Win95PrepareStep[] {
   const steps: Win95PrepareStep[] = [
-    { op: 'desktop' },
+    ...WIN95_FIRST_BOOT,
     ...WIN95_BASE_FIX_STEPS,
     { op: 'run', text: `regedit /s d:\\${LRPC_RUN_REG.replace('/', '\\')}` },
   ];
