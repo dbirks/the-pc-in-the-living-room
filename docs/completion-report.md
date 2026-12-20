@@ -5,21 +5,34 @@ Originally dated 2026-12-08. Written to the format in `docs/retro-learning/05-co
 
 ## Round 5, 2026-12-19/20: Windows 95 sound fixed — DK past its name prompt, Puzzle Bobble 2X with sound; fewer Trouble screens for a trapping emulator
 
-Everything below is on `main`. Deploys: `d2e80247` (the IRQ fix), `bcfb55c2` (Puzzle Bobble 2X) and `e5f58ff3` (ADR 0038's relaunches); the live bundle `index-uQV87zBK.js` matched the last build.
+Everything below is on `main`. Deploys: `d2e80247` (the IRQ fix), `bcfb55c2` (Puzzle Bobble 2X), `e5f58ff3` (ADR 0038's relaunches) and `c6cf1507` (Joliet long names, on `40d5177`); the live bundle `index-DwIH4XCc.js` matched the last build.
 
 ### Windows 95 sound
 
 - **DK My Amazing Human Body: past the name prompt.** The prompt now closes after OK. The cause was an IRQ mismatch. The app-prepared Windows 95 drive kept the base image's legacy Sound Blaster 16 (`Enum\Root\*PNPB003`) active on IRQ 7, while the emulator raised the card on IRQ 5. A wave buffer never finished, so the prompt kept its hourglass. Found by bisecting in the app: spike C passed; app C hung even after a restart, from Run, and with QuickTime's INI fixed; app C with the spike registry passed; a registry diff pointed at the IRQ; app C with `irq=7` passed. Fix `9bf46e0` (`src/runtime/win95-sound.ts`), applied at install and at play, so older installs get it too. ADR 0037 is in `b8f47fd`. Re-verified on a fresh install (460 s, no retry): the prompt closes, "Take me apart" opens, and "Beat the bomb" starts (`docs/screenshots/dk-win95/app-08..13`). DK stays C4, "Worth a try": nothing is saved between sessions. Audible sound was not verified; the harness is headless.
 - **Puzzle Bobble 2X: C3 to C4.** The same IRQ mismatch was its DirectSound hang. Sound effects are now on (`ac1d899`). Fresh install 751 s, no retry. It played past the Taito logo, the attract demo and Game Select, into stage 1 (score 40) (`docs/screenshots/pb2-win95/sound-on-01..03`). Music stays off: it is CD audio, and the disc is mounted as a hard disk.
 
+### Windows 95 discs keep their long names; the other two Windows 95 titles retried
+
+- **Joliet long names on D: (`ceef971`, ADR 0039).** After Dark's Setup failed with -113 on `D:\After Dark Games.exe`, which D: held only as `AFTERDAR.EXE`. `listIso` now reads a disc's Joliet tree and the FAT16 builder writes VFAT long-name records. 8.3 names are unchanged, a disc without Joliet builds byte-identical, and the fixed root falls back to 8.3 if long names would overflow it. Explorer shows the long names on D:.
+- **After Dark Games 1998: retried, still out.** On IRQ 7 its Setup takes keys (a "Did you hear the sound file?" test comes first). With long names it stopped at -113 on `Mowin' Maniac.adz`, the one long name Windows 95 drops. Likely cause: its disc short name `MOWINMAN` is not one Windows would generate; the research is in ADR 0039. Renamed by hand in the guest, Setup completed and installed an After Dark Games group, but DirectX did not fit on C: (needs 15 MB) and the game page-faulted in ADGXPL10.DLL at start. A Try it install still installs nothing. Blockers are in ADR 0039 and the compat entry; shots are in `docs/screenshots/after-dark-win95/`.
+- **MSB Volcano Adventure: retried, still out.** Installed through Try it with its InstallShield `INSTALL\SETUP.EXE` as the program, skipping the disc's launcher, it still said "requires Windows 98 or later" and exited (`c0ad204`). The check is in the installer itself.
+
+### Shortlist walk and re-walk on the current build
+
+- **Shortlist, fresh profile** (`docs/reports/shortlist-walk-round5-2026-12-20.md`, shots in `docs/screenshots/walk-round5/`, all read): the script carried 7 rows past their titles. It was stopped twice at its disk floor, and it did not cover four rows: Ocean (cut short), Math Blaster 4-6 (its Setup clicks missed), DK My Amazing Human Body and Puzzle Bobble 2X (no plan). Those four were fresh-installed and played past their titles by hand on `ceef971`. DK and Puzzle Bobble 2X therefore play with the long-name D:. Math Blaster 6-9 hit its known trap and ended on Trouble in its one script launch. **11 of 12 rows were seen past their titles.**
+- **Walk script fixed (`40d5177`).** Math Blaster 4-6's Setup is now clicked at hand-measured page positions. A `--only math-blaster-4-6` run got through InstallShield to the BlasterPal name screen by itself.
+- **Responsive re-walk** at 1366, 1024 and 600 px (`aa77e26`, `docs/reports/rewalk-round5-2026-12-20.md`): 20 screens × 3 widths, automatic checks clean, contact sheets read, no new problems. This script has no 40 px target check, so the sub-40 px controls from the earlier walk were not re-measured.
+
 ### Checks
 
 | Check | Result |
 |---|---|
-| `pnpm typecheck` | exit 0 |
-| `pnpm lint` | exit 0 |
-| `pnpm exec vitest run` | 52 files, 760 tests; on a machine at load average ~21 two password-hashing tests timed out in the full run and passed on their own (17 of 17) |
-| `pnpm e2e` (full Playwright suite, one run, on `7b4d0eb`) | 14 passed (4.5 min) |
+| `pnpm typecheck` | exit 0 (on `40d5177`) |
+| `pnpm lint` | exit 0 (on `40d5177`) |
+| `pnpm exec vitest run` | 52 files, 766 tests, all passed (on `40d5177`). An earlier run under load average ~16 had 4 password-hashing timeouts, which passed on their own |
+| `pnpm build` | exit 0 |
+| `pnpm e2e` (full Playwright suite, one run, on `40d5177`) | 14 passed (4.3 min). Two earlier full runs each lost one `@network` test to an outside download stopping at 1 KB (Archive.org, then `downloads.scummvm.org` "upstream fetch failed"); the spec passed on rerun |
 | Code review of `9bf46e0`/`ac1d899` (Qwen4) | no bugs; one fragile `$1`-then-digit replacement made explicit in `1418d5c` |
 
 ### Math Blaster 6-9's trap
@@ -31,8 +44,10 @@ Everything below is on `main`. Deploys: `d2e80247` (the IRQ fix), `bcfb55c2` (Pu
 - DK is still C4. Nothing is saved between sessions, and audible sound was not verified.
 - Puzzle Bobble 2X has no music. Its music is CD audio, and the disc is mounted as a hard disk.
 - Math Blaster 6-9's trap is not fixed: it is inside the vendored emulator. ADR 0038 makes Trouble rarer; it does not remove the trap.
+- After Dark Games 1998 and MSB Volcano Adventure stay out (ADR 0039; Volcano needs Windows 98). A Windows 98 runtime is the next step; see the research summary given to the owner on 2026-12-20: the ready-made images are 4.3 GB or a 31 GB dynamic VHD, so the likely route is installing from the retail ISO into a small C:.
+- Windows 95 titles installed before `ceef971` keep their old D: (no long names) until they are reinstalled.
 
-Workers: Muse drafted ADR 0037; Mistral 5 Nano wrote the research notes and compat entry and ran the Math Blaster 6-9 trap experiment; Qwen4 reviewed `9bf46e0` and `ac1d899`; Mistral 5 Nano also re-measured Math Blaster 6-9 after ADR 0038. The orchestrator reviewed and corrected each.
+Workers: Muse drafted ADR 0037; Mistral 5 Nano wrote the research notes and compat entry and ran the Math Blaster 6-9 trap experiment; Qwen4 reviewed `9bf46e0` and `ac1d899`; Mistral 5 Nano also re-measured Math Blaster 6-9 after ADR 0038. Round 5b: Mistral 5 Nano wrote the Joliet change and its tests and researched the dropped long name; Muse drafted the walk report; Qwen4 ran the responsive re-walk and fixed the walk script's Math Blaster 4-6 plan; Mistral 5 Nano ran the Shortlist walk. The orchestrator reviewed and corrected each.
 
 ## Round 4, 2026-12-19/20: Windows 95 in the browser, and a playability sweep
 
