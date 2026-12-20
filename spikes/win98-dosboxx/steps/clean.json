@@ -1,0 +1,4 @@
+[{"untilReady":true,"timeout":240000},{"wait":45000},
+{"key":"Alt+s"},{"wait":1000},{"shot":"c1"},{"key":"Alt+F4"},{"wait":2500},{"shot":"c2"},{"key":"Alt+F4"},{"wait":2500},{"shot":"c3"},{"key":"Escape"},{"wait":1500},
+{"key":"Control+Escape"},{"wait":1500},{"key":"r"},{"wait":2000},{"type":"command /c deltree /y c"},{"key":"Shift+Semicolon"},{"type":"\\windows\\desktop\\demos"},{"key":"Enter"},{"wait":20000},{"shot":"c4"},
+{"key":"Control+Escape"},{"wait":1500},{"key":"u"},{"wait":3000},{"shot":"c5"},{"key":"r"},{"wait":500},{"key":"Enter"},{"wait":30000},{"shot":"c6"},{"wait":40000},{"shot":"c7"}]

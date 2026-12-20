@@ -1,0 +1,45 @@
+{
+  "empty": {
+    "file": "empty.d64",
+    "compressedBytes": 2,
+    "note": "reference Deflater on b''; fixed-Huffman EOB block",
+    "plainBytes": 0,
+    "plainSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "plainFile": "empty.bin"
+  },
+  "zeros70k": {
+    "file": "zeros70k.d64",
+    "compressedBytes": 11,
+    "note": "reference Deflater on 70000 zero bytes; length code 285 + 16 extra bits, distance-1 runs",
+    "plainBytes": 70000,
+    "plainSha256": "f51b279903037b37ea1828a1021499995718d38016cad6c0da30962a41be052f"
+  },
+  "random30k": {
+    "file": "random30k.d64",
+    "compressedBytes": 30005,
+    "note": "reference Deflater on 30000 seeded-random bytes; stored blocks",
+    "plainBytes": 30000,
+    "plainSha256": "97350011ac78499e597961128e175ceb23a1435a7dd653f32852a98b0eecf43b"
+  },
+  "text": {
+    "file": "text.d64",
+    "compressedBytes": 528,
+    "note": "reference Deflater on repeated text; dynamic-Huffman block of literals",
+    "plainBytes": 900,
+    "plainSha256": "c5b19cfb3de8a1f732bd59c011792c51aa96488e3a7f146bf70309bd40d3ce25",
+    "plainFile": "text.bin"
+  },
+  "far_dist": {
+    "file": "far_dist.d64",
+    "compressedBytes": 21,
+    "note": "HAND-BUILT (reference Deflater cannot emit distance>1 matches): distance code 30 at 40000, code 31 at 50000, length code 285; verified with the reference Inflater",
+    "plainBytes": 50200,
+    "plainSha256": "2df292385c645e89495aca0e7e637256dd864264860052f6af23d0ca172ea0c5"
+  },
+  "code286": {
+    "file": "code286.d64",
+    "compressedBytes": 14,
+    "note": "HAND-BUILT dynamic block assigning a code to symbol 286 (invalid); the reference Inflater rejects it \u2014 corrupt-input fixture",
+    "expectedError": true
+  }
+}

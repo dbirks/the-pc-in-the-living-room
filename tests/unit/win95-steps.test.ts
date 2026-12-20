@@ -201,7 +201,7 @@ describe('runPrepareSteps: the script walk', () => {
   it('throws when the desktop never arrives', async () => {
     const fake = makeDriver(false);
     await expect(runPrepareSteps(fake.driver, [{ op: 'desktop' }])).rejects.toThrow(
-      'Windows 95 did not reach its desktop',
+      'Windows did not reach its desktop',
     );
     // And it throws before touching the driver any further.
     expect(fake.trace).toEqual(['waitFor(240000)']);

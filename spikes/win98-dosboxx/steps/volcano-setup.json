@@ -1,0 +1,3 @@
+[{"untilReady":true,"timeout":240000},{"wait":45000},{"key":"Escape"},{"wait":1500},{"shot":"desk"},
+{"key":"Control+Escape"},{"wait":1500},{"key":"r"},{"wait":2000},{"type":"d"},{"key":"Shift+Semicolon"},{"type":"\\install\\setup.exe"},{"shot":"run"},{"key":"Enter"},
+{"wait":30000},{"shot":"s30"},{"wait":30000},{"shot":"s60"},{"wait":30000},{"shot":"s90"}]

@@ -1,0 +1,1 @@
+[{"untilReady":true,"timeout":240000},{"wait":20000},{"shot":"b20"},{"wait":25000},{"shot":"b45"},{"wait":40000},{"shot":"b85"},{"wait":40000},{"shot":"b125"},{"mem":true}]

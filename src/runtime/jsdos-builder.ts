@@ -32,6 +32,7 @@
  *     data descriptors, zip64 extra field 0x0001
  */
 import { Inflate, inflateSync } from 'fflate';
+import { Inflate64 } from './inflate64';
 import {
   fileSource,
   iso9660Chunks,
@@ -1773,9 +1774,10 @@ async function readZipEntryText(file: File, entry: ZipEntry): Promise<string | n
 
 /**
  * The uncompressed bytes of one zip entry, in pieces of at most `COPY_CHUNK`: a
- * stored entry is sliced straight out of the archive, a deflated one is inflated
- * on the way through (fflate's streaming `Inflate`), so a 118 MB media file
- * never exists whole in memory on the way onto the disc.
+ * stored entry is sliced straight out of the archive, a deflated (method 8) or
+ * Deflate64 (method 9) one is inflated on the way through — fflate's streaming
+ * `Inflate` resp. our `Inflate64` — so a 4.3 GB media file never exists whole in
+ * memory on the way onto the disc.
  */
 export async function* zipEntryChunks(
   file: File,
@@ -1797,15 +1799,19 @@ export async function* zipEntryChunks(
     }
     return;
   }
-  if (entry.method !== 8) {
+  if (entry.method !== 8 && entry.method !== 9) {
     throw new JsdosBuildError(`${file.name}/${entry.name}: cannot uncompress method ${entry.method}`);
   }
   const pending: Uint8Array[] = [];
   let queued = 0;
-  const inflator = new Inflate((chunk) => {
+  const onInflated = (chunk: Uint8Array): void => {
     pending.push(chunk);
     queued += chunk.length;
-  });
+  };
+  // Method 8 is Deflate (fflate); method 9 is Deflate64 (src/runtime/inflate64).
+  const inflator: Inflate | Inflate64 = entry.method === 9
+    ? new Inflate64(onInflated)
+    : new Inflate(onInflated);
   let read = 0;
   let written = 0;
   while (read < entry.compressedSize) {
@@ -1974,7 +1980,7 @@ async function planSource(
     if (seen.has(key)) continue; // a case-only duplicate would confuse DOSBox's local FS
     seen.add(key);
     out.push(...folderEntries(drive, path, folders));
-    if (entry.method !== 0 && entry.method !== 8) {
+    if (entry.method !== 0 && entry.method !== 8 && entry.method !== 9) {
       throw new JsdosBuildError(`unsupported compression method ${entry.method} in ${file.name}/${entry.name}`);
     }
     if (entry.compressedSize > U32_MAX || entry.uncompressedSize > U32_MAX) {
@@ -2184,9 +2190,10 @@ async function build(
   onProgress?: ProgressFn,
 ): Promise<{ launch: LaunchConfig; sizeBytes: number }> {
   // A Windows 95 game has no bundle: two disk images and a prepared drive (ADR 0033).
-  if (recipe.build['win95'] !== undefined) {
+  if (recipe.build['win95'] !== undefined || recipe.build['win98'] !== undefined) {
     const win95 = await import('./win95');
-    return win95.buildWin95(gameId, recipe, win95.readWin95Spec(recipe)!, onProgress);
+    const { system, spec } = win95.readWin9xSpec(recipe)!;
+    return win95.buildWin95(gameId, recipe, spec, onProgress, system);
   }
   const spec = await resolveBuildSpec(gameId, recipe);
   const sizeOf = (name: string): number => recipe.sources.find((source) => source.name === name)?.size ?? 0;
@@ -2475,7 +2482,7 @@ export async function checkPackedBundle(
   let bytes = 0;
   for (const entry of entries) {
     members += 1;
-    if (entry.method !== 0 && entry.method !== 8) {
+    if (entry.method !== 0 && entry.method !== 8 && entry.method !== 9) {
       bad.push(`${entry.name}: method ${entry.method} in a bundle we wrote ourselves`);
       continue;
     }

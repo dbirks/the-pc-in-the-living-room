@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseJsdosBuild, autoexecLines } from '../../src/runtime/jsdos-builder';
 import type { ArchiveItemMetadata } from '../../src/lib/archive';
+import { WIN98_FIRST_BOOT, WIN98_OS_ENTRY, WIN98_OS_FILE, WIN98_OS_SOURCE, type Win95PrepareStep } from '../../src/catalog/win95Steps';
 import {
   buildTryItRecipe,
   fetchWin31GuestSource,
@@ -232,6 +233,39 @@ describe('buildTryItRecipe: Windows 3.1 CD', () => {
   });
 });
 
+describe('buildTryItRecipe: Windows 98 CD', () => {
+  it('builds a Win98 recipe with the Windows 98 guest and its own prepare script', () => {
+    const recipe = buildTryItRecipe({
+      identifier: 'windows_98_item',
+      meta: meta([{ name: 'game.iso', size: 624_304_128, md5: 'aa' }], { title: 'Windows 98 Game (1998)' }),
+      fileName: 'game.iso',
+      template: 'win98-cd',
+      program: 'GAME/GAME.EXE',
+      setupFirst: true,
+    });
+
+    expect(recipe.platform).toBe('Win98');
+    expect(recipe.sources[0]).toEqual(WIN98_OS_SOURCE);
+    expect(recipe.edition).toContain('Windows 98 from Archive.org');
+    const spec = recipe.build['win98'] as {
+      os: string;
+      osEntry: string;
+      cd: string;
+      label: string;
+      extraFiles: { path: string; text: string }[];
+      prepare: Win95PrepareStep[];
+    };
+    expect(spec.os).toBe(WIN98_OS_FILE);
+    expect(spec.osEntry).toBe(WIN98_OS_ENTRY);
+    expect(spec.cd).toBe('game.iso');
+    expect(spec.label).toBe('');
+    expect(spec.extraFiles[0]?.path).toBe('LRPC/RUN.REG');
+    expect(spec.prepare.slice(0, WIN98_FIRST_BOOT.length)).toEqual(WIN98_FIRST_BOOT);
+    expect(spec.prepare[spec.prepare.length - 1]).toEqual({ op: 'shutdown' });
+    expect(spec.prepare.some((step) => step.op === 'run' && step.text.includes('control desk.cpl'))).toBe(false);
+  });
+});
+
 describe('helpers', () => {
   it('normalizes what the form can receive', () => {
     expect(normalizeProgram(' d:\\setup ')).toBe('setup');
@@ -267,5 +301,7 @@ describe('helpers', () => {
     expect(templateOfferable('dos', [{ name: 'a.iso', size: 1000 }])).toBe(false);
     expect(templateOfferable('dos-cd', [{ name: 'a.bin', size: 1000 }])).toBe(true);
     expect(templateOfferable('win31-cd', [{ name: 'a.zip', size: 100 }])).toBe(false);
+    expect(templateOfferable('win98-cd', [{ name: 'a.iso', size: 1000 }])).toBe(true);
+    expect(templateOfferable('win98-cd', [{ name: 'a.zip', size: 1000 }])).toBe(false);
   });
 });

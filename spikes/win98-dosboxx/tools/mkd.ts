@@ -1,0 +1,12 @@
+import { open } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { listIso, openIsoFile, planFat16Disk, fat16DiskChunks, type IsoEntry } from '../../../src/runtime/fat16';
+const [isoPath, outPath] = process.argv.slice(2);
+const fh = await open(isoPath, 'r'); const size = (await fh.stat()).size;
+const src = { size, async read(o: number, l: number) { const b = new Uint8Array(Math.max(0, Math.min(l, size - o))); await fh.read(b, 0, b.length, o); return b; } };
+const listing = await listIso(src);
+const input = { label: (listing.volumeId || 'DISC').slice(0, 11).toUpperCase(), entries: listing.entries, open: (e: IsoEntry) => openIsoFile(src, e) };
+const plan = planFat16Disk(input); console.log('plan', plan, 'long names', listing.entries.filter((e) => e.longName).length);
+const out = createWriteStream(outPath);
+for await (const c of fat16DiskChunks(input, plan)) if (!out.write(c)) await new Promise((r) => out.once('drain', r));
+await new Promise((r) => out.end(r)); console.log('wrote', outPath);

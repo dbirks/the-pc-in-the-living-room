@@ -1,6 +1,18 @@
 import type { Recipe } from './types';
 import { genericWin95Prepare } from './tryIt';
-import { DK_MAHB_PREPARE, LRPC_RUN_REG, runAtStartupReg, WIN95_OS_ENTRY, WIN95_OS_FILE, WIN95_OS_SOURCE } from './win95Steps';
+import {
+  DK_MAHB_PREPARE,
+  LRPC_RUN_REG,
+  MSB_VOLCANO_EXE,
+  MSB_VOLCANO_PREPARE,
+  runAtStartupReg,
+  WIN95_OS_ENTRY,
+  WIN95_OS_FILE,
+  WIN95_OS_SOURCE,
+  WIN98_OS_ENTRY,
+  WIN98_OS_FILE,
+  WIN98_OS_SOURCE,
+} from './win95Steps';
 
 /**
  * The Video-for-Windows + OLE 2.01 payload the two Music Pen titles (Ocean, Solar
@@ -1668,6 +1680,47 @@ export const recipes: Recipe[] = [
       level: 'C4',
       saves: 'none',
       summary: 'Bubble-popping puzzles on Windows 95, played with the arrow keys and Space. Sound effects, no music; nothing is kept.',
+    },
+  },
+
+  {
+    // The Magic School Bus Volcano Adventure (Scholastic / Microsoft / KnowWonder 2001), the first
+    // Windows 98 recipe (docs/adr/0040). Its InstallShield Setup refuses Windows 95 ("requires
+    // Windows 98 or later", research/compatibility/msb-volcano.json), so it installs onto Archive.org's
+    // WinBox 98 SE drive, compacted to its used clusters at install. Setup is walked by keyboard;
+    // Windows then starts MSBVolc.exe from the Run key. Nothing is saved between sessions, so not C5.
+    id: 'msb-volcano',
+    title: 'The Magic School Bus Volcano Adventure',
+    edition: 'Scholastic\'s The Magic School Bus Volcano Adventure (2001, Windows 98 CD), on Windows 98 from Archive.org',
+    year: 2001,
+    platform: 'Win98',
+    runtime: 'jsdos',
+    sources: [
+      WIN98_OS_SOURCE,
+      {
+        identifier: 'msb-volcano',
+        name: 'MSB_VOLCANO.iso',
+        size: 443_056_128,
+        sha1: 'ba9871784a09993a748847c75f70e98f160dfeaa',
+        md5: 'f1be62b11cce32317fb5a70de0ee634e',
+        role: 'cd',
+      },
+    ],
+    build: {
+      win98: {
+        os: WIN98_OS_FILE,
+        osEntry: WIN98_OS_ENTRY,
+        cd: 'MSB_VOLCANO.iso',
+        label: '',
+        extraFiles: [{ path: LRPC_RUN_REG, text: runAtStartupReg(`"${MSB_VOLCANO_EXE}"`) }],
+        prepare: MSB_VOLCANO_PREPARE,
+      },
+    },
+    coverFrom: 'msb-volcano',
+    compat: {
+      level: 'C1',
+      saves: 'none',
+      summary: 'Installs onto Windows 98 from Archive.org. Not played through here yet.',
     },
   },
 

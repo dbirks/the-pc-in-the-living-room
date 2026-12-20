@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { bytesSource, writeIso9660 } from '../../src/runtime/iso9660';
 import { listIso } from '../../src/runtime/fat16';
-import { discSource, keyCodes, looksLikeDesktop, readWin95Spec, win95DosboxConf, win95Launch } from '../../src/runtime/win95';
+import { discSource, keyCodes, looksLikeDesktop, readWin95Spec, readWin9xSpec, win95DosboxConf, win95Launch, win9xDosboxConf } from '../../src/runtime/win95';
 import { buildTryItRecipe, genericWin95Prepare } from '../../src/catalog/tryIt';
 import { getRecipe } from '../../src/catalog/recipes';
 import { runAtStartupReg } from '../../src/catalog/win95Steps';
@@ -148,5 +148,29 @@ describe('win95 launch and recipe', () => {
     expect(spec.extraFiles?.[0]?.text).toContain('"D:\\\\PB2\\\\PB2.EXE"');
     expect(spec.prepare.some((s) => s.op === 'run' && s.text === 'd:\\setup.exe')).toBe(true);
     expect(genericWin95Prepare(false).some((s) => s.op === 'run' && s.text === 'd:\\setup.exe')).toBe(false);
+  });
+});
+
+describe('Windows 98 (docs/adr/0040)', () => {
+  it('mounts the compacted drive with 255 heads, 128 MB and a plain SB16', () => {
+    const conf = win9xDosboxConf({ system: 'win98', cylinders: 54 });
+    expect(conf).toContain('imgmount 2 c.img -t hdd -fs none -size 512,63,255,54');
+    expect(conf).toContain('memsize=128');
+    expect(conf).toContain('sbtype=sb16\n');
+    expect(conf).toContain('irq=7');
+  });
+  it('keeps the Windows 95 conf as it was', () => {
+    expect(win95DosboxConf()).toBe(win9xDosboxConf({ system: 'win95' }));
+    expect(win95DosboxConf()).toContain('-size 512,63,16,255');
+    expect(win95DosboxConf()).toContain('sbtype=sb16vibra');
+  });
+  it('refuses a Windows 98 drive without its geometry', () => {
+    expect(() => win9xDosboxConf({ system: 'win98' })).toThrow(/cylinder/);
+  });
+  it('reads build.win98 as a Windows 98 spec', () => {
+    const spec = { os: 'WinBox 98 SE.zip', osEntry: 'WinBox 98 SE/windows98.img', cd: 'x.iso', label: '', prepare: [] };
+    const recipe = { build: { win98: spec } } as unknown as Parameters<typeof readWin9xSpec>[0];
+    expect(readWin9xSpec(recipe)).toEqual({ system: 'win98', spec });
+    expect(win95Launch('g', { system: 'win98', cylinders: 70 }).dosboxConf).toContain('512,63,255,70');
   });
 });

@@ -1,0 +1,29 @@
+<!doctype html>
+<!--
+  Bare js-dos 8.5.4 harness for the win95-dosboxx spike.
+  Served by the app's own server/serve.mjs (COOP/COEP + CSP without 'unsafe-inline',
+  so every script here is an external file).
+
+  Query:
+    ?img=/os/drive-c.img   hard-disk image to initFs as win95.img
+    ?iso=/os/DKMMMAHB.iso  CD image to initFs as mahb.iso (optional)
+    ?cd=none               do not mount a CD at all
+    ?conf=base|nodebug     which conf block to use
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>win95 dosbox-x spike</title>
+    <link rel="stylesheet" href="/jsdos/js-dos/js-dos.css" />
+    <style>
+      html, body { margin: 0; padding: 0; height: 100%; background: #000; }
+      #host { position: absolute; inset: 0; }
+      #host canvas { width: 100%; height: 100%; object-fit: contain; }
+    </style>
+    <script src="/jsdos/js-dos/js-dos.js"></script>
+  </head>
+  <body>
+    <div id="host"></div>
+    <script src="/player.js"></script>
+  </body>
+</html>

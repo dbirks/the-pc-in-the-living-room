@@ -25,6 +25,10 @@ import type { Recipe, SourceFile } from './types';
 import {
   LRPC_RUN_REG,
   runAtStartupReg,
+  WIN98_FIRST_BOOT,
+  WIN98_OS_ENTRY,
+  WIN98_OS_FILE,
+  WIN98_OS_SOURCE,
   WIN95_BASE_FIX_STEPS,
   WIN95_FIRST_BOOT,
   WIN95_OS_ENTRY,
@@ -69,6 +73,25 @@ export function genericWin95Prepare(runSetup: boolean): Win95PrepareStep[] {
   return steps;
 }
 
+/**
+ * The generic Windows 98 install script. The prepared image already has High Color and a
+ * working Sound Blaster, so unlike Windows 95 it needs none of the base display/sound fixes.
+ */
+export function genericWin98Prepare(runSetup: boolean): Win95PrepareStep[] {
+  const steps: Win95PrepareStep[] = [
+    ...WIN98_FIRST_BOOT,
+    { op: 'run', text: `regedit /s d:\\${LRPC_RUN_REG.replace('/', '\\')}` },
+  ];
+  if (runSetup) {
+    steps.push({ op: 'run', text: 'd:\\setup.exe' }, { op: 'settle', minMs: 5000, quietMs: 3000, maxMs: 120_000 });
+    for (let page = 0; page < 10; page += 1) {
+      steps.push({ op: 'keys', keys: ['ENTER'] }, { op: 'settle', minMs: 3000, quietMs: 5000, maxMs: 300_000 });
+    }
+  }
+  steps.push({ op: 'shutdown' });
+  return steps;
+}
+
 /** `true` when the item publishes a file the given template can be built from. */
 export function templateOfferable(template: TryTemplate, files: ArchiveFileEntry[]): boolean {
   return files.some((file) => {
@@ -76,6 +99,7 @@ export function templateOfferable(template: TryTemplate, files: ArchiveFileEntry
     const ext = extensionOf(file.name);
     if (template === 'dos') return ext === 'zip' || ext === 'exe' || ext === 'com' || ext === 'bat';
     if (template === 'dos-cd') return ext === 'iso' || ext === 'img' || ext === 'bin' || ext === 'cue';
+    if (template === 'win95-cd' || template === 'win98-cd') return ext === 'iso' || ext === 'bin';
     return ext === 'zip' || ext === 'iso' || ext === 'img' || ext === 'bin' || ext === 'cue';
   });
 }
@@ -218,6 +242,26 @@ export function buildTryItRecipe(request: TryItRequest): Recipe {
       start: `d:/${program}`,
     };
     edition = `${rawTitle} — DOS CD-ROM, tried automatically, not tested here (Archive.org ${request.identifier})`;
+  } else if (request.template === 'win98-cd') {
+    if (ext !== 'iso' && ext !== 'bin') throw new TryItError('The Windows 98 route reads an .iso or .bin disc image; this item\'s file is not one.');
+    sources.unshift(WIN98_OS_SOURCE);
+    platform = 'Win98';
+    // `MAHB.EXE`, `DKCODE\MAHB.EXE` and `d:\dkcode\mahb.exe` all mean the disc; a C: path stays C:.
+    const start = /^[A-Za-z]:/.test(request.program.trim())
+      ? request.program.trim().replace(/\//g, '\\')
+      : `D:\\${dosPath(program)}`;
+    build = {
+      win98: {
+        os: WIN98_OS_FILE,
+        osEntry: WIN98_OS_ENTRY,
+        cd: file.name,
+        // '' = the disc's own volume label, read from the ISO at build time.
+        label: '',
+        extraFiles: [{ path: LRPC_RUN_REG, text: runAtStartupReg(start) }],
+        prepare: genericWin98Prepare(request.setupFirst !== false),
+      },
+    };
+    edition = `${rawTitle} — Windows 98 from Archive.org, tried automatically, not tested here (Archive.org ${request.identifier})`;
   } else if (request.template === 'win95-cd') {
     if (ext !== 'iso' && ext !== 'bin') throw new TryItError('The Windows 95 route reads an .iso or .bin disc image; this item\'s file is not one.');
     sources.unshift(WIN95_OS_SOURCE);

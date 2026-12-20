@@ -31,6 +31,7 @@ import {
   type IsoEntry,
 } from './fat16';
 import { JsdosBuildError, localDataOffset, readZipIndex, zipEntryChunks } from './jsdos-builder';
+import { compactFat32 } from './fat32compact';
 import { WIN95_POINTER_KEYS } from './win95-pointer';
 import { loadJsDos, type CommandInterfaceLike, type DosPropsLike } from './jsdos';
 import { logEvent } from '../lib/log';
@@ -75,6 +76,24 @@ export interface Win95BuildSpec {
   expectOnC?: string[];
 }
 
+/** Which Windows a recipe boots: build.win95 or build.win98 (docs/adr/0040). */
+export type Win9x = 'win95' | 'win98';
+
+export const WIN9X_NAME: Record<Win9x, string> = { win95: 'Windows 95', win98: 'Windows 98' };
+
+/**
+ * Free space left on the compacted Windows 98 drive for the game's Setup (and DirectX).
+ * Every megabyte of it is held in memory while the game runs.
+ */
+export const WIN98_HEADROOM_BYTES = 192 * 1024 * 1024;
+
+/** The geometry DOSBox-X is told: Windows 95's fixed drive, or the compacted Windows 98 one. */
+export interface Win9xDrive {
+  system: Win9x;
+  /** Cylinders of 255 heads x 63 sectors (Windows 98 only). */
+  cylinders?: number;
+}
+
 export const C_IMAGE = 'c.img';
 export const D_IMAGE = 'd.img';
 
@@ -86,6 +105,19 @@ export const D_IMAGE = 'd.img';
  * relative PS/2 mouse moves two guest pixels per mickey.
  */
 export function win95DosboxConf(cName = C_IMAGE, dName: string | null = D_IMAGE, memMb = 64): string {
+  return win9xDosboxConf({ system: 'win95' }, cName, dName, memMb);
+}
+
+/**
+ * Windows 98 differs in three lines, all measured in spikes/win98-dosboxx (2026-12-20): its drive
+ * is the compacted FAT32 image with 255 heads, it gets 128 MB, and its Sound Blaster is the
+ * plain SB16 the image's Windows was installed with (a Vibra would be new hardware to it).
+ */
+export function win9xDosboxConf(drive: Win9xDrive, cName = C_IMAGE, dName: string | null = D_IMAGE, memMb?: number): string {
+  const win98 = drive.system === 'win98';
+  if (win98 && (drive.cylinders === undefined || drive.cylinders < 1)) throw new JsdosBuildError('a Windows 98 drive needs its cylinder count');
+  const mem = memMb ?? (win98 ? 128 : 64);
+  const geometry = win98 ? `512,63,255,${drive.cylinders}` : '512,63,16,255';
   return `[sdl]
 autolock=false
 mouse_emulation=standard
@@ -94,7 +126,7 @@ output=surface
 
 [dosbox]
 title=Living Room PC
-memsize=${memMb}
+memsize=${mem}
 
 [video]
 vmemsize=8
@@ -119,7 +151,7 @@ cycledown=20
 integration device=false
 
 [sblaster]
-sbtype=sb16vibra
+sbtype=${win98 ? 'sb16' : 'sb16vibra'}
 irq=${WIN95_SB_IRQ}
 dma=1
 hdma=5
@@ -151,16 +183,16 @@ prebuffer=20
 
 [autoexec]
 echo off
-imgmount 2 ${cName} -t hdd -fs none -size 512,63,16,255
+imgmount 2 ${cName} -t hdd -fs none -size ${geometry}
 ${dName === null ? '' : `imgmount 3 ${dName} -t hdd -fs none\n`}boot -l c
 `;
 }
 
 /** The launch config a built Windows 95 game is started with (src/runtime/jsdos.ts `disksOf`). */
-export function win95Launch(gameId: string): LaunchConfig {
+export function win95Launch(gameId: string, drive: Win9xDrive = { system: 'win95' }): LaunchConfig {
   return {
     backend: 'dosboxX',
-    dosboxConf: win95DosboxConf(),
+    dosboxConf: win9xDosboxConf(drive),
     disks: {
       files: [
         { name: C_IMAGE, path: `games/${gameId}/${C_IMAGE}` },
@@ -173,14 +205,21 @@ export function win95Launch(gameId: string): LaunchConfig {
 }
 
 export function readWin95Spec(recipe: Recipe): Win95BuildSpec | null {
-  const raw = recipe.build['win95'];
+  return readWin9xSpec(recipe)?.spec ?? null;
+}
+
+/** The recipe's Windows 95 or Windows 98 build, whichever it has. */
+export function readWin9xSpec(recipe: Recipe): { system: Win9x; spec: Win95BuildSpec } | null {
+  const system: Win9x | null = recipe.build['win98'] !== undefined ? 'win98' : recipe.build['win95'] !== undefined ? 'win95' : null;
+  if (system === null) return null;
+  const raw = recipe.build[system];
   if (raw === null || typeof raw !== 'object') return null;
   const spec = raw as Partial<Win95BuildSpec>;
   if (typeof spec.os !== 'string' || typeof spec.osEntry !== 'string' || typeof spec.cd !== 'string'
     || typeof spec.label !== 'string' || !Array.isArray(spec.prepare)) {
-    throw new JsdosBuildError('build.win95 needs os, osEntry, cd, label and prepare');
+    throw new JsdosBuildError(`build.${system} needs os, osEntry, cd, label and prepare`);
   }
-  return spec as Win95BuildSpec;
+  return { system, spec: spec as Win95BuildSpec };
 }
 
 // ---------------------------------------------------------------------------
@@ -269,15 +308,30 @@ export async function buildWin95(
   _recipe: Recipe,
   spec: Win95BuildSpec,
   onProgress?: ProgressFn,
+  system: Win9x = 'win95',
 ): Promise<{ launch: LaunchConfig; sizeBytes: number }> {
   const dir = `games/${gameId}`;
-  // 1. The Windows drive, straight out of its zip.
-  onProgress?.(0.01, 'unpacking Windows 95');
+  const name = WIN9X_NAME[system];
+  // 1. The Windows drive, straight out of its zip. Windows 98's 4.3 GB drive is compacted to
+  //    its used clusters on the way and stays in memory; Windows 95's 132 MB one goes to OPFS.
+  onProgress?.(0.01, `unpacking ${name}`);
   const osZip = await sourceFile(gameId, spec.os);
   const entry = (await readZipIndex(osZip)).find((e) => e.name.toLowerCase() === spec.osEntry.toLowerCase());
   if (entry === undefined) throw new JsdosBuildError(`${spec.os} holds no ${spec.osEntry}`);
   const offset = await localDataOffset(osZip, entry);
-  await writeFile(`${dir}/base-c.img`, streamOf(zipEntryChunks(osZip, entry, offset)));
+  let drive: Win9xDrive = { system };
+  let compacted: Uint8Array | null = null;
+  if (system === 'win98') {
+    const result = await compactFat32(zipEntryChunks(osZip, entry, offset), {
+      headroomBytes: WIN98_HEADROOM_BYTES,
+      totalBytes: entry.uncompressedSize,
+      onProgress: (read) => onProgress?.(0.01 + 0.07 * Math.min(1, read / entry.uncompressedSize), `unpacking ${name}`),
+    });
+    compacted = result.image;
+    drive = { system, cylinders: result.cylinders };
+  } else {
+    await writeFile(`${dir}/base-c.img`, streamOf(zipEntryChunks(osZip, entry, offset)));
+  }
 
   // 2. The disc as a FAT16 hard disk.
   onProgress?.(0.08, 'building the disc for Windows');
@@ -301,10 +355,10 @@ export async function buildWin95(
   }));
 
   // 3. Run the game's Setup inside Windows, once, and keep the drive it leaves.
-  onProgress?.(0.4, 'setting up the game inside Windows 95 (several minutes)');
-  const base = new Uint8Array(await (await readFile(`${dir}/base-c.img`)).arrayBuffer());
+  onProgress?.(0.4, `setting up the game inside ${name} (several minutes)`);
+  const base = compacted ?? new Uint8Array(await (await readFile(`${dir}/base-c.img`)).arrayBuffer());
   const disc = new Uint8Array(await (await readFile(`${dir}/${D_IMAGE}`)).arrayBuffer());
-  const prepared = await prepareWin95Drive(base, disc, spec.prepare, (f, label) => onProgress?.(0.4 + 0.55 * f, label));
+  const prepared = await prepareWin95Drive(base, disc, spec.prepare, (f, label) => onProgress?.(0.4 + 0.55 * f, label), drive);
   if (spec.expectOnC !== undefined) await expectFiles(prepared, spec.expectOnC);
   await writeFile(`${dir}/${C_IMAGE}`, new Blob([prepared as unknown as ArrayBuffer]));
 
@@ -312,7 +366,7 @@ export async function buildWin95(
   await remove(`${dir}/base-c.img`).catch(() => undefined);
   for (const name of [spec.os, spec.cd]) await remove(`${dir}/src/${name}`).catch(() => undefined);
   onProgress?.(1, 'ready');
-  return { launch: win95Launch(gameId), sizeBytes: prepared.byteLength + plan.totalBytes };
+  return { launch: win95Launch(gameId, drive), sizeBytes: prepared.byteLength + plan.totalBytes };
 }
 
 /** The prepared drive must hold what the game's Setup installs, or the install failed. */
@@ -511,7 +565,7 @@ export async function runPrepareSteps(
     switch (step.op) {
       case 'desktop': {
         const ok = await driver.waitFor(looksLikeDesktop, step.timeoutMs ?? 240_000);
-        if (!ok) throw new JsdosBuildError('Windows 95 did not reach its desktop');
+        if (!ok) throw new JsdosBuildError('Windows did not reach its desktop');
         await driver.settle({ minMs: 1000, quietMs: 3000, maxMs: 30_000 });
         break;
       }
@@ -547,6 +601,16 @@ export async function runPrepareSteps(
       case 'wait':
         await pause(step.ms);
         break;
+      case 'change': {
+        let first: string | null = null;
+        await driver.waitFor((image) => {
+          const print = fingerprint(image);
+          if (first === null) first = print;
+          return print !== first;
+        }, step.maxMs ?? 600_000);
+        await driver.settle({ minMs: 1500, quietMs: 3000, maxMs: 120_000 });
+        break;
+      }
       case 'shutdown':
         await driver.key('CTRL+ESC');
         await pause(1200);
@@ -571,7 +635,9 @@ export async function prepareWin95Drive(
   disc: Uint8Array,
   steps: Win95PrepareStep[],
   onProgress?: (fraction: number, label: string) => void,
+  drive: Win9xDrive = { system: 'win95' },
 ): Promise<Uint8Array> {
+  const name = WIN9X_NAME[drive.system];
   const Dos = await loadJsDos();
   const host = document.createElement('div');
   // Off screen but laid out: js-dos sizes its canvas from its parent.
@@ -582,12 +648,12 @@ export async function prepareWin95Drive(
   const watch: PrepareWatch = { ci: null, step: 0, of: steps.length, op: '', phase: 'starting' };
   window.__lrpcWin95Prepare = watch;
   const startedAt = Date.now();
-  void logEvent('info', 'Windows 95: setting the game up inside a hidden Windows', { detail: `${steps.length} steps` });
+  void logEvent('info', `${name}: setting the game up inside a hidden Windows`, { detail: `${steps.length} steps` });
   try {
     const ci = await new Promise<CommandInterfaceLike>((resolve, reject) => {
-      const timer = window.setTimeout(() => reject(new JsdosBuildError('Windows 95 did not start within 5 minutes')), 300_000);
+      const timer = window.setTimeout(() => reject(new JsdosBuildError(`${name} did not start within 5 minutes`)), 300_000);
       props = Dos(host, {
-        dosboxConf: win95DosboxConf(),
+        dosboxConf: win9xDosboxConf(drive),
         initFs: [{ path: C_IMAGE, contents: base }, { path: D_IMAGE, contents: disc }],
         pathPrefix: '/vendor/js-dos/emulators/',
         pathSuffix: '',
@@ -612,21 +678,21 @@ export async function prepareWin95Drive(
     await runPrepareSteps(driver, steps, (i) => {
       watch.step = i + 1;
       watch.op = steps[i]?.op ?? '';
-      onProgress?.(i / steps.length, `setting up inside Windows 95: step ${i + 1} of ${steps.length}`);
+      onProgress?.(i / steps.length, `setting up inside ${name}: step ${i + 1} of ${steps.length}`);
     });
     if (ci.fsReadFile === undefined) throw new JsdosBuildError('this js-dos cannot read the guest drive back');
     watch.phase = 'reading';
-    const drive = await ci.fsReadFile(C_IMAGE);
+    const image = await ci.fsReadFile(C_IMAGE);
     watch.phase = 'done';
-    void logEvent('info', 'Windows 95: the game is set up', { detail: `${Math.round((Date.now() - startedAt) / 1000)} s` });
-    if (drive.byteLength !== base.byteLength) {
-      throw new JsdosBuildError(`the prepared drive came back as ${drive.byteLength} bytes, not ${base.byteLength}`);
+    void logEvent('info', `${name}: the game is set up`, { detail: `${Math.round((Date.now() - startedAt) / 1000)} s` });
+    if (image.byteLength !== base.byteLength) {
+      throw new JsdosBuildError(`the prepared drive came back as ${image.byteLength} bytes, not ${base.byteLength}`);
     }
-    return drive;
+    return image;
   } catch (err) {
     watch.phase = 'failed';
     watch.error = err instanceof Error ? err.message : String(err);
-    void logEvent('error', 'Windows 95: setting the game up failed', {
+    void logEvent('error', `${name}: setting the game up failed`, {
       detail: `step ${watch.step} of ${watch.of} (${watch.op}) after ${Math.round((Date.now() - startedAt) / 1000)} s: ${watch.error}`,
     });
     throw err;

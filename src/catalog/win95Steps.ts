@@ -18,6 +18,11 @@ export type Win95PrepareStep =
   /** Wait until the picture has changed and then held still. */
   | { op: 'settle'; minMs?: number; quietMs?: number; maxMs?: number }
   | { op: 'wait'; ms: number }
+  /**
+   * Wait until the picture differs from the one on screen when the step starts, then settle:
+   * for a dialog that appears after a long job behind a still picture (a copy under a splash).
+   */
+  | { op: 'change'; maxMs?: number }
   /** Start ▸ Shut Down ▸ Yes, then wait for the guest to stop drawing Windows. */
   | { op: 'shutdown' };
 
@@ -33,6 +38,36 @@ export const WIN95_OS_SOURCE = {
   md5: '1c3c05e583aabc61525b46450f92d679',
   role: 'os' as const,
 };
+
+/**
+ * Windows 98 SE (docs/adr/0040): Archive.org's `windows-98-in-dosbox-x`, a DOSBox-X-ready
+ * FAT32 drive of 4.29 GB, 308 MB of it in use, inside a 702 MB zip (Deflate64). The app
+ * streams the drive out of the zip once at install and keeps only its used clusters.
+ */
+export const WIN98_OS_ITEM = 'windows-98-in-dosbox-x';
+export const WIN98_OS_FILE = 'WinBox 98 SE.zip';
+export const WIN98_OS_ENTRY = 'WinBox 98 SE/windows98.img';
+export const WIN98_OS_SOURCE = {
+  identifier: WIN98_OS_ITEM,
+  name: WIN98_OS_FILE,
+  size: 701_683_555,
+  sha1: 'beec94f0c06cea906f563f34c34fd66e5de97560',
+  md5: 'b6f6ce5a559a2cadb123c9ce6e77d825',
+  role: 'os' as const,
+};
+
+/**
+ * The first boot of the Windows 98 drive. The image opens "Welcome to Windows 98" and a
+ * Demos folder (six Microsoft demo installers, ~100 MB) at every start; both go for good,
+ * by keyboard through Start ▸ Run only, because a stray Alt+F4 or Escape leaves the focus
+ * on the desktop, where typed text selects icons (measured 2026-12-20: it opened MSN signup).
+ */
+export const WIN98_FIRST_BOOT: Win95PrepareStep[] = [
+  { op: 'desktop' },
+  { op: 'settle', minMs: 5000, quietMs: 5000, maxMs: 120_000 },
+  { op: 'run', text: 'command /c deltree /y c:\\windows\\desktop\\demos' },
+  { op: 'run', text: 'command /c del c:\\windows\\welcome.exe' },
+];
 
 /**
  * What the base image needs before any game: High Color (16 bit) instead of its 16-colour
@@ -69,7 +104,7 @@ export const WIN95_BASE_FIX_STEPS: Win95PrepareStep[] = [
 
 /** A REGEDIT4 file that starts `program` whenever Windows starts. */
 export function runAtStartupReg(program: string): string {
-  const escaped = program.replace(/\\/g, '\\\\');
+  const escaped = program.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   return `REGEDIT4\n\n[HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\Run]\n"LivingRoomPC"="${escaped}"\n`;
 }
 
@@ -105,5 +140,30 @@ export const DK_MAHB_PREPARE: Win95PrepareStep[] = [
   { op: 'settle', minMs: 10_000, quietMs: 6000, maxMs: 300_000 },
   { op: 'keys', keys: ['DOWN', 'ENTER'] }, // Setup Complete ▸ "No, I will restart later" ▸ Finish
   // The QuickTime folder window Setup leaves open stays open: Start ▸ Shut Down does not mind.
+  { op: 'shutdown' },
+];
+
+/** Where MSB Volcano Adventure's Setup puts the game (measured 2026-12-20, spikes/win98-dosboxx). */
+export const MSB_VOLCANO_EXE = "C:\\Program Files\\Microsoft Kids\\Scholastic's The Magic School Bus Volcano\\MSBVolc.exe";
+
+/**
+ * The Magic School Bus Volcano Adventure (2001) on Windows 98: its InstallShield Setup refuses
+ * Windows 95, so this is the first Windows 98 recipe (docs/adr/0040). Keyboard only, walked
+ * 2026-12-20 on the WinBox 98 SE drive.
+ */
+export const MSB_VOLCANO_PREPARE: Win95PrepareStep[] = [
+  ...WIN98_FIRST_BOOT,
+  { op: 'run', text: `regedit /s d:\\${LRPC_RUN_REG.replace('/', '\\')}` },
+  { op: 'run', text: 'd:\\install\\setup.exe' },
+  { op: 'settle', minMs: 5000, quietMs: 3000, maxMs: 120_000 },
+  { op: 'keys', keys: ['ENTER'] }, // Welcome ▸ Next
+  { op: 'keys', keys: ['ENTER'] }, // Software Licence Agreement ▸ Agree
+  { op: 'keys', keys: ['ENTER'] }, // Product Identification Number ▸ OK
+  { op: 'keys', keys: ['ENTER'] }, // Choose Destination Location ▸ Next
+  { op: 'keys', keys: ['ENTER'] }, // Select Program Folder ▸ Next (files copy behind a still splash)
+  { op: 'change', maxMs: 600_000 }, // … until "Product Registration" appears
+  { op: 'keys', keys: ['n'] }, // Register now? ▸ No (Yes opens MSN signup)
+  { op: 'keys', keys: ['TAB', 'TAB', 'SPACE'] }, // Setup Complete: untick "Run … Volcano Adventure"
+  { op: 'keys', keys: ['ENTER'] }, // Finish
   { op: 'shutdown' },
 ];

@@ -302,7 +302,7 @@ describe('classifyItem: Windows 95 and later is explained, and offered on the Wi
     expect(klass.evidence.join(' ')).toMatch(/32-bit Windows program/);
     expect(klass.evidence.join(' ')).toMatch(/subsystem version 4\.0/);
     expect(klass.promise).toMatch(/docs\/adr\/0033/);
-    expect(klass.templates).toEqual(['win95-cd']);
+    expect(klass.templates).toEqual(['win95-cd', 'win98-cd']);
     expect(klass.defaultFile).toBe('DKMMMAHB.iso');
   });
 
@@ -346,7 +346,7 @@ describe('classifyItem: Windows 95 and later is explained, and offered on the Wi
       }),
     });
     expect(klass.kind).toBe('try-win95');
-    expect(klass.templates).toEqual(['win95-cd']);
+    expect(klass.templates).toEqual(['win95-cd', 'win98-cd']);
     expect(klass.evidence.join(' ')).toMatch(/Windows 95\/98\/ME\/NT program/);
     // The cue is the same disc as the bin, so it is not offered as a second choice.
     const cueBin = meta({
@@ -358,8 +358,24 @@ describe('classifyItem: Windows 95 and later is explained, and offered on the Wi
     });
     // The cue is the same disc as the bin, so it is not a second choice of its own.
     expect(gameFileCandidates(cueBin.files)).toEqual([
-      { file: { name: 'puzzle-bobble-2x-win.bin', size: 417155424 }, templates: ['dos-cd', 'win31-cd', 'win95-cd'] },
+      { file: { name: 'puzzle-bobble-2x-win.bin', size: 417155424 }, templates: ['dos-cd', 'win31-cd', 'win95-cd', 'win98-cd'] },
     ]);
+  });
+
+  it('opens an explicitly Windows 98 item on the Windows 98 template', () => {
+    const klass = classifyItem({
+      identifier: 'windows_98_game',
+      meta: meta({
+        identifier: 'windows_98_game',
+        files: [{ name: 'game.iso', size: 624_304_128, md5: 'aa' }],
+        metadata: { title: 'A Windows 98 Game (1998)', description: 'For Windows 98' },
+      }),
+      peek: { ...DK_PEEK, file: 'game.iso' },
+    });
+    expect(klass.kind).toBe('try-win98');
+    expect(klass.label).toBe('Windows 98 — try it');
+    expect(klass.templates).toEqual(['win98-cd', 'win95-cd']);
+    expect(klass.evidence.filter((line) => line === 'The item mentions Windows 98, so it opens on the Windows 98 template.')).toHaveLength(1);
   });
 
   it('does not call 1997 a Windows year on its own', () => {
@@ -392,6 +408,13 @@ describe('classifyHit: what the search index alone allows us to say', () => {
   });
   it('flags Windows 9x wording in the title', () => {
     expect(classifyHit(hit({ title: 'Bryce3D (Windows 95/NT)' }))).toMatchObject({ kind: 'try-win95', tone: 'sand', label: 'Windows 95 — try it' });
+  });
+  it('flags Windows 98 wording before the general Windows 9x badge', () => {
+    expect(classifyHit(hit({ title: 'A game for Windows 98' }))).toMatchObject({
+      kind: 'try-win98',
+      tone: 'sand',
+      label: 'Windows 98 — try it',
+    });
   });
   it('otherwise points at the panel that will explain it', () => {
     expect(classifyHit(hit({ title: 'Random Pack' }))).toMatchObject({ kind: 'unknown', label: 'Open to see why' });
