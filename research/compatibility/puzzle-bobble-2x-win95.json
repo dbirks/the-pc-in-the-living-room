@@ -1,5 +1,5 @@
 {
-  "gameId": "ia-puzzlebobble2win9x",
+  "gameId": "puzzle-bobble-2x",
   "title": "Puzzle Bobble 2X (Windows 95)",
   "edition": {
     "name": "Puzzle Bobble 2X for Windows 9x (Taito), raw MODE1/2352 dump",
@@ -38,7 +38,7 @@
     "location": null,
     "notes": "Nothing is kept between sessions (ADR 0033)."
   },
-  "level": "C1",
+  "level": "C3",
   "evidence": [
     {
       "date": "2026-12-19",
@@ -49,13 +49,21 @@
       "date": "2026-12-19",
       "by": "orchestrator",
       "what": "With the patch (an uncommitted trial recipe, the same generic Setup plus PUZBOB.EXE 0x1d61f 05 75 -> 00 74), installed from the Shortlist and played from the shelf: the CD-ROM message is gone and the game opens full screen on Taito's logo with 'CREDIT 6' (docs/screenshots/win95-tryit/pb2-02-patched-taito-logo.png), then the picture never changes again: Enter, 1, 5, Space, Z, arrows and F1 over four minutes left the frame byte-identical."
+    },
+    {
+      "date": "2026-12-19",
+      "by": "orchestrator",
+      "what": "Recipe puzzle-bobble-2x (the CD-check patch plus LRPC/PB2OPT.REG imported after Setup: OPT_SOUND, OPT_MUSIC, OPT_CDR, OPT_JOY1, OPT_JOY2 = 0 under HKLM SOFTWARE\\\\Gamebank\\\\Puzzle Bobble 2\\\\1.0 and ...2X\\\\1.0), installed from the Shortlist and played from the kids' shelf: past the Taito logo into the attract mode's Play Instructions, Space to Game Select, Left + Space to Puzzle Game, Stage 1; arrow keys aim and Space fires, and the shot bubble sticks to the cluster (docs/screenshots/win95-tryit/pb2-03-*.png .. pb2-05-*.png). Silent, because sound is off."
     }
   ],
   "knownIssues": [
-    "BLOCKER: the game checks that its files are on a CD-ROM drive. On the ADR 0033 route the disc is a hard disk (D:), so the check fails. DK My Amazing Human Body passes the same kind of check only through a per-title byte patch (MAHB.EXE, ADR 0033); a generic Try it install cannot carry one. The exact test and a two-byte patch are now known (docs/research/pb2-cdcheck.md); a generic Try it install still cannot apply it.",
-    "After the CD check is patched, the game hangs on the Taito logo. Not diagnosed; the likeliest cause is its MCI CD-audio use (mciSendStringA/mciSendCommandA, docs/research/pb2-cdcheck.md) with no CD-ROM drive in the guest, or DirectInput not seeing the keyboard."
+    "No sound or music: with OPT_SOUND on, the title waits forever on a DirectSound buffer status (docs/research/pb2-hang.md), so the recipe turns sound, music, CD audio and joysticks off. That makes it C3, not C4.",
+    "PUZBOB.EXE carries a two-byte patch of its CD-ROM drive test (file offset 0x1d61f, 05 75 -> 00 74; docs/research/pb2-cdcheck.md).",
+    "Nothing is kept between sessions (ADR 0033); a first launch boots Windows 95 (about 75 s).",
+    "Keyboard only (arrows, Space); the mouse does nothing in the game.",
+    "The generic Setup script has no file to check on C:, so a Setup that silently failed would still finish the install."
   ],
-  "nextStep": "Blocked twice over: the CD check (solved by a known two-byte patch) and a hang on the Taito logo after it. Next: find what PUZBOB.EXE waits on after the logo (MCI cdaudio open/play with no CD drive is the first suspect), e.g. by patching the cdaudio open to fail fast, before any recipe goes on the Shortlist.",
+  "nextStep": "For C4: find a sound setting that does not hang (the title's DirectSound wait; pb2-hang.md experiments 2-4 are byte patches that skip it), then play a few stages with sound. For C5 it would need saves, which this runtime does not keep.",
   "blocker": "CD-ROM check in PUZBOB.EXE: the disc is a hard disk on this runtime.",
   "references": [
     "https://archive.org/details/PuzzleBobble2Win9X",

@@ -1,4 +1,5 @@
 import type { Recipe } from './types';
+import { genericWin95Prepare } from './tryIt';
 import { DK_MAHB_PREPARE, LRPC_RUN_REG, runAtStartupReg, WIN95_OS_ENTRY, WIN95_OS_FILE, WIN95_OS_SOURCE } from './win95Steps';
 
 /**
@@ -1595,6 +1596,51 @@ export const recipes: Recipe[] = [
       level: 'C4',
       saves: 'none',
       summary: 'Plays on Windows 95. The first install takes about ten minutes; nothing is kept between sessions.',
+    },
+  },
+
+  {
+    // Puzzle Bobble 2X for Windows 9x (Taito 1998) on the ADR 0033 Windows 95 route. The disc's own
+    // Setup (InstallShield + DirectX 5) runs through the generic Try it script. Two fixes, both
+    // measured 2026-12-19 (research/compatibility/puzzle-bobble-2x-win95.json):
+    //  - PUZBOB.EXE only accepts a drive Windows calls a CD-ROM, then opens <drive>\PB2.WRI; the patch
+    //    offers every drive to that marker test, so D: as a hard disk passes (docs/research/pb2-cdcheck.md).
+    //  - With sound on it hangs on the Taito logo, waiting on a DirectSound status (docs/research/pb2-hang.md),
+    //    so PB2OPT.REG turns its sound, music, CD and joystick options off (both key spellings the game
+    //    reads and writes). It plays silently: C3, not C4.
+    id: 'puzzle-bobble-2x',
+    title: 'Puzzle Bobble 2X',
+    edition: 'Puzzle Bobble 2X (Taito 1998, Windows 9x CD), on Windows 95 from Archive.org',
+    year: 1998,
+    platform: 'Win95',
+    runtime: 'jsdos',
+    sources: [
+      WIN95_OS_SOURCE,
+      { identifier: 'PuzzleBobble2Win9X', name: 'puzzle-bobble-2x-win.bin', size: 417_155_424, sha1: '5d25f405002bf0bb06de76594d972b967de7057f', role: 'cd' },
+    ],
+    build: {
+      win95: {
+        os: WIN95_OS_FILE,
+        osEntry: WIN95_OS_ENTRY,
+        cd: 'puzzle-bobble-2x-win.bin',
+        label: '',
+        patches: [{ path: 'DATA/PUZBOB.EXE', offset: 0x1d61f, expect: '0575', replace: '0074' }],
+        extraFiles: [
+          { path: LRPC_RUN_REG, text: runAtStartupReg('D:\\DATA\\PUZBOB.EXE') },
+          { path: 'LRPC/PB2OPT.REG', text: 'REGEDIT4\n\n[HKEY_LOCAL_MACHINE\\SOFTWARE\\Gamebank\\Puzzle Bobble 2\\1.0]\n"OPT_SOUND"=dword:00000000\n"OPT_MUSIC"=dword:00000000\n"OPT_CDR"=dword:00000000\n"OPT_JOY1"=dword:00000000\n"OPT_JOY2"=dword:00000000\n\n[HKEY_LOCAL_MACHINE\\SOFTWARE\\Gamebank\\Puzzle Bobble 2X\\1.0]\n"OPT_SOUND"=dword:00000000\n"OPT_MUSIC"=dword:00000000\n"OPT_CDR"=dword:00000000\n"OPT_JOY1"=dword:00000000\n"OPT_JOY2"=dword:00000000\n' },
+        ],
+        prepare: [
+          ...genericWin95Prepare(true).slice(0, -1),
+          { op: 'run', text: 'regedit /s d:\\LRPC\\PB2OPT.REG' },
+          { op: 'shutdown' },
+        ],
+      },
+    },
+    coverFrom: 'PuzzleBobble2Win9X',
+    compat: {
+      level: 'C3',
+      saves: 'none',
+      summary: 'Bubble-popping puzzles on Windows 95, played with the arrow keys and Space. No sound yet; nothing is kept between sessions.',
     },
   },
 
