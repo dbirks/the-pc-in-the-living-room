@@ -105,7 +105,7 @@ describe('win95 launch and recipe', () => {
     expect(conf).toContain('imgmount 2 c.img -t hdd -fs none -size 512,63,16,255');
     expect(conf).toContain('imgmount 3 d.img -t hdd -fs none');
     expect(conf.trim().endsWith('boot -l c')).toBe(true);
-    expect(conf).toMatch(/\[sblaster\][^[]*irq=5/);
+    expect(conf).toMatch(/\[sblaster\][^[]*irq=7/);
     const launch = win95Launch('g1');
     expect(launch).toMatchObject({ backend: 'dosboxX', pointerForward: 'relative', pointerScale: 2, pointerStepMs: 30, pointerChunkMickeys: 120, noSaves: true });
     expect((launch.disks as { files: { path: string }[] }).files.map((f) => f.path)).toEqual(['games/g1/c.img', 'games/g1/d.img']);

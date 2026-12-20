@@ -18,6 +18,7 @@
  */
 import type { Recipe } from '../catalog/types';
 import { readFile, remove, writeFile } from '../lib/opfs';
+import { WIN95_SB_IRQ } from './win95-sound';
 import type { LaunchConfig } from '../lib/types';
 import { bytesSource, type ByteSource } from './iso9660';
 import {
@@ -81,8 +82,8 @@ export const D_IMAGE = 'd.img';
  * The DOSBox-X conf every Windows 95 session uses. Measured in spikes/win95-hdd:
  * drive number 2 with the base image's geometry, the disc as drive number 3
  * (auto geometry from its MBR), `boot -l c` lower-case. The Sound Blaster is on
- * IRQ 5 (the guest's printer port owns 7) and the relative PS/2 mouse moves two
- * guest pixels per mickey.
+ * IRQ 7, where the base image's Windows detected it (win95-sound.ts), and the
+ * relative PS/2 mouse moves two guest pixels per mickey.
  */
 export function win95DosboxConf(cName = C_IMAGE, dName: string | null = D_IMAGE, memMb = 64): string {
   return `[sdl]
@@ -119,7 +120,7 @@ integration device=false
 
 [sblaster]
 sbtype=sb16vibra
-irq=5
+irq=${WIN95_SB_IRQ}
 dma=1
 hdma=5
 sbbase=220

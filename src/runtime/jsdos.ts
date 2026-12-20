@@ -39,6 +39,7 @@ import { launchStepKeys, parseLaunchSteps, type JsdosLaunchStep } from './jsdos-
 import { frameProofOf, installFrameProof } from './frame-proof';
 import { AppPainter } from './app-painter';
 import { WIN95_POINTER_KEYS } from './win95-pointer';
+import { withWin95SoundIrq } from './win95-sound';
 import { registerRuntime } from './index';
 import { readFile } from '../lib/opfs';
 import type { LaunchScriptOutcome, RunningGame, RunningLaunchScript, Runtime, StartOptions } from './types';
@@ -1828,8 +1829,11 @@ async function start(options: StartOptions): Promise<RunningGame> {
   const { game, container, restore, onProgress, onTrouble, onGameEnded } = options;
   const stored = game.launch ?? {};
   // A Windows 95 game (the only disk-mode DOSBox-X session, ADR 0033) plays with today's pointer
-  // keys, not the ones stored when it was installed.
-  const launch = disksOf(stored) !== null && stored['backend'] === 'dosboxX' ? { ...stored, ...WIN95_POINTER_KEYS } : stored;
+  // keys and Sound Blaster IRQ, not the ones stored when it was installed.
+  const win95 = disksOf(stored) !== null && stored['backend'] === 'dosboxX';
+  const launch = win95
+    ? { ...stored, ...WIN95_POINTER_KEYS, dosboxConf: withWin95SoundIrq(stored['dosboxConf'] as string) }
+    : stored;
   const disks = disksOf(launch);
   // A disk session has no bundle URL; the pseudo URL keys nothing (save() is off for it).
   const url = disks !== null ? `disks:${game.id}` : bundleUrlOf(launch);
