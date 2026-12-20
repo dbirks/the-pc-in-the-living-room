@@ -349,8 +349,12 @@ export function hitBadge(hit: ArchiveSearchHit): { label: string; className: str
   if (hit.accessRestricted === true) {
     return { label: "Can't download", className: BADGE_SAND };
   }
-  if (curatedRecipeFor(hit.identifier) !== undefined) {
-    return { label: 'Tested here', className: BADGE_GREEN };
+  const curated = curatedRecipeFor(hit.identifier);
+  if (curated !== undefined) {
+    // The same verdict as the Shortlist card: only C5 and up were played and restarted here.
+    return shortlistGroup(curated) === 'tested'
+      ? { label: 'Tested here', className: BADGE_GREEN }
+      : { label: 'Worth a try', className: BADGE_SAND };
   }
   if ((hit.emulator ?? '').toLowerCase() === 'dosbox') {
     // `emulator: dosbox` says Archive runs it in DOSBox; it does not say the files are there
@@ -802,7 +806,12 @@ function deadEndLine(klass: ItemClass): string {
           </dd>
         </dl>
         {detail.klass.kind === 'curated' && tested !== null ? (
-          <p className="add__status add__status--blue">{`✓ Tested here: ${soften(tested.compat.summary)}`}</p>
+          shortlistGroup(tested) === 'tested' ? (
+            <p className="add__status add__status--blue" data-testid="add-detail-verdict">{`✓ Tested here: ${soften(tested.compat.summary)}`}</p>
+          ) : (
+            // Below C5 the card says "Worth a try"; the detail must not promise more than the card.
+            <p className="add__status add__status--sand" data-testid="add-detail-verdict">{`Worth a try: ${soften(tested.compat.summary)}`}</p>
+          )
         ) : DEAD_ENDS.includes(detail.klass.kind) ? (
           <p className="add__status add__status--sand" data-testid="add-not-ready">
             {deadEndLine(detail.klass)}

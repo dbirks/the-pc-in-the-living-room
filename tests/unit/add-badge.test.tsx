@@ -73,12 +73,26 @@ describe('hitBadge (the row badge must agree with the detail panel)', () => {
       id: 'puttmoon',
       title: 'Putt-Putt Goes to the Moon',
       sources: [{ identifier: 'PUTTMOON-DOS', name: 'PUTTMOON.zip', size: 1, role: 'game' }],
+      compat: { level: 'C5', saves: 'native', summary: 'Plays and keeps its place.' },
     } as unknown as Recipe);
     const badge = hitBadge(hit({ identifier: 'PUTTMOON-DOS', accessRestricted: true }));
     expect(badge.label).toBe("Can't download");
     const free = hitBadge(hit({ identifier: 'PUTTMOON-DOS', accessRestricted: false }));
     expect(free.label).toBe('Tested here');
     expect(free.className).toContain(GREEN);
+    mockRecipes.length = 0;
+  });
+
+  it('says “Worth a try”, not “Tested here”, for a curated recipe below C5 (the Shortlist card agrees)', () => {
+    mockRecipes.push({
+      id: 'puzzle-bobble-2x',
+      title: 'Puzzle Bobble 2X',
+      sources: [{ identifier: 'PuzzleBobble2Win9X', name: 'pb2.bin', size: 1, role: 'cd' }],
+      compat: { level: 'C3', saves: 'none', summary: 'Bubble-popping puzzles on Windows 95.' },
+    } as unknown as Recipe);
+    const badge = hitBadge(hit({ identifier: 'PuzzleBobble2Win9X', accessRestricted: false }));
+    expect(badge.label).toBe('Worth a try');
+    expect(badge.className).not.toContain(GREEN);
     mockRecipes.length = 0;
   });
 
