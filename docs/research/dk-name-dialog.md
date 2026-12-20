@@ -385,3 +385,17 @@ and the centre tap reached Contents, but the tap on "Take me apart" (which lande
 opened nothing within 12 s, so the name prompt was never reached and the run decides nothing. Neither hypothesis
 (unapplied WININIT.INI work at capture time, or the launch's working directory) is confirmed or ruled out. Next: a prepare
 that lets Setup restart Windows once before the drive is read back, then the same taps.
+
+### Why the WININIT.INI lead is weaker than it looks (orchestrator, 2026-12-20)
+
+DK_MAHB_PREPARE answers Setup's last page with "No, I will restart later" and shuts down, so the stored C: keeps
+WININIT.INI. But every play session boots that C: from scratch, and Windows 95 processes WININIT.INI in real mode
+before it loads, in memory, so every play session runs with the replaced DirectX files, just as the spike did after
+its reboot. The rename work is repeated at each boot rather than missing. The QTW.INI `[Video]` section is also written by
+QuickTime at run time, so the spike has it because it was saved after play, not because Setup differed.
+
+What is left: the spike's sound settings match the app's (SB16 Vibra on IRQ 5, the MPU-401 removed: win95.ts and
+WIN95_BASE_FIX_STEPS). Puzzle Bobble 2X hung in this runtime on a DirectSound status wait (docs/research/pb2-hang.md)
+until its sound was turned off. A sound or voice line that DK plays after the name is accepted would hang in the
+same way. That is the next thing to test: the name prompt with DirectSound's emulation forced in the registry, or
+with the Sound Blaster removed from the conf.
