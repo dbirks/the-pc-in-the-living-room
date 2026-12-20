@@ -589,7 +589,11 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
               && !wedgedRelaunchRef.current
               && !goingHomeRef.current
               && mountedRef.current
-              && phaseRef.current === 'playing'
+              // A scripted launch (ADR 0025) keeps the loading screen up while the app
+              // presses the launcher: that is still "starting", and the trap lands in it
+              // (Math Blaster 6-9, 2026-12-20: 4 of 4 first launches trapped ~6 s in, each
+              // one a Trouble screen, and the next launch played).
+              && (phaseRef.current === 'playing' || (phaseRef.current === 'loading' && coverRef.current !== null))
             ) {
               wedgedRelaunchRef.current = true;
               void (async (): Promise<void> => {
@@ -645,10 +649,11 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
         const script = running.launchScript;
         if (script !== undefined) {
           await holdCover(script);
-          // Home, Trouble or an unmount during the script: the continuation that
-          // owns the child's screen is elsewhere, and pushing them back into a
-          // game they already left is exactly what this function must not do.
-          if (!mountedRef.current || goingHomeRef.current || failedRef.current) return;
+          // Home, Trouble, an unmount or the app's own relaunch during the script: the
+          // continuation that owns the child's screen is elsewhere, and pushing them
+          // back into a game they already left (or onto a session that was replaced)
+          // is exactly what this function must not do.
+          if (!mountedRef.current || goingHomeRef.current || failedRef.current || runningRef.current !== running) return;
         }
         goPhase('playing');
         // The loading screen covered the game until now; the child's next key
