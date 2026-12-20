@@ -13,5 +13,6 @@ export const WIN95_SB_IRQ = 7;
 
 /** `conf` with its `[sblaster]` section's `irq=` set to {@link WIN95_SB_IRQ}; other sections untouched. */
 export function withWin95SoundIrq(conf: string): string {
-  return conf.replace(/(\[sblaster\][^[]*?^irq=)\d+/m, `$1${WIN95_SB_IRQ}`);
+  // A function, not `$1${WIN95_SB_IRQ}`: that string reads as `$17`, which only works while group 17 does not exist.
+  return conf.replace(/(\[sblaster\][^[]*?^irq=)\d+/m, (_match, head: string) => `${head}${WIN95_SB_IRQ}`);
 }
