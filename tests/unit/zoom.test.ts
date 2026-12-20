@@ -22,10 +22,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PNG } from 'pngjs';
 import { clearAllTables, db, setSetting } from '../../src/lib/db';
-import { clearRuntimes, registerRuntime, type RunningGame } from '../../src/runtime';
+import { clearRuntimes, registerRuntime, type RunningGame, type StartOptions } from '../../src/runtime';
 import type { GameRecord } from '../../src/lib/types';
 import { getRecipe } from '../../src/catalog/recipes';
-import PlayScreen, { CUE_SAMPLE_MS } from '../../src/child/PlayScreen';
+import PlayScreen, { CUE_READ_TIMEOUT_MS, CUE_SAMPLE_MS } from '../../src/child/PlayScreen';
 import {
   cueSeen,
   pictureFractions,
@@ -371,7 +371,7 @@ describe('PlayScreen mounts the zoom on the stage', () => {
  * -------------------------------------------------------------------------- */
 describe('the picture cue sampler (ADR 0034)', () => {
   /** A start that resolves at once: the session exists; its picture comes from the hook. */
-  function useInstantRuntime(): void {
+  function useInstantRuntime(screenshot: RunningGame['screenshot'] = async () => null): void {
     registerRuntime({
       kind: 'jsdos',
       start: async (): Promise<RunningGame> => ({
@@ -380,7 +380,7 @@ describe('the picture cue sampler (ADR 0034)', () => {
         save: async () => null,
         // The hook supplies the picture in tests; this is the path production
         // takes when there is no frame yet.
-        screenshot: async () => null,
+        screenshot,
         stop: async () => undefined,
       }),
     });
@@ -556,5 +556,142 @@ describe('the picture cue sampler (ADR 0034)', () => {
     expect(stage().getAttribute('data-zoom')).toBe('on');
     await flush(CUE_SAMPLE_MS); // miss 3: off
     expect(stage().getAttribute('data-zoom')).toBeNull();
+  });
+
+  it('counts three null reads as misses after the zoom is on', async () => {
+    useInstantRuntime();
+    window.__RL_CUE_FRAME = frame(640, 480, SKY, 'rect');
+    await gameRow({});
+    await renderPlaying();
+    await flush(2 * CUE_SAMPLE_MS);
+    expect(stage().getAttribute('data-zoom')).toBe('on');
+
+    window.__RL_CUE_FRAME = null;
+    await flush(CUE_SAMPLE_MS);
+    await flush(CUE_SAMPLE_MS);
+    expect(stage().getAttribute('data-zoom')).toBe('on');
+    await flush(CUE_SAMPLE_MS);
+    expect(stage().getAttribute('data-zoom')).toBeNull();
+    expect(stage().getAttribute('data-zoom-cue')).toBe('off');
+  });
+
+  it('times out a stuck read and keeps ticking until three misses turn zoom off', async () => {
+    useInstantRuntime();
+    window.__RL_CUE_FRAME = frame(640, 480, SKY, 'rect');
+    await gameRow({});
+    await renderPlaying();
+    await flush(2 * CUE_SAMPLE_MS);
+    expect(stage().getAttribute('data-zoom')).toBe('on');
+
+    // The promise never settles. Each 3 s timeout is one miss; the next read
+    // starts one sample interval later, rather than awaiting it forever.
+    window.__RL_CUE_FRAME = new Promise<CueImage | null>(() => undefined);
+    await flush(CUE_SAMPLE_MS); // start the stuck read
+    await flush(CUE_READ_TIMEOUT_MS); // miss 1
+    expect(stage().getAttribute('data-zoom')).toBe('on');
+    await flush(CUE_SAMPLE_MS + CUE_READ_TIMEOUT_MS); // miss 2
+    expect(stage().getAttribute('data-zoom')).toBe('on');
+    await flush(CUE_SAMPLE_MS + CUE_READ_TIMEOUT_MS); // miss 3
+    expect(stage().getAttribute('data-zoom')).toBeNull();
+    expect(stage().getAttribute('data-zoom-cue')).toBe('off');
+  });
+
+  it('drops a read that resolves after stop', async () => {
+    let options: StartOptions | undefined;
+    let resolveRead: (image: CueImage | null) => void = () => undefined;
+    let resolveStop: () => void = () => undefined;
+    let stopCalled = false;
+    const stuck = new Promise<CueImage | null>((resolve) => {
+      resolveRead = resolve;
+    });
+    const running: RunningGame = {
+      pause: () => undefined,
+      resume: () => undefined,
+      save: async () => null,
+      screenshot: async () => null,
+      stop: () => {
+        stopCalled = true;
+        return new Promise<void>((resolve) => {
+          resolveStop = resolve;
+        });
+      },
+    };
+    registerRuntime({
+      kind: 'jsdos',
+      start: async (startOptions): Promise<RunningGame> => {
+        options = startOptions;
+        return running;
+      },
+    });
+    window.__RL_CUE_FRAME = frame(640, 480, SKY, 'rect');
+    await gameRow({});
+    await renderPlaying();
+    await flush(2 * CUE_SAMPLE_MS); // on
+    window.__RL_CUE_FRAME = frame(640, 480, [195, 195, 195], 'none');
+    await flush(2 * CUE_SAMPLE_MS); // two misses; still on
+    expect(stage().getAttribute('data-zoom')).toBe('on');
+
+    window.__RL_CUE_FRAME = stuck;
+    await flush(CUE_SAMPLE_MS); // this read is still pending
+    await act(async () => {
+      options?.onTrouble?.(new Error('engine stopped'));
+      await Promise.resolve();
+    });
+    // failToStart awaits stop(); holding it open keeps the old playing effect
+    // alive long enough to prove that a late result cannot change the stage.
+    for (let i = 0; i < 20 && !stopCalled; i += 1) await flush(1);
+    expect(stopCalled).toBe(true);
+    expect(screen.getByTestId('play-screen').getAttribute('data-phase')).toBe('playing');
+
+    await act(async () => {
+      resolveRead(frame(640, 480, [195, 195, 195], 'none')); // would be miss 3
+      await Promise.resolve();
+    });
+    await flush(0);
+    expect(stage().getAttribute('data-zoom')).toBe('on');
+
+    await act(async () => {
+      resolveStop();
+      await Promise.resolve();
+    });
+    for (let i = 0; i < 20 && screen.queryByTestId('trouble-screen') === null; i += 1) {
+      await flush(1);
+    }
+    expect(screen.getByTestId('trouble-screen')).toBeTruthy();
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+  });
+
+  it.each([false, true])('does not overlap reads across pause and resume (batched=%s)', async (batched) => {
+    const pending: Array<(blob: Blob | null) => void> = [];
+    const screenshot = vi.fn((): Promise<Blob | null> => new Promise((resolve) => {
+      pending.push(resolve);
+    }));
+    useInstantRuntime(screenshot);
+    window.__RL_CUE_FRAME = undefined; // use the runtime read path
+    await gameRow({});
+    await renderPlaying();
+    await flush(CUE_SAMPLE_MS);
+    expect(screenshot).toHaveBeenCalledTimes(1);
+
+    if (batched) {
+      act(() => {
+        fireEvent.keyDown(window, { key: 'Escape' }); // pause
+        fireEvent.keyDown(window, { key: 'Escape' }); // resume in the same batch
+      });
+    } else {
+      fireEvent.keyDown(window, { key: 'Escape' }); // pause
+      fireEvent.keyDown(window, { key: 'Escape' }); // resume immediately
+    }
+    await flush(CUE_SAMPLE_MS);
+    // The first read is still pending. A resumed effect must wait for it (or
+    // its timeout), not call screenshot a second time underneath it.
+    expect(screenshot).toHaveBeenCalledTimes(1);
+
+    pending[0]?.(null);
+    await flush(0);
+    await flush(CUE_SAMPLE_MS);
+    expect(screenshot).toHaveBeenCalledTimes(2); // resume really samples again
   });
 });

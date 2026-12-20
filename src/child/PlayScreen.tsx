@@ -131,10 +131,11 @@ declare global {
     /**
      * Test hook for the picture-cue sampler (docs/adr/0034-zoom-on-picture-cue.md),
      * read on every sample and honoured only when set: an ImageData-like frame,
-     * or `null` for "no picture right now". It is how the unit tests drive the
-     * cue's hysteresis without an emulator. Production never sets it.
+     * `null` for "no picture right now", or a promise of either for lifecycle
+     * tests. It is how the unit tests drive the cue without an emulator.
+     * Production never sets it.
      */
-    __RL_CUE_FRAME?: CueImage | null;
+    __RL_CUE_FRAME?: CueImage | null | Promise<CueImage | null>;
   }
 }
 
@@ -171,8 +172,17 @@ export const RESUME_HINT_MAX_MS = 60_000;
  * every animation frame is not.
  */
 export const CUE_SAMPLE_MS = 1_000;
+export const CUE_READ_TIMEOUT_MS = 3_000;
 export const CUE_ON_HITS = 2;
 export const CUE_OFF_MISSES = 3;
+
+/** One sampler read, shared by effect cleanups so pause/resume cannot overlap reads. */
+interface CueReadOperation {
+  running: RunningGame;
+  session: number;
+  timeout: number | null;
+  settled: boolean;
+}
 
 const RUNTIME_LOCK = 'runtime';
 
@@ -266,9 +276,15 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
    * back zoomed on the second launch, cropping Kids Setup's Next button away).
    */
   const [cueOn, setCueOn] = useState(false);
+  /** Re-runs the sampler even when pause+resume are batched into one render. */
+  const [cueEpoch, setCueEpoch] = useState(0);
   const cueOnRef = useRef(false);
   const cueHitsRef = useRef(0);
   const cueMissesRef = useRef(0);
+  /** Bumped whenever a phase or running session changes, invalidating old reads. */
+  const cueSessionRef = useRef(0);
+  /** Kept across effect cleanups: a resumed sampler waits for the old read. */
+  const cueReadRef = useRef<CueReadOperation | null>(null);
 
   /**
    * What this game's recipe says about zooming (docs/adr/0027 + 0034): the
@@ -331,6 +347,9 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   /** Phase lives in a ref too, so the window keydown handler can be attached once. */
   const goPhase = useCallback((next: Phase): void => {
     phaseRef.current = next;
+    // A phase transition ends the session to which any picture read belongs.
+    cueSessionRef.current += 1;
+    setCueEpoch((epoch) => epoch + 1);
     setPhase(next);
   }, []);
 
@@ -361,6 +380,9 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   }, []);
 
   const stopAndRelease = useCallback(async (): Promise<void> => {
+    // Invalidate immediately, before awaiting stop(): a late frame must not
+    // update the zoom while the Trouble/saving/loading transition is in flight.
+    cueSessionRef.current += 1;
     const running = runningRef.current;
     runningRef.current = null;
     const release = releaseLockRef.current;
@@ -469,6 +491,8 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
 
   const launch = useCallback(
     async (container: HTMLElement, row: GameRecord, restore: SaveRecord | undefined): Promise<void> => {
+      // A replacement session invalidates reads belonging to the previous one.
+      cueSessionRef.current += 1;
       // A new session starts with the cue unevaluated (docs/adr/0034): whatever
       // the last session's picture did, this launch's zoom waits for its own proof.
       cueHitsRef.current = 0;
@@ -1036,44 +1060,114 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
    * false`), because then there is no zoom for it to switch.
    */
   useEffect(() => {
-    if (phase !== 'playing' || cue === undefined || game?.zoom === false) return;
+    if (phase !== 'playing' || cue === undefined || zoomTo === undefined || game?.zoom === false) return;
+    const effectSession = cueSessionRef.current;
     let stopped = false;
     let timer: number | null = null;
-    const tick = async (): Promise<void> => {
-      timer = null;
-      if (stopped) return;
-      const running = runningRef.current;
-      if (running === null) return; // the session went away: stop for good
-      let image: CueImage | null;
-      try {
-        image = await cueFrameOf(running);
-      } catch {
-        image = null; // a frame that cannot be read is not a miss
-      }
-      if (!stopped && image !== null && zoomTo !== undefined) {
-        if (cueSeen(image, zoomTo)) {
-          cueMissesRef.current = 0;
-          cueHitsRef.current += 1;
-        } else {
-          cueHitsRef.current = 0;
-          cueMissesRef.current += 1;
-        }
-        const on = cueOnRef.current
-          ? cueMissesRef.current < CUE_OFF_MISSES
-          : cueHitsRef.current >= CUE_ON_HITS;
-        if (on !== cueOnRef.current) {
-          cueOnRef.current = on;
-          if (mountedRef.current) setCueOn(on);
-        }
-      }
-      if (!stopped) timer = window.setTimeout(() => void tick(), CUE_SAMPLE_MS);
+
+    const schedule = (): void => {
+      if (!mountedRef.current || stopped || cueSessionRef.current !== effectSession || timer !== null) return;
+      timer = window.setTimeout(() => {
+        timer = null;
+        tick();
+      }, CUE_SAMPLE_MS);
     };
-    timer = window.setTimeout(() => void tick(), CUE_SAMPLE_MS);
+
+    const apply = (image: CueImage | null, failed: boolean): void => {
+      let counted = false;
+      if (image !== null && !failed) {
+        let seen = false;
+        try {
+          seen = cueSeen(image, zoomTo);
+        } catch {
+          failed = true;
+        }
+        if (!failed) {
+          if (seen) {
+            cueMissesRef.current = 0;
+            cueHitsRef.current += 1;
+          } else {
+            cueHitsRef.current = 0;
+            cueMissesRef.current += 1;
+          }
+          counted = true;
+        }
+      }
+      if (!counted && (failed || image === null) && cueOnRef.current) {
+        // A broken read is a miss only once zoom is on. While it is off,
+        // undecodable frames remain neutral, so a broken reader cannot turn on.
+        cueHitsRef.current = 0;
+        cueMissesRef.current += 1;
+        counted = true;
+      }
+      if (!counted) return;
+      const on = cueOnRef.current
+        ? cueMissesRef.current < CUE_OFF_MISSES
+        : cueHitsRef.current >= CUE_ON_HITS;
+      if (on !== cueOnRef.current) {
+        cueOnRef.current = on;
+        if (mountedRef.current) setCueOn(on);
+      }
+    };
+
+    const finish = (read: CueReadOperation, image: CueImage | null, failed: boolean): void => {
+      // A timed-out read, or one superseded by a new effect, is inert. In
+      // particular it must not clear a newer read's timeout or change the cue.
+      if (read.settled || cueReadRef.current !== read) return;
+      read.settled = true;
+      if (read.timeout !== null) window.clearTimeout(read.timeout);
+      read.timeout = null;
+      cueReadRef.current = null;
+      const current = mountedRef.current
+        && !stopped
+        && cueSessionRef.current === effectSession
+        && read.session === effectSession
+        && runningRef.current === read.running
+        && phaseRef.current === 'playing';
+      if (!current) return; // stopped, paused, or replaced: drop the result
+      apply(image, failed);
+      schedule();
+    };
+
+    function tick(): void {
+      if (!mountedRef.current || stopped || cueSessionRef.current !== effectSession || phaseRef.current !== 'playing') return;
+      if (cueReadRef.current !== null) {
+        // The previous effect may have been cleaned up for a pause. Wait for
+        // its read (or its 3 s timeout) instead of starting an overlapping one.
+        schedule();
+        return;
+      }
+      const running = runningRef.current;
+      if (running === null) return; // stopped: never start another read
+      const read: CueReadOperation = { running, session: effectSession, timeout: null, settled: false };
+      cueReadRef.current = read;
+      const isCurrent = (): boolean => (
+        mountedRef.current
+        && !stopped
+        && !read.settled
+        && cueReadRef.current === read
+        && read.session === effectSession
+        && cueSessionRef.current === effectSession
+        && runningRef.current === running
+        && phaseRef.current === 'playing'
+      );
+      read.timeout = window.setTimeout(() => finish(read, null, true), CUE_READ_TIMEOUT_MS);
+      void cueFrameOf(running, isCurrent).then(
+        (image) => finish(read, image, false),
+        () => finish(read, null, true),
+      );
+    }
+
+    schedule();
     return () => {
       stopped = true;
       if (timer !== null) window.clearTimeout(timer);
+      timer = null;
+      if (cueSessionRef.current === effectSession) cueSessionRef.current += 1;
+      // Leave an in-flight read and its timeout in cueReadRef. The resumed
+      // effect waits for it; its continuation is invalidated by the session.
     };
-  }, [phase, cue, zoomTo, game]);
+  }, [phase, cue, zoomTo, game, cueEpoch]);
 
   // -------------------------------------------------------------------------
   // render
@@ -1287,19 +1381,27 @@ function clampFraction(fraction: number): number {
  * ImageData, or null when there is none to read. The runtime's public surface
  * ({@link RunningGame.screenshot}) hands back a PNG blob, so it is decoded here;
  * a frame that will not decode — "No frame received" from the emulator, a
- * browser without `createImageBitmap` — is null, which the sampler reads as
- * "nothing to say yet", not as a miss. The test hook replaces both halves in
- * unit tests, which have no emulator and no canvas.
+ * browser without `createImageBitmap` — is null. The sampler counts that as a
+ * miss only while zoom is on; while off it is neutral. `isCurrent` is checked
+ * after every await so a paused, stopped, or replaced session cannot decode or
+ * publish a late frame. The test hook replaces both halves in unit tests.
  */
-async function cueFrameOf(running: RunningGame): Promise<CueImage | null> {
+async function cueFrameOf(running: RunningGame, isCurrent: () => boolean): Promise<CueImage | null> {
+  if (!isCurrent()) return null;
   if (typeof window !== 'undefined' && window.__RL_CUE_FRAME !== undefined) {
-    return window.__RL_CUE_FRAME; // the test hook: a frame, or null for none
+    const hooked = window.__RL_CUE_FRAME;
+    const image = await hooked; // a promise is a test-only way to hold a read open
+    return isCurrent() ? image : null;
   }
   const blob = await running.screenshot();
-  if (blob === null) return null;
+  if (!isCurrent() || blob === null) return null;
   if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas === 'undefined') return null;
   try {
     const bitmap = await createImageBitmap(blob);
+    if (!isCurrent()) {
+      bitmap.close?.();
+      return null;
+    }
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const context = canvas.getContext('2d');
     if (context === null) {
