@@ -373,3 +373,46 @@ describe('guestDriver: waitFor', () => {
     expect(neverCount).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('runPrepareSteps: repeat (Windows 98 registration question, docs/adr/0040)', () => {
+  it('presses the keys until the picture changes, then settles', async () => {
+    vi.useFakeTimers();
+    try {
+      const still = paintedFrame(() => [0, 0, 200]);
+      const dialog = paintedFrame((x) => (x > 300 ? [192, 192, 192] : [0, 0, 200]));
+      let presses = 0;
+      const trace: string[] = [];
+      const driver: GuestDriver = {
+        async key(spec) { trace.push(spec); presses += 1; },
+        async type() {},
+        async click() {},
+        async settle() { trace.push('settle'); },
+        async waitFor(test) { test(presses >= 3 ? dialog : still); return true; },
+      };
+      await runWithFakeTimers(runPrepareSteps(driver, [{ op: 'repeat', keys: ['n'], everyMs: 1000, maxMs: 60_000 }]));
+      expect(trace).toEqual(['n', 'n', 'n', 'settle']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up at maxMs when nothing changes', async () => {
+    vi.useFakeTimers();
+    try {
+      const still = paintedFrame(() => [0, 0, 200]);
+      let presses = 0;
+      const driver: GuestDriver = {
+        async key() { presses += 1; },
+        async type() {},
+        async click() {},
+        async settle() {},
+        async waitFor(test) { test(still); return true; },
+      };
+      await runWithFakeTimers(runPrepareSteps(driver, [{ op: 'repeat', keys: ['n'], everyMs: 5000, maxMs: 20_000 }]));
+      expect(presses).toBeGreaterThanOrEqual(3);
+      expect(presses).toBeLessThanOrEqual(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

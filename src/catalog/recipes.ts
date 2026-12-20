@@ -1717,10 +1717,12 @@ export const recipes: Recipe[] = [
       },
     },
     coverFrom: 'msb-volcano',
+    // Measured 2026-12-20 (docs/screenshots/win98-volcano/): installed from Add games in a fresh
+    // profile, played from the kids' shelf: intro, the Name screen, Lava License, the bus. C4.
     compat: {
-      level: 'C1',
+      level: 'C4',
       saves: 'none',
-      summary: 'Installs onto Windows 98 from Archive.org. Not played through here yet.',
+      summary: 'Plays on Windows 98. The first install takes about half an hour; nothing is kept between sessions.',
     },
   },
 

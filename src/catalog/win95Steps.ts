@@ -19,10 +19,11 @@ export type Win95PrepareStep =
   | { op: 'settle'; minMs?: number; quietMs?: number; maxMs?: number }
   | { op: 'wait'; ms: number }
   /**
-   * Wait until the picture differs from the one on screen when the step starts, then settle:
-   * for a dialog that appears after a long job behind a still picture (a copy under a splash).
+   * Press the keys, wait, and again, until the picture changes, then settle: for a question that
+   * appears after a long job behind a still picture (a copy under a splash), however long the job
+   * takes, and also when the question is already up.
    */
-  | { op: 'change'; maxMs?: number }
+  | { op: 'repeat'; keys: string[]; everyMs?: number; maxMs?: number }
   /** Start ▸ Shut Down ▸ Yes, then wait for the guest to stop drawing Windows. */
   | { op: 'shutdown' };
 
@@ -58,13 +59,18 @@ export const WIN98_OS_SOURCE = {
 
 /**
  * The first boot of the Windows 98 drive. The image opens "Welcome to Windows 98" and a
- * Demos folder (six Microsoft demo installers, ~100 MB) at every start; both go for good,
- * by keyboard through Start ▸ Run only, because a stray Alt+F4 or Escape leaves the focus
- * on the desktop, where typed text selects icons (measured 2026-12-20: it opened MSN signup).
+ * Demos folder (six Microsoft demo installers, ~100 MB) at every start; both go for good.
+ * Welcome must be closed first: its WELCOME.EXE cannot be deleted while it runs (measured
+ * 2026-12-20 in the app: the del failed and Welcome came back). Alt+F4 closes Welcome (it has
+ * the focus at boot) and then Demos; the Escape cancels the Shut Down dialog a second Alt+F4
+ * opens on a bare desktop. That exact sequence measured clean in spikes/win98-dosboxx.
  */
 export const WIN98_FIRST_BOOT: Win95PrepareStep[] = [
   { op: 'desktop' },
   { op: 'settle', minMs: 5000, quietMs: 5000, maxMs: 120_000 },
+  { op: 'keys', keys: ['ALT+F4'] },
+  { op: 'keys', keys: ['ALT+F4'] },
+  { op: 'keys', keys: ['ESC'] },
   { op: 'run', text: 'command /c deltree /y c:\\windows\\desktop\\demos' },
   { op: 'run', text: 'command /c del c:\\windows\\welcome.exe' },
 ];
@@ -155,15 +161,33 @@ export const MSB_VOLCANO_PREPARE: Win95PrepareStep[] = [
   ...WIN98_FIRST_BOOT,
   { op: 'run', text: `regedit /s d:\\${LRPC_RUN_REG.replace('/', '\\')}` },
   { op: 'run', text: 'd:\\install\\setup.exe' },
-  { op: 'settle', minMs: 5000, quietMs: 3000, maxMs: 120_000 },
+  // InstallShield shows a still blue screen for seconds between its pages, so the default settle
+  // (2.5 s quiet) lets the next Enter run ahead of the page it is meant for (measured 2026-12-20 in
+  // the app: an Enter reached "Product Registration" as Yes and opened MSN signup). Each page gets
+  // an 8 s quiet spell instead; the spike paced them 15 s apart.
+  { op: 'settle', minMs: 20_000, quietMs: 8000, maxMs: 180_000 },
   { op: 'keys', keys: ['ENTER'] }, // Welcome ▸ Next
+  { op: 'settle', minMs: 5000, quietMs: 8000, maxMs: 120_000 },
   { op: 'keys', keys: ['ENTER'] }, // Software Licence Agreement ▸ Agree
+  { op: 'settle', minMs: 5000, quietMs: 8000, maxMs: 120_000 },
   { op: 'keys', keys: ['ENTER'] }, // Product Identification Number ▸ OK
+  { op: 'settle', minMs: 5000, quietMs: 8000, maxMs: 120_000 },
   { op: 'keys', keys: ['ENTER'] }, // Choose Destination Location ▸ Next
+  { op: 'settle', minMs: 5000, quietMs: 8000, maxMs: 120_000 },
   { op: 'keys', keys: ['ENTER'] }, // Select Program Folder ▸ Next (files copy behind a still splash)
-  { op: 'change', maxMs: 600_000 }, // … until "Product Registration" appears
-  { op: 'keys', keys: ['n'] }, // Register now? ▸ No (Yes opens MSN signup)
+  { op: 'settle', minMs: 5000, quietMs: 8000, maxMs: 120_000 },
+  // "Product Registration" ▸ No (Yes opens MSN signup). It comes up after the copy, which took
+  // seconds in the app and about a minute in the spike: press n until the picture changes.
+  { op: 'repeat', keys: ['n'], everyMs: 5000, maxMs: 600_000 },
+  // If the question came up only after an n had gone to the splash, the change seen was its arrival:
+  // n again. On the next page (Setup Complete) n is no key at all, so a spare one does nothing.
+  { op: 'keys', keys: ['n'] },
+  { op: 'settle', minMs: 3000, quietMs: 6000, maxMs: 120_000 },
+  { op: 'keys', keys: ['n'] },
+  { op: 'settle', minMs: 3000, quietMs: 6000, maxMs: 120_000 },
   { op: 'keys', keys: ['TAB', 'TAB', 'SPACE'] }, // Setup Complete: untick "Run … Volcano Adventure"
+  { op: 'settle', minMs: 2000, quietMs: 4000, maxMs: 60_000 },
   { op: 'keys', keys: ['ENTER'] }, // Finish
+  { op: 'settle', minMs: 5000, quietMs: 8000, maxMs: 120_000 },
   { op: 'shutdown' },
 ];

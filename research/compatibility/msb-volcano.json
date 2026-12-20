@@ -25,24 +25,23 @@
     }
   ],
   "runtime": {
-    "candidate": "v86 + a Windows 98 guest (ADR 0009/0012) — not implemented in the app",
-    "guestOs": "Windows 98 SE (the disc's own floor is Windows 98, not 95)",
-    "notes": "Three separate walls, any one of them fatal. (1) The app registers two runtimes only: src/runtime/register.ts:21-25 imports/registers the `jsdos` and `scummvm` builders, so a `runtime: 'v86'` recipe dies on src/lib/installer.ts:517 `throw new NoBuilder('No runtime for v86 yet')`. ADR 0009 chose v86 with `save_state()` slots for the Win9x slice; ADR 0012's two build-time prerequisites (a 256-colour guest with vmdisp9x fixed for v86's PCI ids, and 1:1 pointer motion) are left unmet in-browser by ADR 0016. (2) DOSBox-X cannot substitute: the app's Win3.1 route (ADR 0019/0020, the msb-human-body recipe) drives a 16-bit guest, and this disc has no 16-bit payload — see the evidence below. (3) ScummVM, the other runtime we ship, does have an mTropolis engine, but upstream marks THIS title `GAME_NOT_IMPLEMENTED` + `ADGF_UNSUPPORTED`, and our vendored browser build keeps exactly one engine plugin (scripts/fetch-scummvm.mjs:69 `data/plugins/libscumm.so`; the generated public/vendor/scummvm/data/plugins/index.json is literally `{\"libscumm.so\":16040735}`), so there is no mTropolis plugin here at any support level."
+    "candidate": "jsdos (DOSBox-X) + Windows 98 SE, docs/adr/0040",
+    "guestOs": "Windows 98 SE: Archive.org's windows-98-in-dosbox-x drive (WinBox 98 SE.zip), compacted to its used clusters at install",
+    "notes": "The recipe msb-volcano uses build.win98: the 4.29 GB FAT32 drive is streamed out of its Deflate64 zip (src/runtime/inflate64.ts) into src/runtime/fat32compact.ts with 192 MiB headroom (518,192,640 B), the disc becomes a FAT16 D: as in ADR 0033, and the install-time script MSB_VOLCANO_PREPARE (src/catalog/win95Steps.ts) walks Setup by keyboard. Windows starts MSBVolc.exe from the Run key at play."
   },
   "install": {
     "steps": [
-      "NOT ATTEMPTED — no Win9x runtime exists, and the disc's own minimum (Windows 98) is above anything this app can host. The route read off the disc without downloading it: AUTORUN.INF `[autorun] OPEN=MSBVAuto.exe ICON=MSBVAuto.exe,1` → MSBVAUTO.EXE (the KnowWonder autorun/installer front end) → `INSTALL\\SETUP.EXE` (InstallShield, with IKERNEL.EX_, SETUP.INX, SETUP.INI, LAYOUT.BIN, DATA1.CAB/DATA1.HDR/DATA2.CAB beside it).",
-      "If a Windows 98 guest ever exists: run `INSTALL\\SETUP.EXE`, take the default install, and let it lay down `MSBVolc.exe`, `Mtplay32.exe` (the mTropolis player), `Smackw32.dll` (Smacker video, Win32), `aboutbox.exe`, `MSBVInst.dll` and the InstallShield runtime (`isrt.dll`, `iKernel.exe`, `IScript.dll`) under `<TARGETDIR>\\System\\Player` (+ `mPlugins`) — those names come from the installer's own media header, INSTALL/DATA1.HDR. SETUP.INX's component tree is `<Data>\\Disk<1>`, `<Data>\\Player Resources`, `<Data>\\Aux Apps`, `<Data>\\Reg Shortcut`, with folders `<TARGETDIR>\\System`, `<TARGETDIR>\\System\\Player`, `<TARGETDIR>\\System\\Player\\mPlugins`.",
-      "The disc stays in the drive: README.TXT §1.4 'Do not eject … while running'. So a v86 recipe needs the CD mounted read-only at play time, the msb-ocean/msb-human-body shape — but as a Win32, 256-colour, Smacker-video title it is far heavier than any of them."
+      "Add games ▸ The Magic School Bus Volcano Adventure ▸ Install: downloads WinBox 98 SE.zip (701,683,555 B) and MSB_VOLCANO.iso (443,056,128 B), unpacks and compacts Windows 98 (~40 s), builds D:, then the hidden Windows 98 runs MSB_VOLCANO_PREPARE: Welcome and Demos closed and removed, the Run key, INSTALL\\SETUP.EXE with Enter through five pages (8 s quiet spells between them), 'Product Registration' answered No, 'Run …' unticked, Finish, shut down.",
+      "Installed size 2,012 MB in OPFS (c.img 518,192,640 B + d.img 446,939,136 B + the rest)."
     ],
-    "executable": "INSTALL\\SETUP.EXE (then the installed MSBVolc.exe, driven by Mtplay32.exe)"
+    "executable": "C:\\Program Files\\Microsoft Kids\\Scholastic's The Magic School Bus Volcano\\MSBVolc.exe (started by Windows from HKLM Run)"
   },
   "saves": {
-    "native": "unknown",
-    "location": "unexamined — the title was never booted",
-    "notes": "mTropolis Activity Centers keep progress in their install tree plus the Windows registry, which in this app would mean a whole-machine v86 `save_state()` slot rather than a file copy — the reason ADR 0009 chose slots. Nothing measured here."
+    "native": "none kept",
+    "location": "the guest drive, discarded at the end of every session (ADR 0033/0040)",
+    "notes": "The Name list and progress live on the guest C:, which the app does not keep, so a child starts afresh each time. Not C5."
   },
-  "level": "C1",
+  "level": "C4",
   "evidence": [
     {
       "date": "2026-12-11",
@@ -103,19 +102,24 @@
       "date": "2026-12-20",
       "by": "orchestrator",
       "what": "Retried on the current Windows 95 runtime (Sound Blaster on IRQ 7, ADR 0037; Joliet long names on D:, ADR 0039) through Try it, this time skipping the disc's launcher: Windows 95 CD, Setup unticked, program INSTALL/SETUP.EXE (the InstallShield installer itself). Installed in 460 s; from the shelf Windows 95 booted and the installer showed 'Warning — Scholastic's The Magic School Bus(r) Volcano Adventure requires Windows(r) 98 or later.'; OK ended Setup, back to the desktop (docs/screenshots/win95-tryit/msb-volcano-03-installshield-needs-win98.png). So the Windows 98 check is in InstallShield's own script, not only in MSBVAUTO.EXE, and nothing in this round's runtime changes touches it. Stays out (C1)."
+    },
+    {
+      "date": "2026-12-20",
+      "by": "orchestrator",
+      "what": "WINDOWS 98 (ADR 0040). Spike spikes/win98-dosboxx: Setup accepts Windows 98 and starts the game. In the app, fresh profile on a local build: installed from Add games (download, 'Unpacking Windows 98' ~40 s, prepare 19→30 steps), then from the kids' shelf: a clean Windows 98 desktop, the game starts by itself, Microsoft and KnowWonder logos, the intro movie (bus over the volcano island, lava, helicopter), the Name screen (typed 'sam'), Go ▸ Lava License, Go ▸ the bus with Ms. Frizzle. The first two installs failed honestly and were fixed: WELCOME.EXE cannot be deleted while Welcome runs (now closed first by Alt+F4, Alt+F4, Esc), and Enter ran ahead of InstallShield's pages (now 8 s quiet spells, and 'repeat n' for the registration question). Screenshots: docs/screenshots/win98-volcano/."
     }
   ],
   "knownIssues": [
-    "BLOCKER (2026-12-19, measured): the installer refuses Windows 95 — 'requires Windows 98 or later'. The app's only Windows guest is Archive.org's win95_in_dosbox, so this title stays off the shelf. ScummVM's mTropolis still marks it unsupported (docs/research/msb-volcano-mtropolis.md).",
-    "The app has no Windows 9x runtime, so no Win98 title can be on the shelf at all. This is a runtime-milestone gap, not one title's compat problem — it gates after-dark-games-1998 too.",
-    "The floor is Windows 98, not 95: the guest must be Win98-class with 256 colours and working 16-bit audio, and the game decodes Smacker video (61 SMK files, 265 MB) through `Smackw32.dll`. ADR 0012's prerequisites (256-colour vmdisp9x on v86's PCI ids, 1:1 pointer) and ADR 0016's 'still not achieved in-browser' all still apply, on top of ADR 0009's v86 state-slot model.",
-    "Heaviest install class in the catalog: a 443 MB image that must stay mounted at play time (README §1.4 forbids ejecting), a 15 MB+ install, and a whole-machine save slot per child. ADR 0009 measured that a merely-mounted image reappears in every saved state.",
-    "Provenance is thin: one ISO in an uncurated collection (`clearancebin_kidsoftware`), manifest hashes we never verified against bytes we hold, and the per-file md5 disagreement above.",
-    "Content unscreened for a 7-8-year-old by us. Independent coverage puts it at ages 6-10 and squarely educational (volcano science), but nothing was run here, and the app's rule is that a human looks before a child does.",
-    "Registration URL on the disc (`MSBVREG.URL` → http://www.microsoft.com/kids/msb/msbredirect/volcanoreg/) is long dead; the app must never let the guest reach it. The game's own Start-menu path is Programs ▸ Microsoft Kids ▸ Scholastic's The Magic School Bus Volcano."
+    "Nothing is kept between sessions: names and progress are lost when the session ends (ADR 0040). Hence C4, not C5.",
+    "The first install downloads ~1.1 GB and takes about half an hour (download, ~40 s to unpack Windows 98, a ~5 min hidden Setup); it holds ~2 GB in browser storage.",
+    "Memory: the JS heap measured 1,070 MB in the game (C: 518 MB and D: 447 MB are both in memory).",
+    "Sound was not measured.",
+    "The install script depends on InstallShield's page order and pacing; an earlier pacing (2.5 s quiet spells) let an Enter reach 'Product Registration' as Yes, which opened MSN signup (docs/screenshots/win98-volcano/00-earlier-run-enter-ran-ahead.jpg).",
+    "Provenance is thin: one ISO in an uncurated collection; the sha1 and md5 of the downloaded bytes matched the manifest on 2026-12-20.",
+    "Registration URL on the disc is long dead; the guest has no network."
   ],
-  "blocker": "BLOCKER 1 (hard, structural): no Win9x runtime in the app. src/runtime/register.ts registers jsdos + scummvm builders only, and src/lib/installer.ts:517 throws `NoBuilder('No runtime for v86 yet')` for anything else; ADR 0009 specified v86 + `save_state()` slots for this slice and ADR 0012/0016 leave the required 256-colour + 1:1-pointer guest unbuilt. Until that ships, no recipe for this disc can install, so none was written. BLOCKER 2 (this title, specifically): there is no 16-bit or DOS payload anywhere on the disc to rescue it the way DK Human Body and Mega Math Blaster were rescued on Windows 3.1 — both on-disc executables are PE32/0x14c with IMAGE_FILE_32BIT_MACHINE, and the disc's own README asks Windows 98 or later. BLOCKER 3: the ScummVM hope is closed for now too — upstream flags `msb_volcano` GAME_NOT_IMPLEMENTED + ADGF_UNSUPPORTED, and our wasm bundle keeps only `libscumm.so`. No media was downloaded, so sha1/md5 remain unverified by us.",
-  "nextStep": "Left out. It needs a Windows 98 guest (a different image than ADR 0033's, with its own approval) or ScummVM mTropolis support upstream; re-check docs/research/msb-volcano-mtropolis.md's verdict on each ScummVM release.",
+  "blocker": "",
+  "nextStep": "Played past its title on Windows 98 (C4). Next: measure sound, and a longer play of one activity.",
   "references": [
     "https://archive.org/details/msb-volcano",
     "https://archive.org/metadata/msb-volcano",

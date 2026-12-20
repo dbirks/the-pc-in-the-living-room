@@ -601,13 +601,22 @@ export async function runPrepareSteps(
       case 'wait':
         await pause(step.ms);
         break;
-      case 'change': {
-        let first: string | null = null;
+      case 'repeat': {
+        const deadline = Date.now() + (step.maxMs ?? 600_000);
+        let before: string | null = null;
         await driver.waitFor((image) => {
-          const print = fingerprint(image);
-          if (first === null) first = print;
-          return print !== first;
-        }, step.maxMs ?? 600_000);
+          before = fingerprint(image);
+          return true;
+        }, 30_000);
+        let changed = false;
+        while (!changed && Date.now() < deadline) {
+          for (const k of step.keys) await driver.key(k);
+          await pause(step.everyMs ?? 5000);
+          await driver.waitFor((image) => {
+            changed = before !== null && fingerprint(image) !== before;
+            return true;
+          }, 30_000);
+        }
         await driver.settle({ minMs: 1500, quietMs: 3000, maxMs: 120_000 });
         break;
       }
