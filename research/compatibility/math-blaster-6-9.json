@@ -179,10 +179,15 @@
       "date": "2026-12-20",
       "by": "orchestrator",
       "what": "MATH1 is now packed onto C: at install (build.copyFromDisc, src/runtime/disc-copy.ts), so W31MB.BAT's first-boot copy is skipped. Two fresh installs through the app, each launched from the shelf right after: the first did not trap and reached the player list; the second trapped 7.6 s in, the app relaunched it by itself (commit 1d9e93d), and the relaunch reached the player list. No Trouble screen either time. So the copy was not the whole cause (the first boot still traps sometimes) but the child-visible failure is gone in these two runs."
+    },
+    {
+      "date": "2026-12-20",
+      "what": "20 launches through the app, core=auto vs core=normal (docs/research/mb69-trap-core.md): the trap is not tied to the CPU core and not to the first launch; one relaunch left 3 of 10 core=auto launches on Trouble. Led to ADR 0038 (up to two relaunches for an early trap).",
+      "by": "orchestrator (Mistral 5 Nano ran the experiment)"
     }
   ],
   "knownIssues": [
-    "The first launch after an install can still trap the emulator ~7 s in (2026-12-20: 1 of 2 fresh installs after MATH1 moved to install time; 7 of 7 before). The app relaunches once by itself and that relaunch played both times measured; if the relaunch traps too, a grown-up sees Trouble and the next tap plays.",
+    "Launches can trap the emulator (DOSBox-X's own `RuntimeError: null function`) 6.7-35 s in, not only the first after an install: 5 of 10 launches with core=auto and 6 of 10 with core=normal on 2026-12-20 (docs/research/mb69-trap-core.md, a heavily loaded machine). With one automatic relaunch 3 of 10 ended on Trouble; since ADR 0038 the app relaunches up to twice per tap (not yet re-measured in the app). Trouble's 'Try again' plays on.",
     "'Math Blaster Ages 6-9' is Mega Math Blaster, NOT Episode I: In Search of Spot (1993 DOS / 1994 Windows) and not the 1999-2002 grade-school line - three distinct families get conflated in listings.",
     "2-disc set: an incomplete acquisition (Disc 1 only) may refuse to run - the Archive item itself apologises for missing Disc 2.",
     "Needs a Video-for-Windows 1.1 runtime: measured 2026-12-08 that this title's seven AVIs are all Cinepak with MS-ADPCM audio, and the payload opens them through MMSYSTEM's MCI (`AVIVideo`), not through a static MSVIDEO import — so the guest needs msvideo/avifile/mciavi/iccvid/msacm + the `[mci]`/`[drivers]`/`[mci extensions]` registrations, which the recipe now installs. The Win9x/v86 route would need the same for the 1996 disc.",

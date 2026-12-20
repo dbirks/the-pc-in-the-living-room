@@ -150,7 +150,7 @@ async function playing(runtime: FakeRuntime): Promise<void> {
   await screen.findByTestId('play-home');
 }
 
-describe('PlayScreen — an early emulator crash is answered with one relaunch', () => {
+describe('PlayScreen — an early emulator crash is answered with a relaunch (up to two, ADR 0038)', () => {
   it('restarts the session once, out loud in the parent\'s log, and never shows Trouble', async () => {
     const runtime = useRuntime();
     renderPlay('hb1');
@@ -178,7 +178,7 @@ describe('PlayScreen — an early emulator crash is answered with one relaunch',
     expect(logs.filter((entry) => entry.level === 'error').map((entry) => entry.message)).toEqual([]);
   });
 
-  it('a second crash of the same tap lands on Trouble — the budget is one relaunch', async () => {
+  it('a second early crash gets a second relaunch, and a third lands on Trouble (ADR 0038)', async () => {
     const runtime = useRuntime();
     renderPlay('hb1');
     await playing(runtime);
@@ -189,11 +189,16 @@ describe('PlayScreen — an early emulator crash is answered with one relaunch',
     await screen.findByTestId('play-home');
 
     await runtime.trouble(crashError({ msSinceStart: 10_100, guestTookInput: false }), 1);
+    await waitFor(() => expect(runtime.start).toHaveBeenCalledTimes(3));
+    expect(screen.queryByTestId('trouble-screen')).toBeNull();
+    await runtime.resolve(2);
+    await screen.findByTestId('play-home');
 
+    await runtime.trouble(crashError({ msSinceStart: 7_300, guestTookInput: false }), 2);
     expect(await screen.findByTestId('trouble-screen')).toBeTruthy();
-    expect(runtime.start).toHaveBeenCalledTimes(2); // never a third boot
+    expect(runtime.start).toHaveBeenCalledTimes(3); // never a fourth boot
     const logs = await readLogs({ gameId: 'hb1' });
-    expect(logs.some((entry) => entry.level === 'warn')).toBe(true);
+    expect(logs.filter((entry) => entry.level === 'warn')).toHaveLength(2);
     expect(logs.find((entry) => entry.level === 'error')?.message).toBe('Play: The game stopped working');
   });
 
@@ -225,9 +230,9 @@ describe('PlayScreen — an early emulator crash is answered with one relaunch',
     expect(runtime.start).toHaveBeenCalledTimes(1);
   });
 
-  it('the one relaunch is spent by whichever failure came first, so a wedge then a crash is Trouble', async () => {
-    // ADR 0028's black session and ADR 0030's trap share one budget: the child gets one
-    // automatic second chance per tap, not two boots stacked in front of them.
+  it('one counter for both: a wedge then a crash relaunches once more, and a third failure is Trouble', async () => {
+    // ADR 0028's black session and ADR 0030's trap share one counter (ADR 0038): a trap may
+    // use the second relaunch, so a tap never puts more than three boots in front of the child.
     const runtime = useRuntime();
     renderPlay('hb1');
     await playing(runtime);
@@ -236,8 +241,28 @@ describe('PlayScreen — an early emulator crash is answered with one relaunch',
     await runtime.trouble(wedged);
     await waitFor(() => expect(runtime.start).toHaveBeenCalledTimes(2));
     expect((await readLogs({ gameId: 'hb1' })).some((entry) => entry.message.includes('came up black'))).toBe(true);
+    await runtime.resolve(1);
+    await screen.findByTestId('play-home');
 
     await runtime.trouble(crashError({ msSinceStart: 10_000, guestTookInput: false }), 1);
+    await waitFor(() => expect(runtime.start).toHaveBeenCalledTimes(3));
+    await runtime.resolve(2);
+    await screen.findByTestId('play-home');
+    await runtime.trouble(crashError({ msSinceStart: 9_000, guestTookInput: false }), 2);
+    expect(await screen.findByTestId('trouble-screen')).toBeTruthy();
+    expect(runtime.start).toHaveBeenCalledTimes(3);
+  });
+
+  it('a black stage after a crash relaunch is Trouble: only the first relaunch may be for a black stage', async () => {
+    const runtime = useRuntime();
+    renderPlay('hb1');
+    await playing(runtime);
+
+    await runtime.trouble(crashError({ msSinceStart: 8_000, guestTookInput: false }));
+    await waitFor(() => expect(runtime.start).toHaveBeenCalledTimes(2));
+    await runtime.resolve(1);
+    await screen.findByTestId('play-home');
+    await runtime.trouble(Object.assign(new Error('black'), { pictureNeverReachedScreen: true }), 1);
     expect(await screen.findByTestId('trouble-screen')).toBeTruthy();
     expect(runtime.start).toHaveBeenCalledTimes(2);
   });

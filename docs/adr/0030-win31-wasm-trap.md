@@ -1,7 +1,8 @@
 # 0030. The Windows 3.1 wasm trap: measured rate, what it is not, and the one cheap mitigation
 
 Status: Accepted for the mitigation (measured 2026-12-10; both proposals implemented 2026-12-11 — see
-"Implemented". The trap itself is not fixed: the vendored emulator is unchanged and a boot still traps)
+"Implemented". The trap itself is not fixed: the vendored emulator is unchanged and a boot still traps;
+the one-relaunch budget is amended by 0038: an early trap now gets up to two)
 Date: 2026-12-10
 Refines: `0028` (which recovers a wedged black session but not a trapped one), documents the crash `0023`/`0025` only mentioned in passing
 

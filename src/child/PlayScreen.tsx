@@ -240,6 +240,9 @@ function leaveToShelf(navigate: (to: string) => void): void {
   window.location.replace('/');
 }
 
+/** How many automatic relaunches one tap may spend on early emulator traps (docs/adr/0038). */
+export const EARLY_TRAP_RELAUNCHES = 2;
+
 export default function PlayScreen({ idleMenuMs = IDLE_MENU_MS }: PlayScreenProps = {}) {
   const params = useParams<{ gameId: string }>();
   const gameId = params.gameId ?? '';
@@ -308,20 +311,20 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   const releaseLockRef = useRef<(() => void) | null>(null);
   const launchedRef = useRef(false);
   /**
-   * One app-owned relaunch per game the child asked for, spent on a session whose
-   * emulator came up and whose canvas stayed black (docs/adr/0028). A black stage is
-   * not a thing a seven-year-old can act on, and a second session in a clean host
-   * paints (measured: 4 of 4 after the first stayed black), so the app retries the
-   * start it already knows how to do — once — and only then admits it needs a grown-up.
+   * The app-owned relaunches spent on the game the child asked for (reset by each fresh ask).
    *
-   * ADR 0030's early wasm trap spends **this same** budget rather than carrying a second
-   * one, and the reason is the child's waiting time, not our bookkeeping: both failures
-   * say the same sentence ("the app will start that again, once") and two budgets let a
-   * title that wedges and then traps make them watch three boots with no game in any of
-   * them. The two classes are also independent, so sharing costs a child who is unlucky
-   * in both roughly the product of their rates (a wedge is the rare one today).
+   * A session whose emulator came up and whose canvas stayed black (docs/adr/0028) gets one:
+   * a black stage is not a thing a seven-year-old can act on, and a second session in a
+   * clean host paints (measured: 4 of 4 after the first stayed black).
+   *
+   * An early wasm trap (docs/adr/0030) gets up to {@link EARLY_TRAP_RELAUNCHES}, from the same
+   * counter (docs/adr/0038): the DOSBox-X build's `null function` trap lands in about half the
+   * launches of Math Blaster 6-9, each launch on its own (docs/research/mb69-trap-core.md:
+   * 5 of 10 and 6 of 10), so one relaunch still left about one tap in four on Trouble, and
+   * the trap lands 6-35 s in, before the child has a key or a tap in it. A black stage after
+   * any relaunch is still Trouble, so no child watches more than three boots for one tap.
    */
-  const wedgedRelaunchRef = useRef(false);
+  const relaunchesRef = useRef(0);
   /**
    * True once the *game* ended by itself — the guest quit, the emulator session came
    * down (docs/adr/0029-game-ended.md). The child then gets the same done card the
@@ -593,8 +596,9 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
             //     had a key or a tap into it: `EmulatorCrashError` with `earlyRelaunch`
             //     (docs/adr/0030 — 5 traps in 26 launches of one Win 3.1 title, all ~10 s in,
             //     the session's persistence archive byte-identical across them).
-            // The budget is one per game the child asked for, shared by the two (see
-            // `wedgedRelaunchRef`), and the crash half additionally asks that nothing has been
+            // The budget is per game the child asked for, one counter for the two (see
+            // `relaunchesRef`: a black stage only as the first, an early trap up to twice), and
+            // the crash half additionally asks that nothing has been
             // saved in this session: `save()` is the app's own signal that it took a state the
             // child cared about, and a relaunch would then be a rewind nobody asked for.
             // Only relaunch the session the child is actually looking at. These errors
@@ -610,7 +614,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
                 : null;
             if (
               relaunch !== null
-              && !wedgedRelaunchRef.current
+              && relaunchesRef.current < (relaunch === 'crash' ? EARLY_TRAP_RELAUNCHES : 1)
               && !goingHomeRef.current
               && mountedRef.current
               // A scripted launch (ADR 0025) keeps the loading screen up while the app
@@ -619,7 +623,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
               // one a Trouble screen, and the next launch played).
               && (phaseRef.current === 'playing' || (phaseRef.current === 'loading' && coverRef.current !== null))
             ) {
-              wedgedRelaunchRef.current = true;
+              relaunchesRef.current += 1;
               void (async (): Promise<void> => {
                 await logEvent('warn', relaunch === 'crash'
                   ? 'Play: the emulator crashed while starting, so the app started it again'
@@ -763,7 +767,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
     const container = containerRef.current;
     if (container === null) return;
     launchedRef.current = true;
-    wedgedRelaunchRef.current = false; // a fresh ask from the child gets its own single retry
+    relaunchesRef.current = 0; // a fresh ask from the child gets its own retries
     savedThisSessionRef.current = false; // a new session has not been asked to save anything
     endedRef.current = false; // and a fresh game has not ended yet (docs/adr/0029)
     void launch(container, gameRef.current, restoreRef.current);
@@ -833,7 +837,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   const playAgain = useCallback((): void => {
     if (goingHomeRef.current) return; // Home wins the race with the green button
     endedRef.current = false;
-    wedgedRelaunchRef.current = false; // a fresh ask gets its own single retry
+    relaunchesRef.current = 0; // a fresh ask gets its own retries
     savedThisSessionRef.current = false; // and this one has not been asked to save either
     void (async (): Promise<void> => {
       await stopAndRelease();
@@ -1193,7 +1197,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
 
   const goReady = (restore: SaveRecord | undefined) => {
     restoreRef.current = restore;
-    wedgedRelaunchRef.current = false; // "Keep going"/"Start over" is a fresh ask
+    relaunchesRef.current = 0; // "Keep going"/"Start over" is a fresh ask
     savedThisSessionRef.current = false; // and the child's choice starts a session that has saved nothing
     goPhase('loading');
     setLaunchNonce((n) => n + 1);
