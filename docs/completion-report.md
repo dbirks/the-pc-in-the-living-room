@@ -1,7 +1,38 @@
 # Completion report: Living Room PC (formerly Retro Learning)
 
-Latest round first (round 4, 2026-12-19/20, on `main`, deployed). The sections after it are the 2026-12-08 report, kept as written. No media is committed.
+Latest round first (round 5, 2026-12-19, on `main`, deployed). The sections after it are the 2026-12-08 report, kept as written. No media is committed.
 Originally dated 2026-12-08. Written to the format in `docs/retro-learning/05-coding-agent-runbook.md`.
+
+## Round 5, 2026-12-19/20: Windows 95 sound fixed — DK past its name prompt, Puzzle Bobble 2X with sound; fewer Trouble screens for a trapping emulator
+
+Everything below is on `main`. Deploys: `d2e80247` (the IRQ fix), `bcfb55c2` (Puzzle Bobble 2X) and `e5f58ff3` (ADR 0038's relaunches); the live bundle `index-uQV87zBK.js` matched the last build.
+
+### Windows 95 sound
+
+- **DK My Amazing Human Body: past the name prompt.** The prompt now closes after OK. The cause was an IRQ mismatch. The app-prepared Windows 95 drive kept the base image's legacy Sound Blaster 16 (`Enum\Root\*PNPB003`) active on IRQ 7, while the emulator raised the card on IRQ 5. A wave buffer never finished, so the prompt kept its hourglass. Found by bisecting in the app: spike C passed; app C hung even after a restart, from Run, and with QuickTime's INI fixed; app C with the spike registry passed; a registry diff pointed at the IRQ; app C with `irq=7` passed. Fix `9bf46e0` (`src/runtime/win95-sound.ts`), applied at install and at play, so older installs get it too. ADR 0037 is in `b8f47fd`. Re-verified on a fresh install (460 s, no retry): the prompt closes, "Take me apart" opens, and "Beat the bomb" starts (`docs/screenshots/dk-win95/app-08..13`). DK stays C4, "Worth a try": nothing is saved between sessions. Audible sound was not verified; the harness is headless.
+- **Puzzle Bobble 2X: C3 to C4.** The same IRQ mismatch was its DirectSound hang. Sound effects are now on (`ac1d899`). Fresh install 751 s, no retry. It played past the Taito logo, the attract demo and Game Select, into stage 1 (score 40) (`docs/screenshots/pb2-win95/sound-on-01..03`). Music stays off: it is CD audio, and the disc is mounted as a hard disk.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm exec vitest run` | 52 files, 760 tests; on a machine at load average ~21 two password-hashing tests timed out in the full run and passed on their own (17 of 17) |
+| `pnpm e2e` (full Playwright suite, one run, on `7b4d0eb`) | 14 passed (4.5 min) |
+| Code review of `9bf46e0`/`ac1d899` (Qwen4) | no bugs; one fragile `$1`-then-digit replacement made explicit in `1418d5c` |
+
+### Math Blaster 6-9's trap
+
+20 launches through the app (`docs/research/mb69-trap-core.md`): the trap is DOSBox-X's own `RuntimeError: null function` in the emulator worker, 6.7–35 s in. It hit 5 of 10 launches with `core=auto` and 6 of 10 with `core=normal`, so the CPU core is not the cause, and it is not limited to the first launch after an install. With one automatic relaunch, 3 of 10 `core=auto` launches still ended on Trouble. The machine was heavily loaded, which may raise the rate. ADR 0038 (`7b4d0eb`): an early trap now gets up to two automatic relaunches per tap (a black stage still only one; at most three boots). A re-measure on the new build is running.
+
+### Not done / honest gaps
+
+- DK is still C4. Nothing is saved between sessions, and audible sound was not verified.
+- Puzzle Bobble 2X has no music. Its music is CD audio, and the disc is mounted as a hard disk.
+- Math Blaster 6-9's trap is not fixed: it is inside the vendored emulator. ADR 0038 makes Trouble rarer; it does not remove the trap.
+
+Workers: Muse drafted ADR 0037; Mistral 5 Nano wrote the research notes and compat entry and ran the Math Blaster 6-9 trap experiment; Qwen4 reviewed `9bf46e0` and `ac1d899`; Mistral 5 Nano also re-measures Math Blaster 6-9 after ADR 0038. The orchestrator reviewed and corrected each.
 
 ## Round 4, 2026-12-19/20: Windows 95 in the browser, and a playability sweep
 
