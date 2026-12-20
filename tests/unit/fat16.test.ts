@@ -143,6 +143,112 @@ function overlayed(base: ByteSource, ...overlays: { offset: number; bytes: Uint8
   };
 }
 
+/** A directory record for the small, deliberately two-tree ISO fixture below. */
+function testIsoRecord(extent: number, size: number, identifier: Uint8Array, dir: boolean): Uint8Array {
+  const length = 33 + identifier.length + ((33 + identifier.length) % 2);
+  const out = new Uint8Array(length);
+  const view = new DataView(out.buffer);
+  out[0] = length;
+  view.setUint32(2, extent, true);
+  view.setUint32(6, extent, false);
+  view.setUint32(10, size, true);
+  view.setUint32(14, size, false);
+  out[25] = dir ? 0x02 : 0;
+  view.setUint16(28, 1, true);
+  view.setUint16(30, 1, false);
+  out[32] = identifier.length;
+  out.set(identifier, 33);
+  return out;
+}
+
+function testIsoDirectory(records: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(2048);
+  let at = 0;
+  for (const record of records) {
+    expect(at + record.length).toBeLessThanOrEqual(out.length);
+    out.set(record, at);
+    at += record.length;
+  }
+  return out;
+}
+
+function testIsoIdentifier(value: string, joliet = false): Uint8Array {
+  if (!joliet) return text(value);
+  const out = new Uint8Array(value.length * 2);
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    out[i * 2] = code >> 8;
+    out[i * 2 + 1] = code & 0xff;
+  }
+  return out;
+}
+
+function testIsoDescriptor(type: number, root?: Uint8Array): Uint8Array {
+  const out = new Uint8Array(2048);
+  out[0] = type;
+  out.set(text('CD001'), 1);
+  out[6] = 1;
+  out.set(text('JOLIETTEST'.padEnd(32, ' ')), 40);
+  if (root !== undefined) out.set(root, 156);
+  return out;
+}
+
+/**
+ * A minimal ISO with separate primary and Joliet directory extents, but shared
+ * file-data extents (the layout real Joliet discs use). Sector 17 is a
+ * non-Joliet SVD, so detection must scan past it to the Joliet SVD at 18.
+ */
+function makeJolietIso(): { iso: Uint8Array; contents: Record<string, Uint8Array> } {
+  const contents = {
+    'AFTERDAR.EXE': text('after dark game bytes'),
+    'LONGDIR/LONGFILE.TXT': text('long file bytes'),
+    'SAME.TXT': text('same bytes'),
+  };
+  const primaryRoot = testIsoDirectory([
+    testIsoRecord(20, 2048, new Uint8Array([0]), true),
+    testIsoRecord(20, 2048, new Uint8Array([1]), true),
+    testIsoRecord(21, 2048, testIsoIdentifier('LONGDIR'), true),
+    testIsoRecord(24, contents['AFTERDAR.EXE'].length, testIsoIdentifier('AFTERDAR.EXE;1'), false),
+    testIsoRecord(26, contents['SAME.TXT'].length, testIsoIdentifier('SAME.TXT;1'), false),
+  ]);
+  const primaryDirectory = testIsoDirectory([
+    testIsoRecord(21, 2048, new Uint8Array([0]), true),
+    testIsoRecord(20, 2048, new Uint8Array([1]), true),
+    testIsoRecord(25, contents['LONGDIR/LONGFILE.TXT'].length, testIsoIdentifier('LONGFILE.TXT;1'), false),
+  ]);
+  const jolietRoot = testIsoDirectory([
+    testIsoRecord(22, 2048, new Uint8Array([0]), true),
+    testIsoRecord(22, 2048, new Uint8Array([1]), true),
+    testIsoRecord(23, 2048, testIsoIdentifier('A Very Long Directory Name', true), true),
+    testIsoRecord(24, contents['AFTERDAR.EXE'].length, testIsoIdentifier('After Dark Games.exe;1', true), false),
+    testIsoRecord(26, contents['SAME.TXT'].length, testIsoIdentifier('same.txt;1', true), false),
+  ]);
+  const jolietDirectory = testIsoDirectory([
+    testIsoRecord(23, 2048, new Uint8Array([0]), true),
+    testIsoRecord(22, 2048, new Uint8Array([1]), true),
+    testIsoRecord(25, contents['LONGDIR/LONGFILE.TXT'].length, testIsoIdentifier('A File With A Very Long Name.txt;1', true), false),
+  ]);
+
+  const pvd = testIsoDescriptor(1, testIsoRecord(20, 2048, new Uint8Array([0]), true));
+  const otherSvd = testIsoDescriptor(2);
+  otherSvd.set([0x25, 0x2f, 0x46], 88); // %/F is not one of the Joliet escapes
+  const jolietSvd = testIsoDescriptor(2, testIsoRecord(22, 2048, new Uint8Array([0]), true));
+  jolietSvd.set([0x25, 0x2f, 0x45], 88); // %/E
+  const iso = new Uint8Array(27 * 2048);
+  iso.set(pvd, 16 * 2048);
+  iso.set(otherSvd, 17 * 2048);
+  iso.set(jolietSvd, 18 * 2048);
+  iso.set(testIsoDescriptor(255), 19 * 2048);
+  iso.set(primaryRoot, 20 * 2048);
+  iso.set(primaryDirectory, 21 * 2048);
+  iso.set(jolietRoot, 22 * 2048);
+  iso.set(jolietDirectory, 23 * 2048);
+  iso.set(contents['AFTERDAR.EXE'], 24 * 2048);
+  iso.set(contents['LONGDIR/LONGFILE.TXT'], 25 * 2048);
+  iso.set(contents['SAME.TXT'], 26 * 2048);
+  return { iso, contents };
+}
+
 interface Fixture {
   iso: Uint8Array;
   image: Uint8Array;
@@ -628,5 +734,154 @@ describe('planFat16Disk', () => {
     const first = await fingerprint(fat16DiskChunks(fixture.input));
     const second = await fingerprint(fat16DiskChunks(fixture.input));
     expect(second).toBe(first);
+  });
+
+  it('includes VFAT records when planning directory clusters', () => {
+    const entries: Fat16DiskInput['entries'] = [{ path: 'DIR', size: 0, extents: [], dir: true }];
+    for (let i = 0; i < 1100; i += 1) {
+      entries.push({ path: `DIR/F${i}.TXT`, size: 0, extents: [], dir: false, longName: `A long file name ${i}` });
+    }
+    const plain = entries.map((entry) => ({ path: entry.path, size: entry.size, extents: entry.extents, dir: entry.dir }));
+    const open: Fat16DiskInput['open'] = async function* () {
+      yield new Uint8Array(0);
+    };
+    const withLongNames = planFat16Disk({ label: 'MANY', entries, open, margin: 10_000 });
+    const withoutLongNames = planFat16Disk({ label: 'MANY', entries: plain, open, margin: 10_000 });
+    expect(withLongNames.cylinders).toBeGreaterThan(withoutLongNames.cylinders);
+  });
+
+  it('keeps 8.3 names only in the root when long names would overflow its 512 slots', async () => {
+    // 300 root files with 2 LFN records each need 900 slots: the build must still succeed.
+    const entries: Fat16DiskInput['entries'] = [];
+    for (let i = 0; i < 300; i += 1) {
+      entries.push({ path: `F${i}.TXT`, size: 0, extents: [], dir: false, longName: `A root file name ${i}` });
+    }
+    const open: Fat16DiskInput['open'] = async function* () {
+      yield new Uint8Array(0);
+    };
+    const image = await collect(fat16DiskChunks({ label: 'ROOTFULL', entries, open }));
+    const names = (await fat16ReadDir(bytesSource(image), '')).map((entry) => entry.name);
+    expect(names).toHaveLength(300);
+    expect(names).toContain('F0.TXT');
+    expect(names.some((name) => name.startsWith('A root file name'))).toBe(false);
+  });
+
+  it('leaves the no-Joliet image byte-identical when optional names are stripped', async () => {
+    const withDiscardedNames: Fat16DiskInput = {
+      ...fixture.input,
+      entries: fixture.input.entries.map((entry) => ({ ...entry, longName: 'Discard this name' })),
+    };
+    const stripped: Fat16DiskInput = {
+      ...withDiscardedNames,
+      entries: withDiscardedNames.entries.map((entry) => {
+        const copy = { ...entry };
+        delete copy.longName;
+        return copy;
+      }),
+    };
+    expect(await fingerprint(fat16DiskChunks(stripped))).toBe(await fingerprint(fat16DiskChunks(fixture.input)));
+  });
+});
+
+interface JolietFixture extends Fixture {
+  contents: Record<string, Uint8Array>;
+}
+
+let jolietFixture: JolietFixture;
+
+describe('Joliet long names on the writer', () => {
+  beforeAll(async () => {
+    const { iso, contents } = makeJolietIso();
+    const source = bytesSource(iso);
+    const disc = await listIso(source);
+    const input: Fat16DiskInput = {
+      label: 'JOLIET',
+      entries: disc.entries,
+      open: (entry) => openIsoFile(source, entry),
+    };
+    jolietFixture = { iso, contents, disc, input, image: await collect(fat16DiskChunks(input)) };
+  }, 180_000);
+
+  it('adds only the differing Joliet last-component names to the primary entries', () => {
+    const byPath = new Map(jolietFixture.disc.entries.map((entry) => [entry.path, entry]));
+    expect([...byPath.keys()].sort()).toEqual(['AFTERDAR.EXE', 'LONGDIR', 'LONGDIR/LONGFILE.TXT', 'SAME.TXT'].sort());
+    expect(byPath.get('AFTERDAR.EXE')).toMatchObject({ path: 'AFTERDAR.EXE', longName: 'After Dark Games.exe' });
+    expect(byPath.get('LONGDIR')).toMatchObject({ dir: true, longName: 'A Very Long Directory Name' });
+    expect(byPath.get('LONGDIR/LONGFILE.TXT')).toMatchObject({ longName: 'A File With A Very Long Name.txt' });
+    expect(byPath.get('SAME.TXT')?.longName).toBeUndefined(); // same ignoring case: no LFN needed
+  });
+
+  it('writes LFN records and reads files by either their long or 8.3 name', async () => {
+    const source = bytesSource(jolietFixture.image);
+    const root = await fat16ReadDir(source, '');
+    expect(root.map((entry) => entry.name).sort()).toEqual([
+      'A Very Long Directory Name',
+      'After Dark Games.exe',
+      'SAME.TXT',
+    ].sort());
+    expect(root.find((entry) => entry.shortName === 'AFTERDAR.EXE')).toMatchObject({
+      name: 'After Dark Games.exe',
+      shortName: 'AFTERDAR.EXE',
+      dir: false,
+    });
+    expect(root.find((entry) => entry.shortName === 'LONGDIR')).toMatchObject({
+      name: 'A Very Long Directory Name',
+      shortName: 'LONGDIR',
+      dir: true,
+    });
+    expect(root.find((entry) => entry.shortName === 'SAME.TXT')?.name).toBe('SAME.TXT');
+
+    const longDirectory = 'A Very Long Directory Name';
+    const longFile = 'A File With A Very Long Name.txt';
+    for (const directory of ['LONGDIR', longDirectory]) {
+      expect(await fat16ReadDir(source, directory)).toEqual([{
+        name: longFile,
+        shortName: 'LONGFILE.TXT',
+        size: jolietFixture.contents['LONGDIR/LONGFILE.TXT'].length,
+        dir: false,
+      }]);
+    }
+    for (const path of ['AFTERDAR.EXE', 'After Dark Games.exe']) {
+      const got = await fat16ReadFile(source, path);
+      expect(got).not.toBeNull();
+      expect(equalBytes(got ?? new Uint8Array(), jolietFixture.contents['AFTERDAR.EXE'])).toBe(true);
+    }
+    for (const path of ['LONGDIR/LONGFILE.TXT', `${longDirectory}/${longFile}`]) {
+      const got = await fat16ReadFile(source, path);
+      expect(got).not.toBeNull();
+      expect(equalBytes(got ?? new Uint8Array(), jolietFixture.contents['LONGDIR/LONGFILE.TXT'])).toBe(true);
+    }
+  });
+
+  it('writes the standard sequence, attribute, checksum, UCS-2LE and padding bytes', async () => {
+    const source = bytesSource(jolietFixture.image);
+    const volume = await fat16Volume(source);
+    const root = jolietFixture.image.subarray(volume.rootDirOffset, volume.rootDirOffset + ROOT_BYTES);
+    const short = shortNameBytes('AFTERDAR.EXE');
+    let slot = -1;
+    for (let at = 32; at + 32 <= root.length; at += 32) {
+      if (equalBytes(root.subarray(at, at + 11), short)) {
+        slot = at;
+        break;
+      }
+    }
+    expect(slot).toBeGreaterThanOrEqual(64); // two LFN records precede this short entry
+    const highest = root.subarray(slot - 64, slot - 32);
+    const first = root.subarray(slot - 32, slot);
+    expect(highest[0]).toBe(0x42); // sequence 2, with 0x40 on the physical first record
+    expect(first[0]).toBe(0x01);
+    expect(highest[11]).toBe(0x0f);
+    expect(first[11]).toBe(0x0f);
+    expect(highest[12]).toBe(0);
+    expect(first[12]).toBe(0);
+    const checksum = Array.from(short).reduce(
+      (sum, byte) => ((((sum & 1) << 7) | (sum >>> 1)) + byte) & 0xff,
+      0,
+    );
+    expect(highest[13]).toBe(checksum);
+    expect(first[13]).toBe(checksum);
+    const expected = longNameEntries('After Dark Games.exe', 'AFTERDAR.EXE');
+    expect(equalBytes(highest, expected.subarray(0, 32))).toBe(true);
+    expect(equalBytes(first, expected.subarray(32, 64))).toBe(true);
   });
 });

@@ -30,11 +30,12 @@
  * Python, including its `want * spc` term: an image that is too small fails at
  * boot, one that is too big only wastes a little OPFS.
  *
- * Directory entries are plain 8.3 exactly as mkfat.py's `fat_name()` makes them,
- * so no VFAT long-name entries are written — every name on these discs already
- * fits. All timestamps are the fixed 1997-09-12 00:00:00 so rebuilds are byte
- * identical. mkfat.py also gives the *root* directory a cluster allocation even
- * though its records live in the fixed region, and points every top-level `..`
+ * Directory entries keep the primary 8.3 name exactly as mkfat.py's `fat_name()`
+ * makes it. When `listIso` found a differing Joliet name, standard VFAT LFN
+ * records are written before that short entry; a disc without Joliet retains
+ * the old bytes. All timestamps are the fixed 1997-09-12 00:00:00 so rebuilds
+ * are byte identical. mkfat.py also gives the *root* directory a cluster
+ * allocation even though its records live in the fixed region, and points every top-level `..`
  * at it; that quirk is ported too, because it moves every other cluster number.
  *
  * The reader (`fat16ReadDir` / `fat16ReadFile`) is deliberately more tolerant
@@ -108,6 +109,15 @@ const CHUNK = 1024 * 1024;
 function decodeName(bytes: Uint8Array): string {
   let out = '';
   for (const byte of bytes) out += byte < 0x80 ? String.fromCharCode(byte) : '\uFFFD';
+  return out;
+}
+
+/** Joliet identifiers are big-endian UCS-2, unlike the FAT reader's UTF-16LE. */
+function decodeJolietName(bytes: Uint8Array): string {
+  let out = '';
+  for (let at = 0; at + 1 < bytes.length; at += 2) {
+    out += String.fromCharCode((bytes[at] << 8) | bytes[at + 1]);
+  }
   return out;
 }
 
@@ -186,6 +196,11 @@ export interface IsoEntry {
   /** The disc's extents in order; multi-extent files are joined by `openIsoFile`. */
   extents: { lba: number; size: number }[];
   dir: boolean;
+  /**
+   * Joliet last-component name, original case and `;1` stripped; only when it
+   * differs from the 8.3 name.
+   */
+  longName?: string;
 }
 
 /** A whole disc. */
@@ -208,7 +223,7 @@ interface RawRecord {
  * ones; a reader that takes the first record of such a group sees either a
  * 0-byte file or a truncated one.
  */
-async function directoryRecords(source: ByteSource, lba: number, size: number): Promise<ResolvedEntry[]> {
+async function directoryRecords(source: ByteSource, lba: number, size: number, joliet = false): Promise<ResolvedEntry[]> {
   if (size > (4 << 20)) throw new Error(`implausible directory size ${size} at LBA ${lba}`);
   const buf = await readExact(source, lba * SECT, size);
   const raw: RawRecord[] = [];
@@ -222,11 +237,18 @@ async function directoryRecords(source: ByteSource, lba: number, size: number): 
     if (at + length > buf.length) break;
     const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
     const nameLength = buf[at + 32];
+    const identifier = buf.subarray(at + 33, at + 33 + nameLength);
+    // The one-byte . and .. identifiers are not UCS-2 strings. For a Joliet
+    // file identifier, only a final ;1 version is removed; other semicolons
+    // remain part of the long name.
+    const name = joliet
+      ? (nameLength === 1 && identifier[0] < 2 ? decodeName(identifier) : decodeJolietName(identifier)).replace(/;1$/, '')
+      : decodeName(identifier).split(';')[0];
     raw.push({
       lba: view.getUint32(at + 2, true),
       size: view.getUint32(at + 10, true),
       flags: buf[at + 25],
-      name: decodeName(buf.subarray(at + 33, at + 33 + nameLength)).split(';')[0],
+      name,
     });
     at += length;
   }
@@ -286,10 +308,173 @@ interface ResolvedEntry {
   extents: { lba: number; size: number }[];
 }
 
+interface IsoDirectoryNode {
+  children: IsoDirectoryChild[];
+}
+
+interface IsoDirectoryChild {
+  record: ResolvedEntry;
+  /** Set for the primary tree; the Joliet tree only supplies names. */
+  entry: IsoEntry | null;
+  directory: IsoDirectoryNode | null;
+}
+
+/** Read either directory tree, retaining the parent/child relationships. */
+async function readIsoTree(
+  source: ByteSource,
+  rootLba: number,
+  rootSize: number,
+  joliet: boolean,
+): Promise<{ root: IsoDirectoryNode; entries: IsoEntry[] }> {
+  const entries: IsoEntry[] = [];
+  const walk = async (lba: number, size: number, prefix: string[]): Promise<IsoDirectoryNode> => {
+    const node: IsoDirectoryNode = { children: [] };
+    for (const record of await directoryRecords(source, lba, size, joliet)) {
+      const path = [...prefix, record.name];
+      let entry: IsoEntry | null = null;
+      if (!joliet) {
+        entry = record.dir
+          ? { path: path.join('/'), size: 0, extents: [{ lba: record.lba, size: record.size }], dir: true }
+          : { path: path.join('/'), size: record.size, extents: record.extents, dir: false };
+        entries.push(entry);
+      }
+      const child: IsoDirectoryChild = { record, entry, directory: null };
+      node.children.push(child);
+      if (record.dir) child.directory = await walk(record.lba, record.size, path);
+    }
+    return node;
+  };
+  return { root: await walk(rootLba, rootSize, []), entries };
+}
+
+/** The first extent is the identity shared by the primary and Joliet file trees. */
+function firstExtent(record: ResolvedEntry): number {
+  return record.extents[0]?.lba ?? record.lba;
+}
+
+/**
+ * A directory's contents are a useful second key on real Joliet discs: the SVD
+ * has its own directory extents, while both trees point at the same file data.
+ * The extent/parent match above remains the first choice; this signature is only
+ * used to pair directories within the same already-matched parent.
+ */
+function directorySignatures(root: IsoDirectoryNode): WeakMap<IsoDirectoryNode, string> {
+  const signatures = new WeakMap<IsoDirectoryNode, string>();
+  const visiting = new Set<IsoDirectoryNode>();
+  const visit = (node: IsoDirectoryNode): string => {
+    const cached = signatures.get(node);
+    if (cached !== undefined) return cached;
+    if (visiting.has(node)) return 'cycle';
+    visiting.add(node);
+    const files = node.children
+      .filter((child) => !child.record.dir)
+      .map((child) => firstExtent(child.record))
+      .sort((a, b) => a - b);
+    const dirs = node.children
+      .filter((child) => child.record.dir)
+      .map((child) => child.directory === null ? 'missing' : visit(child.directory))
+      .sort();
+    visiting.delete(node);
+    const signature = JSON.stringify([files, dirs]);
+    signatures.set(node, signature);
+    return signature;
+  };
+  visit(root);
+  return signatures;
+}
+
+/** Carry Joliet's last-component names onto the primary entries. */
+function correlateJoliet(jolietRoot: IsoDirectoryNode, primaryRoot: IsoDirectoryNode): void {
+  const jolietSignatures = directorySignatures(jolietRoot);
+  const primarySignatures = directorySignatures(primaryRoot);
+  const correlate = (joliet: IsoDirectoryNode, primary: IsoDirectoryNode): void => {
+    const used = new Set<IsoDirectoryChild>();
+    const matches = new Map<IsoDirectoryChild, IsoDirectoryChild>();
+    const extentKey = (child: IsoDirectoryChild): string => `${child.record.dir ? 'd' : 'f'}:${firstExtent(child.record)}`;
+    const primaryByExtent = new Map<string, IsoDirectoryChild[]>();
+    const jolietByExtent = new Map<string, IsoDirectoryChild[]>();
+    const index = (map: Map<string, IsoDirectoryChild[]>, child: IsoDirectoryChild): void => {
+      const key = extentKey(child);
+      const list = map.get(key) ?? [];
+      list.push(child);
+      map.set(key, list);
+    };
+    for (const child of primary.children) index(primaryByExtent, child);
+    for (const child of joliet.children) index(jolietByExtent, child);
+
+    // First use the contract's shared extent identity, within this parent only.
+    // Zero-byte files can share an extent number; an ambiguous key is left
+    // unmatched rather than assigning one file's Joliet name to another.
+    for (const jChild of joliet.children) {
+      const key = extentKey(jChild);
+      const pCandidates = primaryByExtent.get(key) ?? [];
+      const jCandidates = jolietByExtent.get(key) ?? [];
+      if (pCandidates.length === 1 && jCandidates.length === 1) {
+        const match = pCandidates[0]!;
+        matches.set(jChild, match);
+        used.add(match);
+      }
+    }
+
+    // A normal Joliet directory has a different extent from its primary twin.
+    // Pair those only when their extent-based contents identify one candidate.
+    for (const jChild of joliet.children) {
+      const jDirectory = jChild.directory;
+      if (matches.has(jChild) || !jChild.record.dir || jDirectory === null) continue;
+      const candidates = primary.children.filter((pChild) =>
+        !used.has(pChild)
+        && pChild.record.dir
+        && pChild.directory !== null
+        && jolietSignatures.get(jDirectory) === primarySignatures.get(pChild.directory));
+      // Empty directories can have identical signatures. If more than one
+      // candidate remains, leave the name unset rather than guess by order.
+      if (candidates.length === 1) {
+        const match = candidates[0]!;
+        matches.set(jChild, match);
+        used.add(match);
+      }
+    }
+
+    for (const jChild of joliet.children) {
+      const pChild = matches.get(jChild);
+      if (pChild?.entry == null) continue;
+      const longName = jChild.record.name;
+      const shortName = tail(pChild.entry.path);
+      if (longName !== '' && longName.toUpperCase() !== shortName.toUpperCase()) {
+        pChild.entry.longName = longName;
+      }
+      if (jChild.directory !== null && pChild.directory !== null) correlate(jChild.directory, pChild.directory);
+    }
+  };
+  correlate(jolietRoot, primaryRoot);
+}
+
+interface JolietRoot {
+  lba: number;
+  size: number;
+}
+
+/** Find a Joliet SVD in the descriptor set, without assuming it is sector 17. */
+async function findJolietRoot(source: ByteSource): Promise<JolietRoot | null> {
+  for (let sector = 16; (sector + 1) * SECT <= source.size; sector += 1) {
+    const descriptor = await readExact(source, sector * SECT, SECT);
+    if (decodeName(descriptor.subarray(1, 6)) !== 'CD001') return null;
+    if (descriptor[0] === 255) return null;
+    const jolietEscape = descriptor[88] === 0x25 && descriptor[89] === 0x2f
+      && (descriptor[90] === 0x40 || descriptor[90] === 0x43 || descriptor[90] === 0x45);
+    if (descriptor[0] === 2 && jolietEscape) {
+      const view = new DataView(descriptor.buffer, descriptor.byteOffset, descriptor.byteLength);
+      return { lba: view.getUint32(158, true), size: view.getUint32(166, true) };
+    }
+  }
+  return null;
+}
+
 /**
  * Walk a whole ISO 9660 image: PVD at sector 16, 2048-byte sectors, files joined
  * across their extents. Directories are listed too, with `dir: true`, so the
- * caller can rebuild the tree as well as the contents.
+ * caller can rebuild the tree as well as the contents. A Joliet SVD supplies
+ * optional original-case long names without changing the primary paths.
  */
 export async function listIso(source: ByteSource): Promise<IsoImage> {
   if (source.size < 17 * SECT) throw new Error(`not an ISO 9660 image: ${source.size} bytes`);
@@ -301,21 +486,13 @@ export async function listIso(source: ByteSource): Promise<IsoImage> {
   const volumeId = decodeName(pvd.subarray(40, 72)).trim();
   const rootLba = view.getUint32(158, true); // the both-byte root record at PVD 156
   const rootSize = view.getUint32(166, true);
-  const entries: IsoEntry[] = [];
-
-  const walk = async (lba: number, size: number, prefix: string[]): Promise<void> => {
-    for (const record of await directoryRecords(source, lba, size)) {
-      const path = [...prefix, record.name];
-      if (record.dir) {
-        entries.push({ path: path.join('/'), size: 0, extents: [{ lba: record.lba, size: record.size }], dir: true });
-        await walk(record.lba, record.size, path);
-      } else {
-        entries.push({ path: path.join('/'), size: record.size, extents: record.extents, dir: false });
-      }
-    }
-  };
-  await walk(rootLba, rootSize, []);
-  return { volumeId, entries };
+  const joliet = await findJolietRoot(source);
+  const primary = await readIsoTree(source, rootLba, rootSize, false);
+  if (joliet !== null) {
+    const supplementary = await readIsoTree(source, joliet.lba, joliet.size, true);
+    correlateJoliet(supplementary.root, primary.root);
+  }
+  return { volumeId, entries: primary.entries };
 }
 
 /**
@@ -413,6 +590,45 @@ function dirEntry(name: Uint8Array, attr: number, cluster: number, size: number)
   return out;
 }
 
+/** Number of 32-byte VFAT records needed for a UTF-16 code-unit name. */
+function lfnRecordCount(longName: string | undefined): number {
+  if (longName === undefined || longName.length === 0) return 0;
+  return Math.ceil(longName.length / 13);
+}
+
+/**
+ * Standard VFAT LFN records, physically highest sequence first. Sequence 1
+ * owns the first 13 UTF-16 code units and sits immediately before the 8.3
+ * record; the highest sequence carries 0x40. The name is NUL terminated and
+ * then 0xFFFF padded whenever the final record has room.
+ */
+function lfnEntries(longName: string, shortName: Uint8Array): Uint8Array[] {
+  if (longName.length > 255) throw new Error(`VFAT long name is too long: ${longName}`);
+  const count = lfnRecordCount(longName);
+  if (count === 0) return [];
+  const checksum = shortNameChecksum(shortName);
+  const records: Uint8Array[] = [];
+  for (let physical = 0; physical < count; physical += 1) {
+    const sequence = count - physical;
+    const out = new Uint8Array(32);
+    out[0] = sequence | (physical === 0 ? 0x40 : 0);
+    out[11] = 0x0f;
+    out[13] = checksum;
+    for (const [at, slots, first] of [[1, 5, 0], [14, 6, 5], [28, 2, 11]] as const) {
+      for (let slot = 0; slot < slots; slot += 1) {
+        const used = (sequence - 1) * 13 + first + slot;
+        const code = used < longName.length
+          ? longName.charCodeAt(used)
+          : used === longName.length ? 0x0000 : 0xffff;
+        out[at + slot * 2] = code & 0xff;
+        out[at + slot * 2 + 1] = code >> 8;
+      }
+    }
+    records.push(out);
+  }
+  return records;
+}
+
 /** The 3-byte CHS triple of a partition table entry, saturated the DOS way. */
 function chs(lba: number): Uint8Array {
   let cylinder = Math.floor(lba / SECTORS_PER_CYLINDER);
@@ -480,6 +696,7 @@ interface DirNode {
   children: (DirNode | FileNode)[];
   cluster: number;
   clusters: number;
+  longName?: string;
 }
 
 /** One subdirectory's records, ready to drop into the data area. */
@@ -491,8 +708,26 @@ interface DirBody {
 
 const isDirNode = (node: DirNode | FileNode): node is DirNode => (node as DirNode).children !== undefined;
 
-/** mkfat.py's `dclust()`: enough room for the children plus `.` and `..`. */
-const dirClusterCount = (children: number): number => Math.max(1, Math.ceil(((2 + children) * 32) / CLUSTER_BYTES));
+function nodeLongName(node: DirNode | FileNode): string | undefined {
+  const longName = isDirNode(node) ? node.longName : node.entry?.longName;
+  if (longName === undefined || longName.toUpperCase() === tail(node.path).toUpperCase()) return undefined;
+  return longName;
+}
+
+/** mkfat.py's `dclust()`, plus every VFAT record belonging to a child. */
+const dirClusterCount = (children: (DirNode | FileNode)[]): number => {
+  const records = children.reduce((sum, child) => sum + 1 + lfnRecordCount(nodeLongName(child)), 2);
+  return Math.max(1, Math.ceil((records * 32) / CLUSTER_BYTES));
+};
+
+/** The short entry and, when present, its LFN records in on-disk order. */
+function childEntries(child: DirNode | FileNode): Uint8Array[] {
+  const name = nameBytes(tail(child.path));
+  const short = isDirNode(child)
+    ? dirEntry(name, 0x10, child.cluster, 0)
+    : dirEntry(name, 0x20, child.cluster, child.size);
+  return [...lfnEntries(nodeLongName(child) ?? '', name), short];
+}
 
 interface Tree {
   dirs: DirNode[];
@@ -505,12 +740,16 @@ function buildTree(input: Fat16DiskInput): Tree {
   const dirsByPath = new Map<string, DirNode>([['', root]]);
   const files = new Map<string, FileNode>();
 
-  const dirAt = (path: string): DirNode => {
+  const dirAt = (path: string, longName?: string): DirNode => {
     const existing = dirsByPath.get(path);
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) {
+      if (longName !== undefined) existing.longName = longName;
+      return existing;
+    }
     const segments = path.split('/');
     const parent = dirAt(segments.slice(0, -1).join('/'));
     const node: DirNode = { path, children: [], cluster: 0, clusters: 0 };
+    if (longName !== undefined) node.longName = longName;
     dirsByPath.set(path, node);
     parent.children.push(node);
     return node;
@@ -525,7 +764,7 @@ function buildTree(input: Fat16DiskInput): Tree {
 
   // Directories first, so a file's parent always exists when the file arrives.
   for (const entry of input.entries) {
-    if (entry.dir) dirAt(entry.path);
+    if (entry.dir) dirAt(entry.path, entry.longName);
   }
   for (const entry of input.entries) {
     if (!entry.dir) addFile(entry.path, entry.size, entry, null);
@@ -551,7 +790,7 @@ function fatSize(partitionSectors: number): { clusters: number; fatSectors: numb
 
 function clustersNeeded(tree: Tree): number {
   const fileClusters = tree.files.reduce((sum, file) => sum + (file.size === 0 ? 0 : Math.ceil(file.size / CLUSTER_BYTES)), 0);
-  const dirClusters = tree.dirs.reduce((sum, dir) => sum + dirClusterCount(dir.children.length), 0);
+  const dirClusters = tree.dirs.reduce((sum, dir) => sum + dirClusterCount(dir.children), 0);
   return fileClusters + dirClusters;
 }
 
@@ -630,7 +869,7 @@ function buildLayout(input: Fat16DiskInput, plan: Fat16Plan): Layout {
   // then the files in path order: mkfat.py's allocation order, and so the order
   // the data area is written in.
   for (const dir of tree.dirs) {
-    dir.clusters = dirClusterCount(dir.children.length);
+    dir.clusters = dirClusterCount(dir.children);
     dir.cluster = allocate(dir.clusters);
   }
   for (const file of tree.files) file.cluster = file.size === 0 ? 0 : allocate(Math.ceil(file.size / CLUSTER_BYTES));
@@ -638,11 +877,13 @@ function buildLayout(input: Fat16DiskInput, plan: Fat16Plan): Layout {
 
   // The fixed root directory: the volume label, then the root's children by name.
   const rootEntries: Uint8Array[] = [dirEntry(labelBytes, 0x08, 0, 0)];
-  for (const child of [...tree.dirs[0].children].sort((a, b) => comparePaths(a.path, b.path))) {
-    const name = nameBytes(tail(child.path));
-    rootEntries.push(isDirNode(child)
-      ? dirEntry(name, 0x10, child.cluster, 0)
-      : dirEntry(name, 0x20, child.cluster, child.size));
+  const rootChildren = [...tree.dirs[0].children].sort((a, b) => comparePaths(a.path, b.path));
+  for (const child of rootChildren) rootEntries.push(...childEntries(child));
+  // The root is a fixed 512-slot region. If long names would overflow it, the root keeps
+  // 8.3 names only (as before Joliet support) rather than failing the whole install.
+  if (rootEntries.length * 32 > ROOT_DIR_SECTORS * BPS) {
+    rootEntries.length = 1;
+    for (const child of rootChildren) rootEntries.push(childEntries(child).at(-1)!);
   }
   const rootBytes = joined(...rootEntries);
   if (rootBytes.length > ROOT_DIR_SECTORS * BPS) throw new Error('root directory overflow');
@@ -660,10 +901,7 @@ function buildLayout(input: Fat16DiskInput, plan: Fat16Plan): Layout {
       dirEntry(dotName('..'), 0x10, clusterOfDir.get(parentPath) ?? 0, 0),
     ];
     for (const child of [...dir.children].sort((a, b) => comparePaths(a.path, b.path))) {
-      const name = nameBytes(tail(child.path));
-      parts.push(isDirNode(child)
-        ? dirEntry(name, 0x10, child.cluster, 0)
-        : dirEntry(name, 0x20, child.cluster, child.size));
+      parts.push(...childEntries(child));
     }
     const body = joined(...parts);
     const room = dir.clusters * CLUSTER_BYTES;
