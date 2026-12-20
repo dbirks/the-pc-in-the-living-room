@@ -1,3 +1,5 @@
+Resolved 2026-12-19: see Resolution below.
+
 # DK My Amazing Human Body — sound path and possible sound waits (static only)
 
 STATUS: done — static analysis only
@@ -434,3 +436,11 @@ References used for format and constant decoding:
 - DOSBox-X sound configuration: https://github.com/joncampbell123/dosbox-x/blob/master/dosbox-x.reference.conf
 - WININIT `[rename]` syntax and `NUL` deletion: https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/140/570.HTM
 - Installed documentation read from the C: image: `PROGRA~1/DKMULT~1/MYAMAZ~1/README.WRI` (sections 3.3 and 6.1–6.2).
+
+## Resolution (2026-12-19)
+
+The wait was a wave buffer that never finished because of the IRQ mismatch: the active Windows SB16 driver used BootConfig IRQ 7, while the emulated Sound Blaster conf said `irq=5`. With `irq=7`, the app-prepared C: passed; OK closed the prompt, "Take me apart" opened, and "Show me" opened the Brain card.
+
+The **NEXT EXPERIMENTS** list above is superseded. The `nosound` host-mixer test (item 1), `sbtype=none` (item 2), the `dsound.dll` rename/deletion through WININIT.INI (item 3), and the ADPCM codec deletion (item 4) are now moot: they do not address the IRQ mismatch. The WININIT.INI lead was a red herring (the hang survived a restart that applied it), and the tested QTW.INI difference was not the cause.
+
+Sound audibility remains unknown because the headless harness has no speakers. A fresh install with the prepare on IRQ 7 passed too (removed and reinstalled from Add games in 460 s, no retry, stored conf `irq=7`): OK closed the prompt, "Take me apart" opened and "Beat the bomb" started its fuse (`docs/screenshots/dk-win95/app-12-fresh-install-name-ok-closes.png`, `app-13-fresh-install-beat-the-bomb.png`).

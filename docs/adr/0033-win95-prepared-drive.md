@@ -1,6 +1,6 @@
 # 0033. Windows 95 games: a drive prepared once at install, the disc as a second hard disk, nothing kept from play
 
-Status: Accepted
+Status: Accepted, amended in part by 0037 (the Sound Blaster is on IRQ 7, not 5; the rest stands)
 Date: 2026-12-11
 Supersedes: 0032 (its decision "do not take the no-save route up for Win9x CD titles"; 0032's measurements stand)
 

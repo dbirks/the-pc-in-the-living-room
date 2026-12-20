@@ -60,22 +60,27 @@
     },
     {
       "date": "2026-12-19",
-      "what": "Through the app on a fresh profile: install from Add games, play from the kids' shelf; the title starts by itself, 'Click here to start' opens the intro, a click reaches Contents (docs/screenshots/dk-win95/app-*).",
+      "what": "Through the app on a fresh profile: install from Add games, play from the kids' shelf; the title starts by itself, 'Click here to start' opens the intro, a click reaches Contents (docs/screenshots/dk-win95/app-*). IRQ 5 control: OK left the prompt hung (docs/screenshots/dk-win95/app-08-name-ok-hangs-irq5.png); on IRQ 7, OK closed it (docs/screenshots/dk-win95/app-09-name-ok-closes-irq7.png), 'Take me apart' opened (docs/screenshots/dk-win95/app-10-take-me-apart-irq7.png), and 'Show me' opened the Brain card (docs/screenshots/dk-win95/app-11-show-me-brain-irq7.png).",
       "by": "orchestrator"
     },
     {
       "date": "2026-12-20",
       "by": "orchestrator",
       "what": "Pointer fixed: the anchor is now paced like the walk (pointerStepMs 30, src/runtime/win95-pointer.ts), after docs/research/win95-pointer.md measured that this guest drops back-to-back mickey bursts. Through the app's own forwarder: 'Click here to start', the centre to Contents, 'Take me apart' in the right-hand third (cursor on the target, the name prompt opened: docs/screenshots/dk-win95/app-05-take-me-apart-tap-lands.png) and a bottom-right tap (app-07-bottom-right-tap-lands.png). Play applies the current Windows 95 pointer keys over the stored launch config, so DK installed before the fix plays with them too (shown with a stored config of scale 1 / chunk 6 / step 25)."
+    },
+    {
+      "date": "2026-12-19",
+      "what": "Fresh install with the prepare on IRQ 7 (removed, reinstalled from Add games in 460 s with no retry; stored conf irq=7), played from the shelf: the name prompt closed on OK (docs/screenshots/dk-win95/app-12-fresh-install-name-ok-closes.png), 'Take me apart' opened, and 'Beat the bomb' started its two-minute fuse (docs/screenshots/dk-win95/app-13-fresh-install-beat-the-bomb.png).",
+      "by": "orchestrator"
     }
   ],
   "knownIssues": [
-    "The name prompt that 'Take me apart' (and the other activities) open does not let go: after typing a name, OK shows an hourglass for about a minute and the prompt stays; Quit does not close it either (docs/screenshots/dk-win95/app-06-name-dialog-stays.png). The 2026-12-11 spike passed this prompt, so something in the app-prepared drive differs; not diagnosed.",
+    "Audible sound is unverified (the headless harness has no speakers).",
     "Between presses the guest cursor does not follow the finger; it jumps to the tap when the press lands.",
     "Enter does not press OK in the game's name box; a click does.",
     "First launch of a session takes about 75 s (Windows boot) before the title."
   ],
-  "nextStep": "Find why the name prompt never closes in the app-prepared C:. Leads, in order (docs/research/dk-sound.md, docs/research/dk-name-dialog.md): MAHB.EXE spins without a timeout on an ACM conversion's DONE bit (0x494876), and the name action can play an ADPCM sound (WIMB76CN.WAV), so try a prepared C: with the ADPCM codecs or dsound.dll removed through WININIT.INI, and the host mixer muted, each on its own. Then play each of the four Contents activities for C4-with-activities; C5 needs saves, which this runtime does not keep.",
+  "nextStep": "Name-prompt hang resolved by putting the emulated Sound Blaster on IRQ 7, where the base image's Windows drives it (docs/adr/0037-win95-sound-blaster-irq7.md); re-verified on a fresh install. Still to do: check that sound is audible in a real browser, and play 'Build me a body', 'What am I made of?' and 'Me and my day' past their first screen. C5 needs saves, which this runtime does not keep.",
   "references": [
     "docs/adr/0033-win95-prepared-drive.md",
     "https://archive.org/details/DKMMMAHB",

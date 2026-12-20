@@ -1,3 +1,5 @@
+Resolved 2026-12-19: see Resolution below.
+
 # DK My Amazing Human Body — why the name prompt does not close
 
 Static, code/text-only investigation of the prepared Windows 95 C: drives. No emulator was run and no game media was copied into the repository.
@@ -399,3 +401,19 @@ WIN95_BASE_FIX_STEPS). Puzzle Bobble 2X hung in this runtime on a DirectSound st
 until its sound was turned off. A sound or voice line that DK plays after the name is accepted would hang in the
 same way. That is the next thing to test: the name prompt with DirectSound's emulation forced in the registry, or
 with the Sound Blaster removed from the conf.
+
+## Resolution (2026-12-19)
+
+The app bisect isolated the hang to the Sound Blaster IRQ mismatch:
+
+1. Spike C: passed.
+2. App-prepared C: hung (normal launch; after an in-session restart, so WININIT.INI was applied; started from Start ▸ Run; with the spike's QTW.INI).
+3. App C: with the spike's registry hives passed.
+4. The registry diff found the spike's SB16 drivers inactive (`MediaResources ... Active=0`), while the app had `Enum\Root\*PNPB003` (DETECTSB) as the active `MEDIA\0000`, with BootConfig IRQ 7, DMA 1/5 and I/O 220/388; the conf said `irq=5`.
+5. App C: with `irq=7` passed.
+
+**Cause:** the active Windows SB16 driver expected IRQ 7, but the emulated Sound Blaster was on IRQ 5. The wave buffer never finished, leaving the name prompt's hourglass stuck. The WININIT.INI lead was a red herring—the hang survived a restart that applied it—and the QuickTime QTW.INI difference was tested and was not the cause.
+
+After the fix, OK closes the prompt, "Take me apart" opens, and "Show me" opens the Brain card. Evidence: `docs/screenshots/dk-win95/app-08-name-ok-hangs-irq5.png`, `docs/screenshots/dk-win95/app-09-name-ok-closes-irq7.png`, `docs/screenshots/dk-win95/app-10-take-me-apart-irq7.png`, and `docs/screenshots/dk-win95/app-11-show-me-brain-irq7.png`.
+
+Sound audibility is not yet known because the headless harness has no speakers. A fresh install with the prepare on IRQ 7 passed too (removed and reinstalled from Add games in 460 s, no retry, stored conf `irq=7`): OK closed the prompt, "Take me apart" opened and "Beat the bomb" started its fuse (`docs/screenshots/dk-win95/app-12-fresh-install-name-ok-closes.png`, `app-13-fresh-install-beat-the-bomb.png`).
