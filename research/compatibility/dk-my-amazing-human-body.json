@@ -75,7 +75,7 @@
     "Enter does not press OK in the game's name box; a click does.",
     "First launch of a session takes about 75 s (Windows boot) before the title."
   ],
-  "nextStep": "Find why the name prompt never closes in the app-prepared C: (compare it with the spike's C:, e.g. where MAHB.EXE writes its user file), then play each of the four Contents activities for C4-with-activities; C5 needs saves, which this runtime does not keep.",
+  "nextStep": "Find why the name prompt never closes in the app-prepared C:. Leads, in order (docs/research/dk-sound.md, docs/research/dk-name-dialog.md): MAHB.EXE spins without a timeout on an ACM conversion's DONE bit (0x494876), and the name action can play an ADPCM sound (WIMB76CN.WAV), so try a prepared C: with the ADPCM codecs or dsound.dll removed through WININIT.INI, and the host mixer muted, each on its own. Then play each of the four Contents activities for C4-with-activities; C5 needs saves, which this runtime does not keep.",
   "references": [
     "docs/adr/0033-win95-prepared-drive.md",
     "https://archive.org/details/DKMMMAHB",
