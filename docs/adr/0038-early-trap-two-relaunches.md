@@ -38,9 +38,16 @@ row per relaunch, as before.
 
 - If each launch traps on its own with probability p, a tap ends on Trouble with probability p³
   instead of p²: about 1 in 8 instead of 1 in 4 at the rate measured for Math Blaster 6-9, and under
-  1 % at ADR 0030's 19 %. This was not re-measured in the app after the change.
+  1 % at ADR 0030's 19 %. Measured after the change: see the last section.
 - A trapping game can make the child wait through up to three boots; each trapped boot costs the
   6.7–35 s before its trap lands.
 - The trap itself is unchanged. Math Blaster 6-9 stays below C5, and its compatibility entry says so.
 - Tests: tests/unit/play-crash-relaunch.test.tsx (a second early crash is relaunched, a third is
   Trouble; a wedge then a crash relaunches once more; a black stage after a crash relaunch is Trouble).
+
+## Measured after the change (2026-12-20)
+
+10 launches of Math Blaster 6-9 on `7b4d0eb`, a fresh install, load average 6–10
+(docs/research/mb69-trap-core.md, "Re-measure after ADR 0038"): 8 launches trapped at least once (12 traps),
+3 used both relaunches, 1 ended on Trouble (it trapped a third time), and 9 reached the game's picture.
+Before the change, 3 of 10 ended on Trouble.

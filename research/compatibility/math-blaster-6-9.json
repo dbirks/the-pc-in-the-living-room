@@ -184,10 +184,15 @@
       "date": "2026-12-20",
       "what": "20 launches through the app, core=auto vs core=normal (docs/research/mb69-trap-core.md): the trap is not tied to the CPU core and not to the first launch; one relaunch left 3 of 10 core=auto launches on Trouble. Led to ADR 0038 (up to two relaunches for an early trap).",
       "by": "orchestrator (Mistral 5 Nano ran the experiment)"
+    },
+    {
+      "date": "2026-12-20",
+      "what": "Re-measure after ADR 0038 on 7b4d0eb, fresh install, 10 context launches (docs/research/mb69-trap-core.md): 8 trapped at least once (12 traps), 3 used both relaunches, 1 ended on Trouble, 9 reached the picture.",
+      "by": "orchestrator (Mistral 5 Nano ran the launches)"
     }
   ],
   "knownIssues": [
-    "Launches can trap the emulator (DOSBox-X's own `RuntimeError: null function`) 6.7-35 s in, not only the first after an install: 5 of 10 launches with core=auto and 6 of 10 with core=normal on 2026-12-20 (docs/research/mb69-trap-core.md, a heavily loaded machine). With one automatic relaunch 3 of 10 ended on Trouble; since ADR 0038 the app relaunches up to twice per tap (not yet re-measured in the app). Trouble's 'Try again' plays on.",
+    "Launches can trap the emulator (DOSBox-X's own `RuntimeError: null function`) 6.7-35 s in, not only the first after an install: 5 of 10 launches with core=auto and 6 of 10 with core=normal on 2026-12-20 (docs/research/mb69-trap-core.md, a heavily loaded machine). With one automatic relaunch 3 of 10 ended on Trouble; since ADR 0038 the app relaunches up to twice per tap: on 7b4d0eb 8 of 10 launches trapped and 1 of 10 ended on Trouble, 9 of 10 reached the game. Trouble's 'Try again' plays on.",
     "'Math Blaster Ages 6-9' is Mega Math Blaster, NOT Episode I: In Search of Spot (1993 DOS / 1994 Windows) and not the 1999-2002 grade-school line - three distinct families get conflated in listings.",
     "2-disc set: an incomplete acquisition (Disc 1 only) may refuse to run - the Archive item itself apologises for missing Disc 2.",
     "Needs a Video-for-Windows 1.1 runtime: measured 2026-12-08 that this title's seven AVIs are all Cinepak with MS-ADPCM audio, and the payload opens them through MMSYSTEM's MCI (`AVIVideo`), not through a static MSVIDEO import — so the guest needs msvideo/avifile/mciavi/iccvid/msacm + the `[mci]`/`[drivers]`/`[mci extensions]` registrations, which the recipe now installs. The Win9x/v86 route would need the same for the 1996 disc.",

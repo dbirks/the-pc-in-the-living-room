@@ -24,7 +24,7 @@ Everything below is on `main`. Deploys: `d2e80247` (the IRQ fix), `bcfb55c2` (Pu
 
 ### Math Blaster 6-9's trap
 
-20 launches through the app (`docs/research/mb69-trap-core.md`): the trap is DOSBox-X's own `RuntimeError: null function` in the emulator worker, 6.7–35 s in. It hit 5 of 10 launches with `core=auto` and 6 of 10 with `core=normal`, so the CPU core is not the cause, and it is not limited to the first launch after an install. With one automatic relaunch, 3 of 10 `core=auto` launches still ended on Trouble. The machine was heavily loaded, which may raise the rate. ADR 0038 (`7b4d0eb`): an early trap now gets up to two automatic relaunches per tap (a black stage still only one; at most three boots). A re-measure on the new build is running.
+20 launches through the app (`docs/research/mb69-trap-core.md`): the trap is DOSBox-X's own `RuntimeError: null function` in the emulator worker, 6.7–35 s in. It hit 5 of 10 launches with `core=auto` and 6 of 10 with `core=normal`, so the CPU core is not the cause, and it is not limited to the first launch after an install. With one automatic relaunch, 3 of 10 `core=auto` launches still ended on Trouble. The machine was heavily loaded, which may raise the rate. ADR 0038 (`7b4d0eb`): an early trap now gets up to two automatic relaunches per tap (a black stage still only one; at most three boots). Re-measured on `7b4d0eb` (10 launches, fresh install, lower load): 8 trapped at least once, 3 used both relaunches, 1 ended on Trouble (was 3 of 10), 9 reached the game.
 
 ### Not done / honest gaps
 
@@ -32,7 +32,7 @@ Everything below is on `main`. Deploys: `d2e80247` (the IRQ fix), `bcfb55c2` (Pu
 - Puzzle Bobble 2X has no music. Its music is CD audio, and the disc is mounted as a hard disk.
 - Math Blaster 6-9's trap is not fixed: it is inside the vendored emulator. ADR 0038 makes Trouble rarer; it does not remove the trap.
 
-Workers: Muse drafted ADR 0037; Mistral 5 Nano wrote the research notes and compat entry and ran the Math Blaster 6-9 trap experiment; Qwen4 reviewed `9bf46e0` and `ac1d899`; Mistral 5 Nano also re-measures Math Blaster 6-9 after ADR 0038. The orchestrator reviewed and corrected each.
+Workers: Muse drafted ADR 0037; Mistral 5 Nano wrote the research notes and compat entry and ran the Math Blaster 6-9 trap experiment; Qwen4 reviewed `9bf46e0` and `ac1d899`; Mistral 5 Nano also re-measured Math Blaster 6-9 after ADR 0038. The orchestrator reviewed and corrected each.
 
 ## Round 4, 2026-12-19/20: Windows 95 in the browser, and a playability sweep
 

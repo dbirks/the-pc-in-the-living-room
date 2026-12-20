@@ -145,3 +145,57 @@ those 8 launches respectively, and a visible non-black picture was reached in 6 
 same-page pair contained one trapping launch. The observed picture times overlap, and B4/B5
 were still at launcher step 11/12 at the picture deadline. These small, sequentially batched
 counts do not establish that either CPU core removes or causes the wasm trap.
+
+## Re-measure after ADR 0038 (2026-12-20)
+
+Build and install: a fresh `git archive HEAD` at
+`7b4d0eb73500f1fab5f31ce2e0d0a03a549709f17c7f0264196d0af5d60a8dda`
+was built in `~/.cache/rl-work/mb69-trap/src` with the repository's `node_modules`
+symlinked and `pnpm -s build` completed successfully. `server/serve.mjs` served that
+build from the repository root on `127.0.0.1:8871`. A fresh Chromium profile was used;
+Math Blaster 6-9 was installed once from Add games (Recommended), approved, and reached
+`ready` in 87 s. Its launch record points to
+`games/math-blaster-6-9/bundle/game.jsdos` (240,463,215 bytes as installed). The bundle
+and its configuration were not edited; the HEAD recipe generates `core=auto`.
+
+Method: the same context-restart method as Arm A above was used, with a new browser
+context over the same installed profile for each of 10 launches. Each launch was observed
+until Trouble or 300 s; after the first accepted picture, monitoring continued for later
+traps or Trouble. Trap times are milliseconds from the harness session start (after Start
+over if that card appeared), and include every `js-dos: the emulator crashed` row. Auto
+relaunch is the count of the app's `started it again` warn-log rows. Trouble is the
+child-visible `trouble-screen`. Picture detection is the same full-viewport PNG analysis
+as above: the central 80% of the game canvas, mean greater than 0.5 and more than 0.1% of
+sampled pixels with mean channel value greater than 12. This is a pixel result, not a
+semantic identification of the player roster. No guest key or pointer input was sent by
+the harness.
+
+| # | Trap ms (all traps) | Auto relaunches | Trouble | Reached picture within 300 s |
+|---:|---|---:|:---|:---|
+| 1 | 9005 / 26050 | 2 | no | yes @ 275659 ms |
+| 2 | 9807 / 27821 | 2 | no | yes @ 275706 ms |
+| 3 | none | 0 | no | yes @ 238503 ms |
+| 4 | 12923 | 1 | no | yes @ 263185 ms |
+| 5 | 13200 | 1 | no | yes @ 264150 ms |
+| 6 | 11115 | 1 | no | yes @ 259613 ms |
+| 7 | 10131 | 1 | no | yes @ 257071 ms |
+| 8 | 8351 | 1 | no | yes @ 257966 ms |
+| 9 | 9548 / 27718 / 44235 | 2 | yes @ 54506 ms | no — Trouble |
+| 10 | none | 0 | no | yes @ 237201 ms |
+
+Totals:
+
+| Launches | With ≥1 trap | Trap events | With ≥1 auto relaunch | With exactly 2 auto relaunches | Trouble count | Picture count |
+|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 8 | 12 | 8 | 3 | 1 | 9 |
+
+Load average (`uptime`):
+
+- Start, immediately before launch 1: `01:48:12 up 18 days,  2:07,  2 users,  load average: 6.08, 10.35, 13.38`.
+- End, after launch 10: `02:35:54 up 18 days,  2:55,  2 users,  load average: 7.56, 8.07, 9.04`.
+
+In these 10 launches, 8 had at least one trap (12 trap events), 3 used two automatic
+relaunches, 1 showed Trouble, and 9 reached a picture within 300 s. Launch 9 used both
+relaunches, trapped a third time, and ended on Trouble; launches 1 and 2 also used both
+relaunches but reached pictures. These are the observed counts for this run, not a
+CPU-core comparison.
