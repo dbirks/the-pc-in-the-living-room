@@ -23,9 +23,12 @@ Everything below is on `main`: `760b554` (the Windows 98 route), `443a6e0` (Volc
 
 DK My Amazing Human Body and Puzzle Bobble 2X were fresh-installed from Add games on the Windows 98 build and played from the shelf. DK got past its title to the skeleton chef. Puzzle Bobble 2X went from its title through Game Select to Difficulty Select (`docs/screenshots/win95-after-win98/`). Both stay C4, "Worth a try". The Windows 95 DOSBox-X conf is unchanged and pinned by unit tests.
 
-### Checks (one run, on `6150792`)
+### Checks (one run, on `c112ecd`)
 
-typecheck ok, lint ok, build ok, the full Playwright suite 14 of 14 passed. Unit: 797 of 799 passed. The 2 failures (`pa-shell` first-run password, `settings` wrong password) were timeouts in password hashing while another project's test suite held the machine at a load average of 26. Both files passed when run alone (17 of 17). An earlier full run of the same tree had all 799 unit tests passing, and its one e2e failure was the Try it test expecting only "Windows 95 CD"; that test was updated in `6150792`.
+All green in one run: typecheck ok, lint ok, unit 799 of 799 (54 files), build ok, the full Playwright suite 14 of 14 (6.6 min). Earlier runs did not all pass, because of machine load and one real change:
+- The first full run failed the Try it e2e test, which expected only "Windows 95 CD"; it was updated in `6150792`.
+- The second run failed two password-hashing unit tests on timeouts. Another project's test suite had the load average at 26, and both files passed alone.
+- The third run failed the DOS mouse e2e test on its 7-minute timeout (the suite took 7.6 min instead of about 3). It passed alone in 11 s.
 
 ### Workers
 
