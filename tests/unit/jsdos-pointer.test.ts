@@ -515,6 +515,27 @@ describe('attachPointerInput in relative mode', () => {
     }
   });
 
+  it('paces the anchor as well as the walk when stepMs is set (Windows 95 drops back-to-back bursts)', async () => {
+    vi.useFakeTimers();
+    const host = fakeHost({ left: 0, top: 0, width: 640, height: 480 });
+    const ci = fakeCi();
+    attachPointerInput(host as unknown as HTMLElement, ci as never, { mode: 'relative', stepMs: 30 });
+    host.fire('pointerdown', tap(600, 240));
+    // One step in: only the first anchor packet may have gone out.
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ci.sent.filter((s) => s.kind === 'relative')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(30);
+    expect(ci.sent.filter((s) => s.kind === 'relative')).toHaveLength(2);
+    await settle(5000);
+    const moves = ci.sent.filter((s) => s.kind === 'relative');
+    let anchorEnd = 0;
+    while (anchorEnd < moves.length && (moves[anchorEnd]!.x ?? 0) < 0) anchorEnd += 1;
+    expect(anchorEnd).toBeGreaterThan(2);
+    const walk = moves.slice(anchorEnd).reduce((acc, m) => ({ x: acc.x + (m.x ?? 0), y: acc.y + (m.y ?? 0) }), { x: 0, y: 0 });
+    expect(walk).toEqual({ x: 300, y: 120 });
+    expect(ci.sent.filter((s) => s.kind === 'button')).toEqual([{ kind: 'button', button: 0, pressed: true }]);
+  });
+
   it('sends a move from the believed position, without a fresh anchor', async () => {
     vi.useFakeTimers();
     const host = fakeHost({ left: 0, top: 0, width: 640, height: 480 });

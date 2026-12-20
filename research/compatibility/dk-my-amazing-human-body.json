@@ -13,7 +13,11 @@
       "kind": "archive",
       "identifier": "win95_in_dosbox",
       "files": [
-        { "name": "package.zip", "size": 47310594, "sha1": "a7d2bf01d486658ed7aba2d19aa7cef8c481eb59" }
+        {
+          "name": "package.zip",
+          "size": 47310594,
+          "sha1": "a7d2bf01d486658ed7aba2d19aa7cef8c481eb59"
+        }
       ],
       "notes": "The Windows 95 C: drive (member drive-c.img). Approved by the owner for this personal tool; fetched at install, never committed."
     },
@@ -21,7 +25,11 @@
       "kind": "archive",
       "identifier": "DKMMMAHB",
       "files": [
-        { "name": "DKMMMAHB.iso", "size": 624304128, "sha1": "7b5cdb440af983b06fc683b78783260184857a14" }
+        {
+          "name": "DKMMMAHB.iso",
+          "size": 624304128,
+          "sha1": "7b5cdb440af983b06fc683b78783260184857a14"
+        }
       ],
       "notes": "Single-track ISO 9660, volume DKMMMAHB. Becomes D:, a FAT16 hard disk built in the browser (src/runtime/fat16.ts), with MAHB.EXE's CD-ROM check patched (ADR 0033)."
     }
@@ -45,16 +53,29 @@
   },
   "level": "C4",
   "evidence": [
-    { "date": "2026-12-11", "what": "Spike: title, Contents and 'Take me apart' in High Color with sound, after the MPU-401 and CD-check fixes (docs/screenshots/dk-win95/).", "by": "orchestrator" },
-    { "date": "2026-12-19", "what": "Through the app on a fresh profile: install from Add games, play from the kids' shelf; the title starts by itself, 'Click here to start' opens the intro, a click reaches Contents (docs/screenshots/dk-win95/app-*).", "by": "orchestrator" }
+    {
+      "date": "2026-12-11",
+      "what": "Spike: title, Contents and 'Take me apart' in High Color with sound, after the MPU-401 and CD-check fixes (docs/screenshots/dk-win95/).",
+      "by": "orchestrator"
+    },
+    {
+      "date": "2026-12-19",
+      "what": "Through the app on a fresh profile: install from Add games, play from the kids' shelf; the title starts by itself, 'Click here to start' opens the intro, a click reaches Contents (docs/screenshots/dk-win95/app-*).",
+      "by": "orchestrator"
+    },
+    {
+      "date": "2026-12-20",
+      "by": "orchestrator",
+      "what": "Pointer fixed: the anchor is now paced like the walk (pointerStepMs 30, src/runtime/win95-pointer.ts), after docs/research/win95-pointer.md measured that this guest drops back-to-back mickey bursts. Through the app's own forwarder: 'Click here to start', the centre to Contents, 'Take me apart' in the right-hand third (cursor on the target, the name prompt opened: docs/screenshots/dk-win95/app-05-take-me-apart-tap-lands.png) and a bottom-right tap (app-07-bottom-right-tap-lands.png). Play applies the current Windows 95 pointer keys over the stored launch config, so DK installed before the fix plays with them too (shown with a stored config of scale 1 / chunk 6 / step 25)."
+    }
   ],
   "knownIssues": [
-    "Pointer: taps land right up to about guest x 400; further right they land in the wrong place (measured 450 -> 505, 547 -> 274, 600 -> 87). 'Take me apart' and 'Me and my day' are not reliably clickable yet. Being measured on the bare desktop (docs/research/win95-pointer.md).",
+    "The name prompt that 'Take me apart' (and the other activities) open does not let go: after typing a name, OK shows an hourglass for about a minute and the prompt stays; Quit does not close it either (docs/screenshots/dk-win95/app-06-name-dialog-stays.png). The 2026-12-11 spike passed this prompt, so something in the app-prepared drive differs; not diagnosed.",
     "Between presses the guest cursor does not follow the finger; it jumps to the tap when the press lands.",
     "Enter does not press OK in the game's name box; a click does.",
     "First launch of a session takes about 75 s (Windows boot) before the title."
   ],
-  "nextStep": "Fix the right-hand pointer error, then play each of the four Contents activities and re-test after a restart for C5.",
+  "nextStep": "Find why the name prompt never closes in the app-prepared C: (compare it with the spike's C:, e.g. where MAHB.EXE writes its user file), then play each of the four Contents activities for C4-with-activities; C5 needs saves, which this runtime does not keep.",
   "references": [
     "docs/adr/0033-win95-prepared-drive.md",
     "https://archive.org/details/DKMMMAHB",

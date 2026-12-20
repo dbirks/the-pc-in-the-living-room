@@ -38,6 +38,7 @@ import { logEvent } from '../lib/log';
 import { launchStepKeys, parseLaunchSteps, type JsdosLaunchStep } from './jsdos-builder';
 import { frameProofOf, installFrameProof } from './frame-proof';
 import { AppPainter } from './app-painter';
+import { WIN95_POINTER_KEYS } from './win95-pointer';
 import { registerRuntime } from './index';
 import { readFile } from '../lib/opfs';
 import type { LaunchScriptOutcome, RunningGame, RunningLaunchScript, Runtime, StartOptions } from './types';
@@ -955,7 +956,7 @@ export interface PointerInputOptions {
    */
   retryFirstTapMs?: number;
   /**
-   * ms to wait between the single moves of one walk (`pointerStepMs`), 0 = send the
+   * ms to wait between the single moves of one walk and of its anchor (`pointerStepMs`), 0 = send the
    * walk as one batch. A Windows 95 guest adds up every move it receives between
    * two polls, and a sum past the PS/2 packet's range lands the cursor short: DK
    * My Amazing Human Body, 2026-12-19, a 274-mickey walk in three moves landed
@@ -1100,7 +1101,18 @@ export function attachPointerInput(
       );
       const [anchor, ...rest] = step.batches;
       if (reanchor && anchor !== undefined) {
-        sendBatch(anchor);
+        // The anchor is paced too: the Windows 95 guest drops or scrambles mickey packets sent
+        // back to back once a burst reaches three, so an unpaced anchor ends at a chaotic spot
+        // instead of (0,0) and every tap past x≈400 landed wrong (docs/research/win95-pointer.md).
+        if (stepMs > 0) {
+          for (const move of anchor) {
+            ci.sendMouseRelativeMotion?.(move.x, move.y);
+            await sleep(stepMs);
+            if (detached) return;
+          }
+        } else {
+          sendBatch(anchor);
+        }
         belief = { ...step.belief, x: 0, y: 0 };
         await sleep(flushMs);
         if (detached) return;
@@ -1814,7 +1826,10 @@ const STOP_TIMEOUT_MS = 10_000;
 
 async function start(options: StartOptions): Promise<RunningGame> {
   const { game, container, restore, onProgress, onTrouble, onGameEnded } = options;
-  const launch = game.launch ?? {};
+  const stored = game.launch ?? {};
+  // A Windows 95 game (the only disk-mode DOSBox-X session, ADR 0033) plays with today's pointer
+  // keys, not the ones stored when it was installed.
+  const launch = disksOf(stored) !== null && stored['backend'] === 'dosboxX' ? { ...stored, ...WIN95_POINTER_KEYS } : stored;
   const disks = disksOf(launch);
   // A disk session has no bundle URL; the pseudo URL keys nothing (save() is off for it).
   const url = disks !== null ? `disks:${game.id}` : bundleUrlOf(launch);

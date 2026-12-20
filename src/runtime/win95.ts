@@ -30,6 +30,7 @@ import {
   type IsoEntry,
 } from './fat16';
 import { JsdosBuildError, localDataOffset, readZipIndex, zipEntryChunks } from './jsdos-builder';
+import { WIN95_POINTER_KEYS } from './win95-pointer';
 import { loadJsDos, type CommandInterfaceLike, type DosPropsLike } from './jsdos';
 import { logEvent } from '../lib/log';
 
@@ -165,11 +166,7 @@ export function win95Launch(gameId: string): LaunchConfig {
         { name: D_IMAGE, path: `games/${gameId}/${D_IMAGE}` },
       ],
     },
-    pointerForward: 'relative',
-    // Guest pixels per mickey (ADR 0018's unit). Measured 2 on this guest (spike walks: 1 mickey
-    // = 2 px), and in the app on 2026-12-19: 0.5 overshot every walk to the bottom-right corner,
-    // 2 put DK's "Click here to start" click on the link and opened the game.
-    pointerScale: 2,
+    ...WIN95_POINTER_KEYS,
     noSaves: true,
   };
 }
