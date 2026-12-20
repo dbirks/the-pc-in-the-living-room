@@ -1,6 +1,6 @@
 # 0035. Windows 95 Try it: three titles measured, two walls a generic install cannot pass
 
-Status: Accepted
+Status: Accepted; amended in part by 0039 (After Dark retried with long names)
 Date: 2026-12-19
 Relates to: 0033 (does not supersede it)
 
