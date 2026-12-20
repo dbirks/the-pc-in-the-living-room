@@ -98,6 +98,11 @@
       "date": "2026-12-19",
       "by": "orchestrator",
       "what": "Through the app's Windows 95 Try it (ADR 0033): Add games classified it 'Windows 95 — try it' (MSBVAUTO.EXE is PE, subsystem 4.0); the disc has no root SETUP.EXE (its installer is INSTALL\\\\SETUP.EXE), so it was installed with Setup unticked and MSBVAUTO.EXE as the program. From the shelf, Windows 95 boots and the disc's launcher shows the title art with Install / Cancel (docs/screenshots/win95-tryit/msb-volcano-01-launcher-title.png). Install answers 'Scholastic's The Magic School Bus(r) Volcano Adventure requires Windows(r) 98 or later.' (msb-volcano-02-needs-win98.png)."
+    },
+    {
+      "date": "2026-12-20",
+      "by": "orchestrator",
+      "what": "Retried on the current Windows 95 runtime (Sound Blaster on IRQ 7, ADR 0037; Joliet long names on D:, ADR 0039) through Try it, this time skipping the disc's launcher: Windows 95 CD, Setup unticked, program INSTALL/SETUP.EXE (the InstallShield installer itself). Installed in 460 s; from the shelf Windows 95 booted and the installer showed 'Warning — Scholastic's The Magic School Bus(r) Volcano Adventure requires Windows(r) 98 or later.'; OK ended Setup, back to the desktop (docs/screenshots/win95-tryit/msb-volcano-03-installshield-needs-win98.png). So the Windows 98 check is in InstallShield's own script, not only in MSBVAUTO.EXE, and nothing in this round's runtime changes touches it. Stays out (C1)."
     }
   ],
   "knownIssues": [
