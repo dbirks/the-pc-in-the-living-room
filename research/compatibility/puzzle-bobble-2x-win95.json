@@ -38,7 +38,7 @@
     "location": null,
     "notes": "Nothing is kept between sessions (ADR 0033)."
   },
-  "level": "C3",
+  "level": "C4",
   "evidence": [
     {
       "date": "2026-12-19",
@@ -54,10 +54,15 @@
       "date": "2026-12-19",
       "by": "orchestrator",
       "what": "Recipe puzzle-bobble-2x (the CD-check patch plus LRPC/PB2OPT.REG imported after Setup: OPT_SOUND, OPT_MUSIC, OPT_CDR, OPT_JOY1, OPT_JOY2 = 0 under HKLM SOFTWARE\\\\Gamebank\\\\Puzzle Bobble 2\\\\1.0 and ...2X\\\\1.0), installed from the Shortlist and played from the kids' shelf: past the Taito logo into the attract mode's Play Instructions, Space to Game Select, Left + Space to Puzzle Game, Stage 1; arrow keys aim and Space fires, and the shot bubble sticks to the cluster (docs/screenshots/win95-tryit/pb2-03-*.png .. pb2-05-*.png). Silent, because sound is off."
+    },
+    {
+      "date": "2026-12-19",
+      "what": "With the Sound Blaster on IRQ 7 (docs/adr/0037-win95-sound-blaster-irq7.md) and OPT_SOUND=1: fresh install from Add games (751 s, no retry), played from the shelf past the Taito logo, through the attract demonstration and story intro to Game Select, then Puzzle Game, stage 1, bubbles fired, score 40 (docs/screenshots/pb2-win95/sound-on-*.png).",
+      "by": "orchestrator"
     }
   ],
   "knownIssues": [
-    "No sound or music: with OPT_SOUND on, the title waits forever on a DirectSound buffer status (docs/research/pb2-hang.md), so the recipe turns sound, music, CD audio and joysticks off. That makes it C3, not C4.",
+    "No music: its music is CD audio (MCI cdaudio), which the disc mounted as a hard disk cannot play, so the recipe keeps music, CD audio and joysticks off. Sound effects are on since 2026-12-19 (ADR 0037); they were not heard in the headless test harness, only shown not to hang.",
     "PUZBOB.EXE carries a two-byte patch of its CD-ROM drive test (file offset 0x1d61f, 05 75 -> 00 74; docs/research/pb2-cdcheck.md).",
     "Nothing is kept between sessions (ADR 0033); a first launch boots Windows 95 (about 75 s).",
     "Keyboard only (arrows, Space); the mouse does nothing in the game.",
