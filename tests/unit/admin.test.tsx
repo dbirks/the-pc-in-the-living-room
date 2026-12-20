@@ -313,10 +313,20 @@ describe('Library', () => {
     renderAt('/admin/library', <div />);
     fireEvent.click(await screen.findByTestId('library-menu-msb3'));
     const zoom = screen.getByTestId('library-zoom-msb3');
-    expect(zoom.getAttribute('aria-checked')).toBe('false');
+    // Zoom is ON by default (the row is untouched: `zoom` undefined, ADR 0027
+    // R2-2), so the item reads checked — the old `game.zoom === true` showed
+    // "off" while the game zoomed, and the first click wrote the same state
+    // back (docs/adr/0034-zoom-on-picture-cue.md).
+    expect(zoom.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(zoom);
-    await waitFor(async () => expect((await db.games.get('msb3'))?.zoom).toBe(true));
+    await waitFor(async () => expect((await db.games.get('msb3'))?.zoom).toBe(false));
     expect((await screen.findByTestId('library-menu-msb3')).getAttribute('aria-expanded')).toBe('false');
+    // …and the next opening reads unchecked, and the click after that turns it on.
+    fireEvent.click(await screen.findByTestId('library-menu-msb3'));
+    const again = screen.getByTestId('library-zoom-msb3');
+    expect(again.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(again);
+    await waitFor(async () => expect((await db.games.get('msb3'))?.zoom).toBe(true));
   });
 
   it('removes a confirmed game, its rows and its files', async () => {

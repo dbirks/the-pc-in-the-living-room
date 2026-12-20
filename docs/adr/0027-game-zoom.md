@@ -1,6 +1,6 @@
 # 0027. A recipe may zoom the picture to one measured rectangle, and the child's taps still land
 
-Status: Accepted
+Status: Superseded in part by 0034 (its 2026-12-09 addendum's first-launch rule is replaced by the picture cue; the measured rectangle, the tap maths and the per-game zoom toggle stand)
 Date: 2026-12-09
 
 ## Context

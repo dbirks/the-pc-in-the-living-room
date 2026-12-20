@@ -50,8 +50,29 @@ export interface Recipe {
   /**
    * The part of the guest screen worth showing, in guest pixels measured from a real
    * frame (design/handoff note 11). The play screen can scale and crop to it.
+   *
+   * An optional `cue` (docs/adr/0034-zoom-on-picture-cue.md) says the rectangle is
+   * only worth showing while the picture actually carries a certain colour along
+   * the rectangle's border: the play screen samples the guest picture about once
+   * a second and keeps the zoom on only while the cue is there. A title whose
+   * full-screen pictures (a setup wizard, an intro, a room) must never be cropped
+   * declares one; a recipe without a cue keeps the plain default (on from the
+   * second launch, ADR 0027).
    */
-  zoomTo?: { x: number; y: number; width: number; height: number; screenWidth: number; screenHeight: number };
+  zoomTo?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    screenWidth: number;
+    screenHeight: number;
+    /**
+     * "Sample pixels along the rectangle's border; the picture shows the cue
+     * while at least `minFraction` of them are within `tolerance` (per channel,
+     * 0…255) of `rgb`." Measured off real frames, never guessed (ADR 0034).
+     */
+    cue?: { rgb: [number, number, number]; tolerance: number; minFraction: number };
+  };
   compat: {
     level: CompatLevel;
     saves: SaveSupport;

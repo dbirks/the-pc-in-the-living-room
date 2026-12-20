@@ -41,6 +41,28 @@ export interface ZoomRect {
   /** The guest screen the rectangle was measured against. */
   screenWidth: number;
   screenHeight: number;
+  /** The optional picture cue the rectangle only exists while it is on screen (ADR 0034). */
+  cue?: ZoomCue;
+}
+
+/**
+ * A colour cue for a zoom rectangle (docs/adr/0034-zoom-on-picture-cue.md): the
+ * picture shows its cue while at least `minFraction` of the pixels sampled along
+ * the rectangle's border are within `tolerance` (per channel) of `rgb`.
+ */
+export interface ZoomCue {
+  rgb: [number, number, number];
+  /** Per-channel absolute difference that still counts as the cue's colour. */
+  tolerance: number;
+  /** 0…1; the cue counts as seen while the matched fraction reaches this. */
+  minFraction: number;
+}
+
+/** A picture to sample: ImageData's sampling half, so any frame shape fits. */
+export interface CueImage {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
 }
 
 /** The same rectangle in fractions of the picture, with the scale that fits it. */
@@ -64,6 +86,17 @@ export interface ZoomTransform {
 
 /** The class the play screen puts on the stage while the picture is zoomed. */
 export const ZOOM_STAGE_CLASS = 'child-stage--zoom';
+
+/**
+ * How the picture cue is sampled ({@link cueSeen}, docs/adr/0034): three lines,
+ * one to three guest pixels inside each edge of the rectangle, stepped every 8
+ * guest pixels along the edge. Measured off the real frames: the classroom
+ * board's border is 2–4 screenshot pixels thick and the recipe rectangle sits a
+ * pixel or two outside it, so the exact border line alone would sample sky or
+ * the pale outer line; the inset band always carries the cue's own colour.
+ */
+const CUE_INSETS = [1, 2, 3] as const;
+const CUE_STEP = 8;
 
 /**
  * Is the zoom on for this game? A recipe with no rectangle can never zoom; a
@@ -164,6 +197,63 @@ export function zoomedFractionOfGuest(
     x: k * (guest.x / zoomTo.screenWidth) + (1 - k) * originX,
     y: k * (guest.y / zoomTo.screenHeight) + (1 - k) * originY,
   };
+}
+
+/**
+ * Is the picture showing this rectangle's cue right now? (docs/adr/0034)
+ *
+ * The rectangle is scaled to the image's actual size — the emulator hands back
+ * its own frame geometry, which is not always the guest's 640x480 — and pixels
+ * are sampled along three lines one to three guest pixels *inside* each edge of
+ * the rectangle, stepped every {@link CUE_STEP} guest pixels along the edge.
+ * Inside, because the measured border of Solar System's classroom board sits a
+ * pixel or two inside the recipe rectangle's own edge (the rectangle was rounded
+ * out one pixel each way in ADR 0027 so the whole border stays in the crop):
+ * on the real frames the sampled lines hit the board's rgb(223,89,12) border on
+ * ~49 % of samples, the full-screen room on ≤2.8 %, and Kids Setup, Program
+ * Manager and the boot screens on 0 % (measured off docs/screenshots/msb-solar-
+ * system/r-*.png, the numbers ADR 0034 records).
+ *
+ * A rectangle without a cue has no cue to see: this answers false, and the play
+ * screen falls back to the plain default for it (ADR 0027).
+ */
+export function cueSeen(image: CueImage, zoomTo: ZoomRect | undefined): boolean {
+  if (!isUsableRect(zoomTo) || zoomTo.cue === undefined) return false;
+  const cue = zoomTo.cue;
+  if (!Number.isFinite(cue.tolerance) || cue.tolerance < 0) return false;
+  if (!Number.isFinite(cue.minFraction) || cue.minFraction <= 0 || cue.minFraction > 1) return false;
+  if (!Number.isFinite(image.width) || !Number.isFinite(image.height)) return false;
+  if (image.width <= 0 || image.height <= 0 || image.data.length < image.width * image.height * 4) return false;
+  const colour = cue.rgb;
+  if (colour.length !== 3) return false;
+  const sx = image.width / zoomTo.screenWidth;
+  const sy = image.height / zoomTo.screenHeight;
+  let hits = 0;
+  let total = 0;
+  const sample = (guestX: number, guestY: number): void => {
+    total += 1;
+    const x = Math.min(image.width - 1, Math.max(0, Math.round(guestX * sx)));
+    const y = Math.min(image.height - 1, Math.max(0, Math.round(guestY * sy)));
+    const i = (y * image.width + x) * 4;
+    if (
+      Math.abs(image.data[i]! - colour[0]) <= cue.tolerance
+      && Math.abs(image.data[i + 1]! - colour[1]) <= cue.tolerance
+      && Math.abs(image.data[i + 2]! - colour[2]) <= cue.tolerance
+    ) {
+      hits += 1;
+    }
+  };
+  for (const inset of CUE_INSETS) {
+    for (let gx = zoomTo.x + inset; gx <= zoomTo.x + zoomTo.width - inset; gx += CUE_STEP) {
+      sample(gx, zoomTo.y + inset);
+      sample(gx, zoomTo.y + zoomTo.height - inset);
+    }
+    for (let gy = zoomTo.y + inset; gy <= zoomTo.y + zoomTo.height - inset; gy += CUE_STEP) {
+      sample(zoomTo.x + inset, gy);
+      sample(zoomTo.x + zoomTo.width - inset, gy);
+    }
+  }
+  return total > 0 && hits / total >= cue.minFraction;
 }
 
 // ---------------------------------------------------------------------------

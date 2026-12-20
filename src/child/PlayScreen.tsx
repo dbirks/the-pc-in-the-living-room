@@ -56,7 +56,7 @@ import DoneOverlay from './DoneOverlay';
 import GetReady from './GetReady';
 import ResumeHint from './ResumeHint';
 import Trouble from './Trouble';
-import { ZOOM_STAGE_CLASS, zoomRuleFor, zoomStageStyle } from './zoom';
+import { ZOOM_STAGE_CLASS, cueSeen, zoomRuleFor, zoomStageStyle, type CueImage } from './zoom';
 import './child.css';
 
 type Phase = 'choose' | 'loading' | 'playing' | 'menu' | 'ended' | 'saving' | 'trouble';
@@ -128,6 +128,13 @@ declare global {
      * demo, a game that cannot save (docs/adr/0004). Production never sets it.
      */
     __RL_FORCE_RESUME_HINT?: boolean;
+    /**
+     * Test hook for the picture-cue sampler (docs/adr/0034-zoom-on-picture-cue.md),
+     * read on every sample and honoured only when set: an ImageData-like frame,
+     * or `null` for "no picture right now". It is how the unit tests drive the
+     * cue's hysteresis without an emulator. Production never sets it.
+     */
+    __RL_CUE_FRAME?: CueImage | null;
   }
 }
 
@@ -155,6 +162,17 @@ export const RESUME_HINT_AFTER_MS = 4_000;
 
 /** The hint never outstays its welcome: a minute, then it is gone by itself. */
 export const RESUME_HINT_MAX_MS = 60_000;
+
+/**
+ * The picture cue (docs/adr/0034-zoom-on-picture-cue.md): how often the sampler
+ * asks the session for its picture, and the hysteresis that keeps the zoom from
+ * flickering at a scene change — on after two consecutive cue hits, off after
+ * three consecutive misses. One 640x480 ImageData a second is cheap; sampling
+ * every animation frame is not.
+ */
+export const CUE_SAMPLE_MS = 1_000;
+export const CUE_ON_HITS = 2;
+export const CUE_OFF_MISSES = 3;
 
 const RUNTIME_LOCK = 'runtime';
 
@@ -239,6 +257,25 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
    */
   const [cover, setCover] = useState<{ ran: number; of: number } | null>(null);
   const coverRef = useRef<{ ran: number; of: number } | null>(null);
+
+  /**
+   * The picture cue (docs/adr/0034): whether the zoom is on *because the picture
+   * showed its cue*, and the two counters that carry the hysteresis. Reset with
+   * every new session, so every launch starts unzoomed and waits for its own
+   * proof — that is the bug this replaces (ADR 0027's first-launch rule came
+   * back zoomed on the second launch, cropping Kids Setup's Next button away).
+   */
+  const [cueOn, setCueOn] = useState(false);
+  const cueOnRef = useRef(false);
+  const cueHitsRef = useRef(0);
+  const cueMissesRef = useRef(0);
+
+  /**
+   * What this game's recipe says about zooming (docs/adr/0027 + 0034): the
+   * rectangle, and the optional picture cue that decides *when* it applies.
+   */
+  const zoomTo = game === null ? undefined : getRecipe(game.recipeId)?.zoomTo;
+  const cue = zoomTo?.cue;
 
   /** 'idle' = not evaluated yet, 'armed' = waiting out the 4 s, 'shown', 'gone' = never again. */
   const hintStateRef = useRef<'idle' | 'armed' | 'shown' | 'gone'>('idle');
@@ -432,6 +469,14 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
 
   const launch = useCallback(
     async (container: HTMLElement, row: GameRecord, restore: SaveRecord | undefined): Promise<void> => {
+      // A new session starts with the cue unevaluated (docs/adr/0034): whatever
+      // the last session's picture did, this launch's zoom waits for its own proof.
+      cueHitsRef.current = 0;
+      cueMissesRef.current = 0;
+      if (cueOnRef.current) {
+        cueOnRef.current = false;
+        if (mountedRef.current) setCueOn(false);
+      }
       const release = await acquireRuntimeLock();
       if (!mountedRef.current) {
         release?.();
@@ -974,23 +1019,78 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
   }, [phase, idleMenuMs, openMenu]);
 
   // -------------------------------------------------------------------------
+  // the picture cue (docs/adr/0034-zoom-on-picture-cue.md)
+  // -------------------------------------------------------------------------
+
+  /**
+   * While the game is being looked at and the recipe's zoom carries a cue, ask
+   * the session for its picture about once a second and let the cue decide the
+   * zoom: on after two consecutive hits, off after three consecutive misses.
+   * The sampler stops with the phase (the session ending, the pause card, Home)
+   * and never runs at all when the parent turned the zoom off (`game.zoom ===
+   * false`), because then there is no zoom for it to switch.
+   */
+  useEffect(() => {
+    if (phase !== 'playing' || cue === undefined || game?.zoom === false) return;
+    let stopped = false;
+    let timer: number | null = null;
+    const tick = async (): Promise<void> => {
+      timer = null;
+      if (stopped) return;
+      const running = runningRef.current;
+      if (running === null) return; // the session went away: stop for good
+      let image: CueImage | null;
+      try {
+        image = await cueFrameOf(running);
+      } catch {
+        image = null; // a frame that cannot be read is not a miss
+      }
+      if (!stopped && image !== null && zoomTo !== undefined) {
+        if (cueSeen(image, zoomTo)) {
+          cueMissesRef.current = 0;
+          cueHitsRef.current += 1;
+        } else {
+          cueHitsRef.current = 0;
+          cueMissesRef.current += 1;
+        }
+        const on = cueOnRef.current
+          ? cueMissesRef.current < CUE_OFF_MISSES
+          : cueHitsRef.current >= CUE_ON_HITS;
+        if (on !== cueOnRef.current) {
+          cueOnRef.current = on;
+          if (mountedRef.current) setCueOn(on);
+        }
+      }
+      if (!stopped) timer = window.setTimeout(() => void tick(), CUE_SAMPLE_MS);
+    };
+    timer = window.setTimeout(() => void tick(), CUE_SAMPLE_MS);
+    return () => {
+      stopped = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [phase, cue, zoomTo, game]);
+
+  // -------------------------------------------------------------------------
   // render
   // -------------------------------------------------------------------------
 
   /**
-   * The zoom for this session (design/handoff note 11, docs/adr/0027): the
-   * recipe says *what* is worth enlarging, the game row says whether this
-   * installation wants it. Undefined style = the plain letterboxed stage,
-   * exactly the picture every other game shows.
+   * The zoom for this session (design/handoff note 11, docs/adr/0027; the
+   * picture cue in docs/adr/0034-zoom-on-picture-cue.md): the recipe says *what*
+   * is worth enlarging, the game row says whether this installation wants it,
+   * and a recipe's `cue` says *when* — for a cue recipe the zoom is on only
+   * while the picture itself shows the cue (Solar System's classroom board), on
+   * every launch. Undefined style = the plain letterboxed stage, exactly the
+   * picture every other game shows.
    */
-  const zoomTo = game === null ? undefined : getRecipe(game.recipeId)?.zoomTo;
-  // Never on a game's first launch: that is when the title's own Setup wizard runs,
-  // full screen, and a zoomed crop would hide its Next button (measured on MSB Solar
-  // System, docs/screenshots/msb-solar-system/z-03-zoom-off.png). `game` is the row as
-  // read before this launch's markPlayed(), so lastPlayedAt is unset only the first time.
-  const zoomChoice = game?.lastPlayedAt === undefined ? false : game.zoom;
-  const zoomRule = zoomRuleFor(zoomTo, zoomChoice);
-  const zoomStyle = zoomStageStyle(zoomTo, zoomChoice);
+  const zoomChoice = cue === undefined
+    // No cue: the old rule stands (docs/adr/0027) — never on a game's first
+    // launch, because that is when the title's own Setup wizard runs full
+    // screen. `game` is the row as read before this launch's markPlayed().
+    ? (game?.lastPlayedAt === undefined ? false : game.zoom)
+    : game?.zoom;
+  const zoomRule = cue !== undefined && !cueOn ? null : zoomRuleFor(zoomTo, zoomChoice);
+  const zoomStyle = zoomRule === null ? undefined : zoomStageStyle(zoomTo, zoomChoice);
 
   const goReady = (restore: SaveRecord | undefined) => {
     restoreRef.current = restore;
@@ -1035,6 +1135,7 @@ function PlaySession({ gameId, idleMenuMs }: { gameId: string; idleMenuMs: numbe
           ref={containerRef}
           style={zoomStyle ?? undefined}
           data-zoom={zoomRule === null ? undefined : 'on'}
+          data-zoom-cue={cue === undefined ? undefined : cueOn ? 'on' : 'off'}
         />
       ) : null}
 
@@ -1174,6 +1275,39 @@ function clearTimer(ref: { current: number | null }): void {
 function clampFraction(fraction: number): number {
   if (typeof fraction !== 'number' || !Number.isFinite(fraction)) return 0;
   return Math.max(0, Math.min(1, fraction));
+}
+
+/**
+ * One frame for the picture cue (docs/adr/0034): the session's own picture as
+ * ImageData, or null when there is none to read. The runtime's public surface
+ * ({@link RunningGame.screenshot}) hands back a PNG blob, so it is decoded here;
+ * a frame that will not decode — "No frame received" from the emulator, a
+ * browser without `createImageBitmap` — is null, which the sampler reads as
+ * "nothing to say yet", not as a miss. The test hook replaces both halves in
+ * unit tests, which have no emulator and no canvas.
+ */
+async function cueFrameOf(running: RunningGame): Promise<CueImage | null> {
+  if (typeof window !== 'undefined' && window.__RL_CUE_FRAME !== undefined) {
+    return window.__RL_CUE_FRAME; // the test hook: a frame, or null for none
+  }
+  const blob = await running.screenshot();
+  if (blob === null) return null;
+  if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas === 'undefined') return null;
+  try {
+    const bitmap = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    if (context === null) {
+      bitmap.close?.();
+      return null;
+    }
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close?.();
+    const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    return { data: image.data, width: image.width, height: image.height };
+  } catch {
+    return null;
+  }
 }
 
 function describe(cause: unknown): string {

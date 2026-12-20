@@ -469,7 +469,26 @@ export const recipes: Recipe[] = [
     // border stays inside the crop. The handoff's "roughly 540x410, ~70 % of the
     // width" is the same rectangle read in *screenshot* pixels (543x410 there);
     // in guest pixels the room is 51 % of the frame, which is why it plays so small.
-    zoomTo: { x: 161, y: 112, width: 328, height: 248, screenWidth: 640, screenHeight: 480 },
+    //
+    // The cue (docs/adr/0034-zoom-on-picture-cue.md) is what turns the zoom on:
+    // the classroom board is drawn inside a border of rgb(223,89,12) on the dark
+    // (8,0,0) sky, measured off r-19-board-105.png and r-11/r-12/r-16 (the same
+    // orange, the same place, every time the board is up: the exact border runs
+    // screenshot columns 271…274 and 808…810, rows 190…192 and 593…596). Sampled
+    // the way `cueSeen` does — three lines 1…3 guest px inside the rectangle's
+    // edges, every 8 guest px — the board frames match 49.3–49.5 % of samples at
+    // tolerance 40, the full-screen room (r-13/r-14/r-15/r-18/r-21) 1.4–2.8 %,
+    // and Kids Setup (r-02/r-03), Program Manager (r-05/r-06) and the boot
+    // screens 0 %. Tolerance 40 and minFraction 0.3 keep the two sides apart at
+    // every frame size checked (640x480, 1067x800, 1280x960 all read 49.5 % /
+    // 2.8 %); the room's own orange (231,134,0) sits 45 away on green, outside
+    // the tolerance. The cue is why a first launch, a quit mid-Kids-Setup and
+    // every full-screen picture stay unzoomed on EVERY launch (ADR 0027's
+    // first-launch rule is superseded in part by ADR 0034).
+    zoomTo: {
+      x: 161, y: 112, width: 328, height: 248, screenWidth: 640, screenHeight: 480,
+      cue: { rgb: [223, 89, 12], tolerance: 40, minFraction: 0.3 },
+    },
     coverFrom: 'MSBSOLAR',
     // Observed 2026-12-08 (win31-vfw) with the media runtime PRE-PLACED: install 139 s, bundle
     // 145,318,564 B / 318 entries with every member verified in the bundle's own central directory

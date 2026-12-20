@@ -158,7 +158,7 @@ function CardMenu({
             <button
               type="button"
               role="menuitemcheckbox"
-              aria-checked={game.zoom === true}
+              aria-checked={game.zoom !== false}
               className="lib__menu-item"
               ref={(node) => {
                 items.current[0] = node;
@@ -223,7 +223,11 @@ export default function Library() {
   };
 
   const setZoom = async (game: GameRecord): Promise<void> => {
-    await db.games.update(game.id, { zoom: game.zoom !== true });
+    // Zoom is ON unless the row says false (the play screen's default, ADR
+    // 0027 R2-2), so the item reads checked for an untouched row and the first
+    // click really turns it off — the old `game.zoom !== true` showed "off"
+    // while the game zoomed and its first click wrote the same state back.
+    await db.games.update(game.id, { zoom: game.zoom !== false ? false : true });
   };
 
   const removeGame = async (game: GameRecord): Promise<void> => {
