@@ -175,6 +175,18 @@ async function guestClick(box, gx, gy, { holdMs = 120 } = {}) {
   log(`click guest (${gx},${gy}) -> page (${Math.round(x)},${Math.round(y)})`);
 }
 
+async function pageClick(x, y, { holdMs = 120, steps = 8 } = {}) {
+  // Raw page coordinates with no guest mapping. Hand-measured 2026-12-20 for
+  // Math Blaster 4-6's InstallShield run: move the mouse in ~8 steps first,
+  // then press. Only moves that carry `page` use this.
+  await page.mouse.move(x, y, { steps });
+  await sleep(80);
+  await page.mouse.down();
+  await sleep(holdMs);
+  await page.mouse.up();
+  log(`click page (${x},${y}) steps=${steps}`);
+}
+
 async function key(k) {
   await page.keyboard.press(k);
   log('key', k);
@@ -207,6 +219,7 @@ async function runMoves(box, moves, label) {
       else if (move.holdKey) await holdKey(move.holdKey, move.ms ?? 1000);
       else if (move.type) await typeText(move.type);
       else if (move.click) await guestClick(current, move.click[0], move.click[1], { holdMs: move.holdMs ?? 120 });
+      else if (move.page) await pageClick(move.page[0], move.page[1], { holdMs: move.holdMs ?? 120 });
     } catch (err) {
       log(label, 'move failed', String(err));
     }
@@ -246,6 +259,7 @@ async function runTimeline(box, moves, plan, t0) {
         else if (move.holdKey) await holdKey(move.holdKey, move.ms ?? 1000);
         else if (move.type) await typeText(move.type);
         else if (move.click) await guestClick(current, move.click[0], move.click[1], { holdMs: move.holdMs ?? 120 });
+        else if (move.page) await pageClick(move.page[0], move.page[1], { holdMs: move.holdMs ?? 120 });
       } else {
         const isTrouble = await visible('trouble-screen', 250);
         const name = `${plan.id}-${String(plan.times.indexOf(event.time) + 1).padStart(2, '0')}-${plan.what[event.time] ?? `${event.time}s`}.png`;
@@ -430,7 +444,9 @@ async function launchAndWalk(id, plan) {
 // Per-game title-bypass tables. Coordinates are guest pixels in a 640x480
 // frame; timings are seconds from the measured launch (Keep going when the
 // app offers it). Sources: research/compatibility/<id>.json and the spikes
-// named in each entry.
+// named in each entry. A move may instead carry `page: [x, y]` — raw page
+// coordinates clicked without the guest mapping (8-step mouse move first);
+// only math-blaster-4-6's hand-measured InstallShield run uses it.
 const PLANS = {
   'putt-putt-moon': {
     times: [15, 45, 90, 150],
@@ -554,22 +570,40 @@ const PLANS = {
   },
   'math-blaster-4-6': {
     setup: true,
-    // InstallShield is click-only on this guest. Aims come from
-    // research/compatibility/math-blaster-4-6.json (registration No at 356,277)
-    // and the OCR'd button row of docs/screenshots/math-blaster-4-6/r-01 (Next
-    // maps to guest ~(393,352)). If it stalls, the kept shots show where.
+    // InstallShield is click-only on this guest, and the guest-space estimates
+    // kept missing the buttons: the 2026-12-19 and 2026-12-20 walks both kept
+    // two shots of the Setup Welcome page. These are PAGE coordinates measured
+    // by hand through the app on 2026-12-20 (1366x900 viewport, same build),
+    // each followed by its measured wait: 8 s to Destination, 25 s for the
+    // file copy, 15 s, 20 s; the ~30 s Windows 3.1 restart after OK is covered
+    // by setupTailMs. Cross-checks: the walk's canvas box is (83,0,1200,900),
+    // scale 1.875 (solved from run.log's `click guest -> page` lines), so page
+    // (879,739) is guest (424,394) — on the Next button in the walk's own kept
+    // shot docs/screenshots/shortlist-walk/math-blaster-4-6-04-setup.png — and
+    // the No/OK aims land within a few pixels of the 2026-12-08 guest
+    // coordinates that worked (356,279 / 356,288 / 320,287, rerun p2/p3 legs).
+    // The 4-7 s slack per step only delays clicks onto modal dialogs, which
+    // wait for input; an early click is the only failure mode, so err late.
     setupMoves: [
-      { at: 90, click: [393, 352] },   // Setup Welcome -> Next
-      { at: 110, click: [393, 352] },  // Choose Destination -> Next
-      { at: 150, click: [356, 277] },  // registration Question -> No
-      { at: 170, click: [356, 277] },  // Acrobat Question -> No
-      { at: 200, click: [320, 300] },  // 'Setup is complete' -> OK
-      { at: 260, key: 'Enter' },       // last-resort advance
+      { at: 90, page: [879, 739] },   // Setup Welcome -> Next
+      { at: 102, page: [892, 742] },  // Choose Destination (C:\MB4_6) -> Next
+      { at: 135, page: [756, 524] },  // "Would you like to register ..." -> No
+      { at: 158, page: [756, 538] },  // "install Acrobat 2.0 now?" -> No
+      { at: 186, page: [684, 538] },  // "Setup is complete ..." -> OK
     ],
     setupTailMs: 60_000,
-    times: [15, 45, 90, 150, 210],
-    what: { 15: 'loading', 45: 'boot', 90: 'setup', 150: 'setup', 210: 'name-screen' },
-    keep: [150, 210],
+    // Second launch (launchAndWalk's setup branch, unchanged): goHome via
+    // play-home -> done-home, shelf tile, then the save picker (GetReady)
+    // offers "Keep going" (ready-keep-going — already handled there). Measured
+    // by hand 2026-12-20: ~50 s after Keep going the Math Blaster title, then
+    // the BlasterPal name screen (alphabet keyboard), which waits for input.
+    // t0 is the second launch's picture (the canvas paints at boot, so t0 ≈
+    // the Keep going click): the title is ~t0+45-50 and 60 s catches it (it
+    // held 22+ s in the 2026-12-08 p2 leg); 120/180 s catch the name screen
+    // whenever it lands, since it persists until the child types.
+    times: [60, 120, 180],
+    what: { 60: 'name-screen', 120: 'name-screen', 180: 'name-screen' }, // 2026-12-20 run: already on the name screen at 60 s
+    keep: [60, 120, 180],
     playMoves: [],
   },
 };
