@@ -8,7 +8,7 @@
  */
 import { mkdir } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { WIN95_OS_SOURCE } from '../src/catalog/win95Steps';
+import { WIN95_OS_SOURCE, WIN98_OS_SOURCE } from '../src/catalog/win95Steps';
 import { setUpParentPassword } from './helpers';
 
 // This is an admin-form test, not a PWA/offline test. Blocking the worker keeps
@@ -166,7 +166,7 @@ test('Windows 95 ISO offers the Win95 template, includes the OS, and enables Try
 
   const template = page.getByTestId(`add-tryit-template-${WIN95_ID}`);
   await expect(template).toBeVisible();
-  await expect(template.locator('option')).toHaveText(['Windows 95 CD']);
+  await expect(template.locator('option')).toHaveText(['Windows 95 CD', 'Windows 98 CD']);
   await expect(template).toHaveValue('win95-cd');
   await expect(page.getByTestId(`add-tryit-win95-hint-${WIN95_ID}`)).toBeVisible();
 
@@ -191,6 +191,14 @@ test('Windows 95 ISO offers the Win95 template, includes the OS, and enables Try
   await panel.scrollIntoViewIfNeeded();
   await mkdir('docs/screenshots/tryit-win95', { recursive: true });
   await page.screenshot({ path: 'docs/screenshots/tryit-win95/01-panel.png', fullPage: true, timeout: 30_000 });
+
+  // The same disc can go onto Windows 98 (docs/adr/0040): its own hint and its own OS download.
+  await template.selectOption('win98-cd');
+  await expect(page.getByTestId(`add-tryit-win98-hint-${WIN95_ID}`)).toBeVisible();
+  // Over a GiB the panel switches to one decimal of GB: 400 MiB + 701,683,555 B reads "1.0 GB".
+  const win98Gb = ((WIN95_BYTES + WIN98_OS_SOURCE.size) / 1024 ** 3).toFixed(1);
+  await expect(sizeLine).toContainText(`Downloads ${win98Gb} GB`);
+  await expect(sizeLine).toContainText('(including Windows 98 from Archive.org)');
   // Deliberately do not click install: that would fetch the OS and disc.
 });
 
