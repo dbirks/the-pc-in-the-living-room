@@ -1,7 +1,96 @@
 # Completion report: Living Room PC (formerly Retro Learning)
 
-Latest round first (2026-12-09, on `main`, deployed). The sections after it are the 2026-12-08 report, kept as written. No media is committed.
+Latest round first (round 4, 2026-12-19/20, on `main`, deployed). The sections after it are the 2026-12-08 report, kept as written. No media is committed.
 Originally dated 2026-12-08. Written to the format in `docs/retro-learning/05-coding-agent-runbook.md`.
+
+## Round 4, 2026-12-19/20: Windows 95 in the browser, and a playability sweep
+
+Windows 95 games now run in the app on js-dos' DOSBox-X (ADR 0033, which supersedes 0032). Windows comes from
+Archive.org's `win95_in_dosbox` image at install time on the parent's machine, and the game's disc is given to
+Windows as a second hard disk. Nothing from a play session is kept. Everything below is on `main`, and the deploy of
+`8ff7c3a` is live (bundle `index-CgHstmvN.js`, checked against the deploy build).
+
+### Windows 95
+
+- **Runtime (`46d1698`, ADR 0033).** A recipe's `build.win95` names the OS image, the disc, byte patches and a
+  keyboard-only `prepare` script. At install the disc becomes an MBR + FAT16 `d.img` (`src/runtime/fat16.ts`).
+  A hidden emulator boots Windows, runs the disc's own Setup and the base fixes (High Color, the MPU-401 conflict
+  removed, an autostart entry), and shuts Windows down. C: is then read back into OPFS. Play boots both disks and
+  Windows starts the game.
+- **DK My Amazing Human Body: C4, "Worth a try".** It installs from Add games in about 8.5 minutes and plays from
+  the shelf, through the title and Contents (`docs/screenshots/dk-win95/app-01..07`). The pointer bug that kept
+  the right-hand third of the screen out of reach is fixed (`9d37faf`, ADR 0036). The guest drops bursts of three or
+  more mouse packets sent back to back, so every packet is now sent 30 ms apart, the anchor move included. On the
+  bare desktop, 30 of 30 measured taps landed within 1 px. In DK, "Take me apart" and a bottom-right tap land.
+  Play applies the current pointer settings over the ones stored at install, so DK installed earlier gets the fix
+  too (`1c7658e` tests it).
+  **What it still cannot do:** every activity first asks for the child's name, and that prompt never closes after OK.
+  The leads are in `docs/research/dk-name-dialog.md` and `docs/research/dk-sound.md`. The strongest is an
+  unbounded wait in MAHB.EXE on an audio-codec (ACM) conversion. It stays C4 until an activity can be played.
+- **Puzzle Bobble 2X: C3, "Worth a try" (`73505ed`).** A two-byte patch passes its CD-ROM check. Its sound,
+  music, CD and joystick options are turned off in the registry, because with DirectSound on it hangs on the
+  Taito logo (`docs/research/pb2-hang.md`). It plays Stage 1 from the shelf with the arrow keys and Space, with no
+  sound (`docs/screenshots/win95-tryit/pb2-03..05`).
+- **Left out, with the wall written down (ADR 0035):**
+  - After Dark Games 1998: its Setup's Welcome page never takes the keyboard, so nothing installs. Its disc was
+    also being called Mac-only; it is now read as a Windows/Mac hybrid (`9a44595`).
+  - Magic School Bus Volcano Adventure: its installer says it requires Windows 98 or later, and ScummVM does not
+    support its engine.
+- **Try it has a "Windows 95" class** (`src/catalog/tryIt.ts`). Its generic prepare got the same first-boot pause
+  and Run-line waits as DK's (`fd1716b`).
+
+### Playability sweep (Shortlist, fresh profile)
+
+Every Shortlist game was installed through the app in a fresh on-disk profile and played past its title, with the
+screenshots read (`docs/reports/shortlist-walk-2026-12-19.md`, `docs/screenshots/shortlist-walk/`). Nine games
+walked; Math Blaster 6-9 failed, and the two Windows 95 titles were checked by hand (above). What broke, and what
+was done:
+
+- **Math Blaster 6-9's first launch after an install trapped the emulator** 6–7 s in, during its first-boot copy of
+  about 39 MB onto C:. That happened on 7 of 7 fresh first launches, including one started 5 minutes after the
+  install, while later launches played on every build tried. ADR 0030's automatic relaunch did not cover it,
+  because the launcher cover kept the screen at "loading"; it does now (`1d9e93d`, with a test that fails without
+  the fix). The copy now happens at install time (`8ff7c3a`, `build.copyFromDisc`). Two fresh installs since:
+  one first launch didn't trap, the other trapped and the app's relaunch played. Both reached the player list
+  with no Trouble screen, so the copy wasn't the whole cause, but the child no longer sees the failure in
+  these runs.
+- **The Solar System zoom cropped its display test and Kids Setup** on any launch after the first. The zoom now
+  follows a picture cue, the orange border of the classroom board (`4246e15`, ADR 0034;
+  `docs/screenshots/msb-solar-system/zc-01..04`). A review then found that a stuck frame read could leave it
+  zoomed for good; fixed in `40b0ce9`.
+- **Puzzle Bobble 2X's search row and detail panel said "Tested here"** while its card said "Worth a try". Both now
+  follow the card: only C5 says "Tested here" (`2f6f083`).
+- The FAT16 reader reversed long file names made of several pieces (`1272601`), and an 11-character disc label
+  would not build (`1a21b40`).
+
+### Checks
+
+Run on `8ff7c3a`:
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm exec vitest run` | exit 0, 51 files, 755 tests |
+| `pnpm build` | exit 0 |
+| `pnpm e2e` (full Playwright suite, one run, on a clean export of HEAD) | exit 0, 14 passed in one run (3.5 min). Earlier runs that day each failed one test: a 101 KB Archive.org download was interrupted (network), and the offline-cache check missed `libscumm.so` while the disk had only 4 GB free; with 6 GB free it passed. |
+
+Screens re-walked at 1366, 1024 and 600 px wide on the current build: grown-up and kids' screens, 30 shots
+(`docs/reports/rewalk-2026-12-20.md`, `docs/screenshots/rewalk-2026-12-20/`). Nothing overflows, clips or
+overlaps; I read the 600 px shots myself. Minor: at 600 px some grown-up controls are under 40 px tall (Diagnostics'
+filter buttons at 36 px, Try it's checkbox, text links).
+
+### Not done / honest gaps
+
+- DK's activities are unreachable behind the name prompt (above). Windows 95 games keep nothing between sessions.
+- Puzzle Bobble 2X has no sound.
+- Math Blaster 6-9's first launch after an install can still trap; the app relaunches once by itself, and only if that also traps does a grown-up see Trouble (the next tap plays).
+- Installing a Windows 95 game is long: about 670 MB of downloads, then several minutes of hidden Setup. The
+  prepare script depends on this exact Windows image and on each installer's page order, and the install checks
+  its result on C: and fails loudly rather than shelving a game that cannot start.
+- Workers: Mistral 5 Nano did most of the code and research, Muse wrote ADRs and drafts, and Qwen4 did the browser
+  walks. Every result was reviewed, and screenshots were read by me, before commit. One Qwen4 walk looped at its
+  end; I stopped it and wrote up its results.
 
 ## Round 3, 2026-12-09: redesign, rename, Shortlist, new games, a green suite
 
