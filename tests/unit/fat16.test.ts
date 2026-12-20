@@ -433,24 +433,35 @@ describe('extraFiles', () => {
 // 4. VFAT long names, on the reader's side
 // ---------------------------------------------------------------------------
 
-/** The VFAT long-name records for one name, in the order they precede the 8.3 entry. */
+/** The eleven bytes of a DOS 8.3 name, including its space padding. */
+function shortNameBytes(short: string): Uint8Array {
+  const dot = short.indexOf('.');
+  const base = dot === -1 ? short : short.slice(0, dot);
+  const extension = dot === -1 ? '' : short.slice(dot + 1);
+  return text(`${base.padEnd(8, ' ').slice(0, 8)}${extension.padEnd(3, ' ').slice(0, 3)}`);
+}
+
+/** The VFAT long-name records for one name, in their on-disk order. */
 function longNameEntries(long: string, short: string): Uint8Array {
-  const chars = Array.from(long, (char) => char.charCodeAt(0));
+  // VFAT names are UTF-16LE code units, not Unicode code points.
+  const chars = long.split('').map((char) => char.charCodeAt(0));
   const records = Math.ceil(chars.length / 13);
-  const checksum = Array.from(short, (char) => char.charCodeAt(0)).reduce(
-    (sum, byte) => ((((sum & 1) << 15) | (sum >>> 1)) + byte) & 0xff,
+  const checksum = Array.from(shortNameBytes(short)).reduce(
+    (sum, byte) => ((((sum & 1) << 7) | (sum >>> 1)) + byte) & 0xff,
     0,
   );
   const out = new Uint8Array(records * 32);
   for (let record = 0; record < records; record += 1) {
     const at = record * 32;
-    out[at] = (record === 0 ? 0x40 : 0) | (records - record); // 0x40 marks the first of the set
+    const sequence = records - record; // highest sequence and 0x40 are physically first
+    out[at] = (record === 0 ? 0x40 : 0) | sequence;
     out[at + 11] = 0x0f; // the long-name attribute
     out[at + 12] = 0x00; // reserved
     out[at + 13] = checksum;
     for (const [slot, base] of [[1, 0], [14, 5], [28, 11]] as const) {
       for (let i = 0; i < (slot === 1 ? 5 : slot === 14 ? 6 : 2); i += 1) {
-        const used = record * 13 + base + i;
+        // Sequence 1 owns the first 13 characters, sequence 2 the next 13, etc.
+        const used = (sequence - 1) * 13 + base + i;
         const code = used < chars.length ? chars[used] : used === chars.length ? 0x0000 : 0xffff;
         out[at + slot + i * 2] = code & 0xff;
         out[at + slot + i * 2 + 1] = code >> 8;
@@ -461,31 +472,42 @@ function longNameEntries(long: string, short: string): Uint8Array {
 }
 
 /** The root directory of the fixture image, with long-name records pasted in. */
-function withLongNames(pairs: { short: string; long: string }[]): { offset: number; bytes: Uint8Array } {
+function withLongNames(
+  pairs: { short: string; long: string }[],
+  badChecksum = false,
+): { offset: number; bytes: Uint8Array } {
   const root = new Uint8Array(fixture.image.subarray(rootAt(), rootAt() + ROOT_BYTES));
   for (const pair of pairs) {
+    const shortBytes = shortNameBytes(pair.short);
     let slot = 32; // the volume label owns the first record
-    while (slot < root.length && field(root, slot, slot + 11) !== pair.short.padEnd(11, ' ')) slot += 32;
+    while (slot < root.length && !equalBytes(root.subarray(slot, slot + 11), shortBytes)) slot += 32;
     expect(slot, `${pair.short} is in the root directory`).toBeLessThan(ROOT_BYTES);
     let end = slot;
     while (end < root.length && root[end] !== 0) end += 32;
     const records = longNameEntries(pair.long, pair.short);
+    if (badChecksum) {
+      for (let at = 0; at < records.length; at += 32) records[at + 13] ^= 0xff;
+    }
     root.copyWithin(slot + records.length, slot, end); // make room in front of the 8.3 entry
     root.set(records, slot);
   }
   return { offset: rootAt(), bytes: root };
 }
 
+const THREE_RECORD_NAME = 'My Amazing Human Body Readme.txt'; // 32 UTF-16 code units: three records
+
 describe('long names', () => {
-  it('reads a VFAT name and its 8.3 twin as one entry, either way up', async () => {
-    // The writer made the short names from the paths 'PROGRA~1' and 'LRPC'; the
-    // long-name records in front of them are pasted into a copy of the root
-    // directory by hand, because this writer never emits any. 'Program Files'
-    // fits one record, 'Little Games Runtimes' needs two.
+  it('assembles one-, two-, and three-record VFAT names by sequence number', async () => {
+    // The writer never emits LFN records, so paste them into a copy of the root
+    // directory. The fixture helper writes the highest sequence first and puts
+    // sequence 1's characters in the record immediately before the 8.3 entry.
     const source = overlayed(
       bytesSource(fixture.image),
-      // One paste call: both sets of records go into the same copy of the region.
-      withLongNames([{ short: 'PROGRA~1', long: 'Program Files' }, { short: 'LRPC', long: 'Little Games Runtimes' }]),
+      withLongNames([
+        { short: 'PROGRA~1', long: 'Program Files' },
+        { short: 'LRPC', long: 'Little Games Runtimes' },
+        { short: 'ZERO.DAT', long: THREE_RECORD_NAME },
+      ]),
     );
     const listing = await fat16ReadDir(source, '');
     expect(listing.find((entry) => entry.shortName === 'PROGRA~1')).toMatchObject({
@@ -498,20 +520,37 @@ describe('long names', () => {
       shortName: 'LRPC',
       dir: true,
     });
+    expect(listing.find((entry) => entry.shortName === 'ZERO.DAT')).toMatchObject({
+      name: THREE_RECORD_NAME,
+      shortName: 'ZERO.DAT',
+      dir: false,
+    });
     expect(listing.map((entry) => entry.name).sort()).toEqual([
       'AAA',
       'CLUSTER.BIN',
       'Little Games Runtimes',
+      THREE_RECORD_NAME,
       'OVER1.BIN',
       'Program Files',
       'RND300K.BIN',
-      'ZERO.DAT',
     ]);
     for (const path of ['PROGRAM FILES/X', 'Progra~1/x', 'program files/X', 'PROGRA~1/X']) {
       expect(asText((await fat16ReadFile(source, path)) ?? new Uint8Array()), path).toBe(asText(EXTRA['PROGRA~1/X']));
     }
     expect(asText((await fat16ReadFile(source, 'Little Games Runtimes/RUN.REG')) ?? new Uint8Array()))
       .toBe(asText(EXTRA['LRPC/RUN.REG']));
+  });
+
+  it('keeps the 8.3 name when the long-name checksum does not match', async () => {
+    const source = overlayed(
+      bytesSource(fixture.image),
+      withLongNames([{ short: 'ZERO.DAT', long: THREE_RECORD_NAME }], true),
+    );
+    const listing = await fat16ReadDir(source, '');
+    expect(listing.find((entry) => entry.shortName === 'ZERO.DAT')).toMatchObject({
+      name: 'ZERO.DAT',
+      shortName: 'ZERO.DAT',
+    });
   });
 });
 

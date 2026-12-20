@@ -1031,52 +1031,78 @@ function entryShortName(raw: Uint8Array): string {
   return ext === '' ? base : `${base}.${ext}`;
 }
 
-/** A VFAT long name entry's 13 characters, padding removed. */
+/** A VFAT long name entry's 13 characters, with terminator and padding removed. */
 function longNameChars(raw: Uint8Array): string {
   let out = '';
   for (const at of [1, 14, 28]) {
     for (let i = 0; i < (at === 1 ? 5 : at === 14 ? 6 : 2); i += 1) {
       const code = raw[at + i * 2] | (raw[at + i * 2 + 1] << 8);
-      out += code === 0x0000 || code === 0xffff ? '' : String.fromCharCode(code);
+      if (code === 0x0000 || code === 0xffff) return out;
+      out += String.fromCharCode(code);
     }
   }
   return out;
+}
+
+/** VFAT's rotate-right checksum over the eleven raw 8.3 name bytes. */
+function shortNameChecksum(raw: Uint8Array): number {
+  let sum = 0;
+  for (let i = 0; i < 11; i += 1) {
+    sum = ((((sum & 1) << 7) | (sum >>> 1)) + raw[i]) & 0xff;
+  }
+  return sum;
 }
 
 /**
  * The entries of a directory's records: deleted slots, `.`/`..`, volume labels
  * and the long-name half of an entry are not entries; a `Program Files`/`PROGRA~1`
  * pair is one entry with both names.
+ *
+ * LFN records are physically highest sequence first, with 0x40 on that record;
+ * sequence 1 is immediately before the 8.3 entry. Store each piece by sequence
+ * number, then join sequence 1 upwards. A long name is used only when every
+ * piece is present and its checksum matches the short entry.
  */
 function parseEntries(records: Uint8Array): (Fat16Entry & { cluster: number })[] {
   const out: (Fat16Entry & { cluster: number })[] = [];
-  let long: { parts: string[] } | null = null;
+  let long: { parts: (string | undefined)[]; checksum: number } | null = null;
   for (let at = 0; at + 32 <= records.length; at += 32) {
     const raw = records.subarray(at, at + 32);
     if (raw[0] === 0x00) break; // the end of the directory
     const attr = raw[11];
-    if (attr === 0x0f) {
-      // VFAT stores a long name in records of at most 13 characters, back to front:
-      // the first physical record carries the highest sequence number and the 0x40
-      // bit. The name is only used when the whole set is there.
-      const seq = raw[0] & 0x3f;
-      if ((raw[0] & 0x40) !== 0) long = { parts: Array.from({ length: seq }, () => '') };
-      // the first physical record carries the highest sequence number and the
-      // first 13 characters, so a record's place in the name is count minus seq
-      if (long !== null && seq >= 1 && seq <= long.parts.length) long.parts[long.parts.length - seq] = longNameChars(raw);
-      continue;
-    }
     if (raw[0] === 0xe5 || attr === 0x08 || raw[0] === 0x2e) {
       long = null;
       continue; // deleted, a volume label, or '.' / '..'
     }
+    if (attr === 0x0f) {
+      const seq = raw[0] & 0x1f;
+      if ((raw[0] & 0x40) !== 0) {
+        long = seq === 0 ? null : {
+          parts: Array.from({ length: seq }, () => undefined),
+          checksum: raw[13],
+        };
+      }
+      if (long !== null) {
+        if (seq === 0 || seq > long.parts.length || raw[13] !== long.checksum) {
+          long = null; // an incomplete or inconsistent set cannot supply a name
+        } else {
+          long.parts[seq - 1] = longNameChars(raw);
+        }
+      }
+      continue;
+    }
     const view = new DataView(records.buffer, records.byteOffset + at, 32);
     const shortName = entryShortName(raw);
-    const assembled = long === null ? '' : long.parts.join('');
+    let name = shortName;
+    if (
+      long !== null
+      && long.checksum === shortNameChecksum(raw)
+      && long.parts.every((part) => part !== undefined && part.length > 0)
+    ) {
+      name = long.parts.join('');
+    }
     out.push({
-      name: long !== null && assembled.length > 0 && long.parts.every((part) => part.length > 0)
-        ? assembled
-        : shortName,
+      name,
       shortName,
       size: view.getUint32(28, true),
       dir: (attr & 0x10) !== 0,
