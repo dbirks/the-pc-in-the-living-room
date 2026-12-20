@@ -1237,7 +1237,7 @@ describe('Win 3.1 recipe specs', () => {
   // each carries the ADR 0020 shape (Windows on C:, the driver packed at UPPERCASE
   // c/WINDOWS/DBOXMPI.DRV, the [boot] mouse.drv patch, integration pointing) and
   // differs only in how its disc reaches D:.
-  it('math-blaster-6-9 ships the Windows 3.1 re-master: raw track dump via isoFrom, copy-install launch', () => {
+  it('math-blaster-6-9 ships the Windows 3.1 re-master with an install-time MATH1 copy and guarded fallback', () => {
     const recipe = getRecipe('math-blaster-6-9')!;
     expect(recipe.platform).toBe('Win3.1');
     expect(recipe.sources.find((s) => s.role === 'cd')).toMatchObject({
@@ -1247,13 +1247,14 @@ describe('Win 3.1 recipe specs', () => {
       sha1: '9ef3be0ff69e76af28055882456a1907de677af1',
     });
     const spec = parseJsdosBuild(recipe.build);
+    expect(spec.copyFromDisc).toEqual([{ from: 'MATH1/', to: 'c/MATH1/' }]);
     expect(autoexecLines(spec)).toEqual(expect.arrayContaining([
       'mount c c',
       'imgmount d d/DISC.IMG -t iso',
       'imgmount r -t ram -size 16384',
-      // The disc's installer refuses Windows 3.1 (Error 102, no _INST16.EX_), so the
-      // recipe copy-installs D:\MATH1 to C:\MATH1 itself in a batch (win31-editions2
-      // 2026-12-08) and one line in [autoexec] calls it.
+      // The disc's installer refuses Windows 3.1 (Error 102, no _INST16.EX_). The
+      // builder packs D:\MATH1 into C:\MATH1 at install time; this batch retains
+      // the guarded copy as a fallback and one line in [autoexec] calls it.
       'c:\\w31mb',
     ]));
     const mbWrites = recipe.build.writes as { path: string; text: string }[];

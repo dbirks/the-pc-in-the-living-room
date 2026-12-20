@@ -30,6 +30,14 @@ export interface SourceFile {
   role: 'game' | 'os' | 'cd' | 'extra';
 }
 
+/** A flat directory to copy from a raw `isoFrom` disc into the bundle. */
+export interface DiscCopy {
+  /** Disc-relative directory, `/`-separated; a trailing `/` is optional. */
+  from: string;
+  /** Destination bundle directory below a drive folder; a trailing `/` is optional. */
+  to: string;
+}
+
 export interface Recipe {
   id: string; // stable, also used as gameId for curated installs
   title: string; // child-facing name, short

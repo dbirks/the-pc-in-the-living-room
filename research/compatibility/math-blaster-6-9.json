@@ -174,10 +174,15 @@
       "date": "2026-12-20",
       "by": "orchestrator",
       "what": "First launch after an install traps the emulator (wasm 'unreachable' / 'null function') about 6-7 s in, during c\\W31MB.BAT's first-boot copy of ~39 MB onto C:: 4 of 4 in the Shortlist walk (docs/reports/shortlist-walk-2026-12-19.md) and 3 of 3 fresh installs through the app here, including one launched 5 minutes after the install finished, so it is the first boot, not the time since install. Later launches played on every build tried (12-11 c1f11f8, 46d1698, today's), reaching the player list. The trap was a Trouble screen because the launcher cover kept the phase at 'loading' and ADR 0030's one relaunch only counted 'playing'; commit 1d9e93d extends it to a covered launch. With it: one fresh install's relaunch trapped again (Trouble), the other's relaunch survived. Known issue, not fixed at the root: moving the copy to install time would remove it."
+    },
+    {
+      "date": "2026-12-20",
+      "by": "orchestrator",
+      "what": "MATH1 is now packed onto C: at install (build.copyFromDisc, src/runtime/disc-copy.ts), so W31MB.BAT's first-boot copy is skipped. Two fresh installs through the app, each launched from the shelf right after: the first did not trap and reached the player list; the second trapped 7.6 s in, the app relaunched it by itself (commit 1d9e93d), and the relaunch reached the player list. No Trouble screen either time. So the copy was not the whole cause (the first boot still traps sometimes) but the child-visible failure is gone in these two runs."
     }
   ],
   "knownIssues": [
-    "The first launch after an install often traps the emulator during the first-boot copy onto C: (2026-12-20, 7 of 7 fresh first launches). The app now relaunches once by itself; that relaunch can trap too, and then a grown-up sees Trouble and the next tap plays. A fix at the root is to copy MATH1 onto C: at install time instead of at first boot.",
+    "The first launch after an install can still trap the emulator ~7 s in (2026-12-20: 1 of 2 fresh installs after MATH1 moved to install time; 7 of 7 before). The app relaunches once by itself and that relaunch played both times measured; if the relaunch traps too, a grown-up sees Trouble and the next tap plays.",
     "'Math Blaster Ages 6-9' is Mega Math Blaster, NOT Episode I: In Search of Spot (1993 DOS / 1994 Windows) and not the 1999-2002 grade-school line - three distinct families get conflated in listings.",
     "2-disc set: an incomplete acquisition (Disc 1 only) may refuse to run - the Archive item itself apologises for missing Disc 2.",
     "Needs a Video-for-Windows 1.1 runtime: measured 2026-12-08 that this title's seven AVIs are all Cinepak with MS-ADPCM audio, and the payload opens them through MMSYSTEM's MCI (`AVIVideo`), not through a static MSVIDEO import — so the guest needs msvideo/avifile/mciavi/iccvid/msacm + the `[mci]`/`[drivers]`/`[mci extensions]` registrations, which the recipe now installs. The Win9x/v86 route would need the same for the 1996 disc.",

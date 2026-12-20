@@ -965,8 +965,9 @@ export const recipes: Recipe[] = [
     // 519,920 B, 27 segments). The disc's SETUP.INI does say `16on16=Y`, but that is
     // a leftover: its Setup.EXE ships no _INST16.EX_ and answers "Error 102" on a
     // Windows 3.1 desktop (measured through the app 2026-12-08), so nothing is ever
-    // installed through it — see c\W31MB.BAT in `writes` for the copy-install that
-    // stands in, and research/compatibility/math-blaster-6-9.json for the evidence.
+    // installed through it — `build.copyFromDisc` performs the install-time
+    // MATH1 copy, with c\W31MB.BAT in `writes` keeping its guarded fallback;
+    // research/compatibility/math-blaster-6-9.json has the evidence.
     // The disc is a Toast-built Mac/PC hybrid volume (PVD created 2001-04-27)
     // dumped as a loose MODE2/2352 track, so it mounts through `isoFrom`: the
     // builder re-frames its sectors into a clean image and keeps the disc's own
@@ -1064,6 +1065,9 @@ export const recipes: Recipe[] = [
           'DISPDIB.DLL',
         ]),
       ],
+      // MATH1 is flat on this disc, so a non-recursive directory copy is the
+      // same file set as the old DOS `copy d:\math1\*.* c:\math1\` command.
+      copyFromDisc: [{ from: 'MATH1/', to: 'c/MATH1/' }],
       backend: 'dosboxX',
       memsize: 16,
       writes: [
@@ -1078,17 +1082,17 @@ export const recipes: Recipe[] = [
         // `MATH1` folder is self-contained (SETUP.PKG lists exactly this payload
         // set, 66 entries; the 16-bit engine is `mathb16.exe` + 11 DLLs + the
         // 29.8 MB `MEGAMB.RES` resource), so copy-install is file copies:
-        //   * `copy d:\math1\*.* c:\math1\` — plain DOS built-ins only. DOSBox-X
-        //     has no internal XCOPY (its wiki lists XCOPY as an *external* command
-        //     from FreeDOS; https://github.com/joncampbell123/dosbox-x/wiki/
-        //     DOSBox%E2%80%90X%E2%80%99s-Supported-Commands), so the task's `xcopy`
-        //     suggestion is out and `copy`/`mkdir` it is.
-        //   * every file is copied, including the >1 MB AVIs: the engine is
-        //     Atlas/Davidson multimedia and the intro is `HIGHNOON.AVI` (8.3 MB) —
-        //     skipping them would trade a 1.9 MB copy for a likely hang, so the
-        //     ~39 MB goes to C: and rides the app's filesystem save once; the copy
-        //     is guarded by `if not exist c:\math1\mbedit16.exe`, so a run that
-        //     died mid-copy resumes rather than re-copies.
+        //   * `build.copyFromDisc` packs every direct child of the flat disc
+        //     `MATH1` directory into `c/MATH1/` at install time, reading the
+        //     re-framed ISO. This is the same file set as the old DOS
+        //     `copy d:\math1\*.* c:\math1\`, including the >1 MB AVIs: the engine
+        //     is Atlas/Davidson multimedia and the intro is `HIGHNOON.AVI`
+        //     (8.3 MB), so skipping them would trade a 1.9 MB copy for a likely
+        //     hang. The ~39 MB now rides in the bundle, not in a first-boot copy.
+        //   * DOSBox-X has no internal XCOPY (external/FreeDOS only), which is
+        //     why the old fallback uses plain `copy`. W31MB.BAT retains its
+        //     guarded copy for an older/partial install; with this bundle's
+        //     `if exist c:\math1\mbedit16.exe` guard, that branch is skipped.
         //   * MATHB16.INI is NOT copied from the disc: the shipped one puts the
         //     640x480 `atMenu` frame at left=320/top=272 (off-screen on a 640x480
         //     desktop) and points FileOpenDir/PATH at `C:\MATH1\QATEST\…`, a
@@ -1174,8 +1178,8 @@ export const recipes: Recipe[] = [
       }],
       autoexec: [
         'imgmount r -t ram -size 16384',
-        // One line, because the decision tree (copy on first boot, launch after,
-        // fall back to the disc's setup if the copy cannot be done) is too long for
+        // One line, because the decision tree (launch the install-time copy,
+        // fall back to the disc's setup if that copy is absent) is too long for
         // a bare `[autoexec]` sequence and lives in c\W31MB.BAT instead.
         'c:\\w31mb',
       ],
@@ -1197,10 +1201,12 @@ export const recipes: Recipe[] = [
       // wins — and choosing a player is left to them: the script ends at the roster.
       //
       // Waits count from the first painted frame, which for this guest is the DOS
-      // `autoexec` screen and not the launcher. The two opening pure waits are the
-      // boot plus the 39 MB first-run copy onto C: — ~110 s, the point at which
-      // `spikes/c5-sweep/steps/mb69-zoe.json` saw `atMenu` — and the 60 s bound on
-      // one wait is why that is two steps rather than one.
+      // `autoexec` screen and not the launcher. The two opening pure waits retain
+      // the measured boot-plus-old-first-run-copy budget (~110 s, the point at
+      // which `spikes/c5-sweep/steps/mb69-zoe.json` saw `atMenu`). MATH1 is now
+      // packed at install time, so that copy is gone; the timings are deliberately
+      // unchanged pending a live re-measurement, and the 60 s bound on one wait is
+      // why that is two steps rather than one.
       launchSteps: [
         { waitMs: 60_000 },
         { waitMs: 50_000 },

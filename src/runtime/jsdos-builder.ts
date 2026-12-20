@@ -38,11 +38,14 @@ import {
   measureIso9660,
   probeRawIso,
   rawIsoToIsoChunks,
+  type ByteSource,
   type IsoFileInput,
   type IsoImageInput,
   type RawIsoShape,
 } from './iso9660';
-import type { Builder, Recipe } from '../catalog/types';
+import { listIso, openIsoFile, type IsoEntry } from './fat16';
+import { rawIsoByteSource } from './disc-copy';
+import type { Builder, DiscCopy, Recipe } from '../catalog/types';
 import { readFile, remove, writeFile } from '../lib/opfs';
 import type { LaunchConfig } from '../lib/types';
 
@@ -269,6 +272,13 @@ export interface JsdosBuildSpec {
    */
   files?: { source: string; path: string; member?: string }[];
   /**
+   * Flat directories to copy from the raw disc of an `isoFrom` mount into the
+   * bundle at install time. `from` is disc-relative (`MATH1/`); `to` is a bundle
+   * directory below a drive (`c/MATH1/`). Nested directories are not copied.
+   * This is for a raw track/plain ISO mount, not a ZIP rebuilt as an ISO.
+   */
+  copyFromDisc?: DiscCopy[];
+  /**
    * Key/value patches applied to small text entries of a packed zip while it is
    * planned (bundle path, e.g. `c/INIBACK/SYSTEM.INI`): every line that assigns
    * `key` is rewritten to `key=value`, in place, so it stays inside its section.
@@ -455,6 +465,24 @@ export function parseJsdosBuild(build: Record<string, unknown>): JsdosBuildSpec 
     });
   } else if (files !== undefined) {
     throw new JsdosBuildError('jsdos build.files must be an array');
+  }
+  const copyFromDisc = build['copyFromDisc'];
+  if (Array.isArray(copyFromDisc)) {
+    spec.copyFromDisc = copyFromDisc.map((raw, index) => {
+      if (typeof raw !== 'object' || raw === null) {
+        throw new JsdosBuildError(`jsdos build.copyFromDisc[${index}] is not an object`);
+      }
+      const one = raw as Record<string, unknown>;
+      if (typeof one['from'] !== 'string' || safeDirectoryPath(one['from'], false) === null) {
+        throw new JsdosBuildError(`jsdos build.copyFromDisc[${index}].from must be a safe disc-relative directory`);
+      }
+      if (typeof one['to'] !== 'string' || safeDirectoryPath(one['to'], true) === null) {
+        throw new JsdosBuildError(`jsdos build.copyFromDisc[${index}].to must be a safe bundle directory below a drive folder`);
+      }
+      return { from: one['from'].trim(), to: one['to'].trim() };
+    });
+  } else if (copyFromDisc !== undefined) {
+    throw new JsdosBuildError('jsdos build.copyFromDisc must be an array');
   }
   const patches = build['patches'];
   if (Array.isArray(patches)) {
@@ -724,6 +752,14 @@ export const GAME_END_STEP = 'exit';
  * Exported for the unit tests.
  */
 const SAFE_BUNDLE_PATH = /^[A-Za-z0-9][A-Za-z0-9 ._%+-]*(\/[A-Za-z0-9][A-Za-z0-9 ._%+-]*)*$/;
+
+/** Validate a directory while allowing the recipe's optional trailing slash. */
+function safeDirectoryPath(value: string, bundle: boolean): string | null {
+  const path = value.trim().replace(/\/+$/, '');
+  if (path === '' || !SAFE_BUNDLE_PATH.test(path)) return null;
+  if (bundle && !/^[A-Za-z]\//.test(path)) return null;
+  return path;
+}
 
 /** An 8.3-ish rename target for a packed file: no blanks, no quoting tricks. */
 const SAFE_RENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
@@ -1416,6 +1452,12 @@ function safeEntryPath(name: string): string | null {
 // streaming ZIP writer (store + verbatim deflate copy)
 // ---------------------------------------------------------------------------
 
+interface RawDiscSource {
+  file: File;
+  shape: RawIsoShape;
+  sectors: number;
+}
+
 interface PendingEntry {
   name: string;
   /** Folder record (`wlibzip` does not create missing parents, see ADR 0007). */
@@ -1436,6 +1478,8 @@ interface PendingEntry {
   iso?: IsoImageInput;
   /** A raw track dump, re-framed to 2048-byte sectors as it is streamed. */
   raw?: { file: File; shape: RawIsoShape; sectors: number };
+  /** A file from the logical ISO view of a raw `isoFrom` source. */
+  discFile?: { source: ByteSource; entry: IsoEntry };
 }
 
 // 2024-01-01 00:00:00 — a fixed timestamp keeps rebuilt bundles byte-identical.
@@ -1519,6 +1563,17 @@ async function* zipChunks(entries: readonly PendingEntry[]): AsyncGenerator<Uint
         yield chunk;
         offset += chunk.length;
         if (offset >= U32_MAX) throw new JsdosBuildError('bundle would be larger than 4 GB; not supported');
+      }
+    } else if (entry.discFile !== undefined) {
+      let copied = 0;
+      for await (const chunk of openIsoFile(entry.discFile.source, entry.discFile.entry)) {
+        yield chunk;
+        copied += chunk.length;
+        offset += chunk.length;
+        if (offset >= U32_MAX) throw new JsdosBuildError('bundle would be larger than 4 GB; not supported');
+      }
+      if (copied !== entry.uncompressedSize) {
+        throw new JsdosBuildError(`${entry.name}: disc file ended after ${copied} of ${entry.uncompressedSize} bytes`);
       }
     } else if (entry.copy) {
       let done = 0;
@@ -1789,6 +1844,7 @@ async function planIsoSource(
   folder: string,
   label: string,
   report: (done: number) => void,
+  onRawDisc?: (raw: RawDiscSource) => void,
 ): Promise<PendingEntry[]> {
   const entries = folderEntries(folder, ISO_IMAGE, new Set<string>());
   const path = `${folder}/${ISO_IMAGE}`;
@@ -1801,6 +1857,7 @@ async function planIsoSource(
       );
     }
     const sectors = Math.min(shape.volumeSectors, shape.sectors);
+    onRawDisc?.({ file, shape, sectors });
     const crc = new Crc32();
     let done = 0;
     for await (const chunk of rawIsoToIsoChunks(source, shape, sectors)) {
@@ -1868,9 +1925,10 @@ async function planSource(
   patches?: readonly { path: string; set: readonly { key: string; value: string; section?: string }[] }[],
   iso?: { folder: string; label: string },
   winIniMouseKeys?: boolean,
+  onRawDisc?: (raw: RawDiscSource) => void,
 ): Promise<PendingEntry[]> {
   if (iso !== undefined) {
-    return planIsoSource(file, iso.folder, iso.label, report);
+    return planIsoSource(file, iso.folder, iso.label, report, onRawDisc);
   }
   if (!file.name.toLowerCase().endsWith('.zip')) {
     // A plain file (an .exe, a .bin, an image) is stored as-is under the drive,
@@ -1949,6 +2007,114 @@ async function planSource(
   return out;
 }
 
+interface PlannedDiscCopy {
+  target: string;
+  entry: IsoEntry;
+}
+
+/**
+ * Resolve `copyFromDisc` against the one raw `isoFrom` source, then CRC each
+ * selected file. The resulting entries re-open the same logical ISO view when
+ * the ZIP is written, so a 39 MB install directory is streamed twice rather
+ * than held in memory. Only direct children are selected: this is the DOS
+ * `copy d:\\MATH1\\*.* c:\\MATH1\\` shape, not a recursive directory copy.
+ */
+async function planDiscCopies(
+  copies: readonly DiscCopy[],
+  discs: readonly RawDiscSource[],
+  planned: PendingEntry[],
+  report: (fraction: number) => void,
+): Promise<void> {
+  if (discs.length !== 1) {
+    throw new JsdosBuildError(
+      discs.length === 0
+        ? 'build.copyFromDisc needs a raw (non-ZIP) isoFrom mount'
+        : 'build.copyFromDisc needs exactly one raw isoFrom mount',
+    );
+  }
+  const disc = discs[0]!;
+  const source = rawIsoByteSource(disc.file, disc.shape, disc.sectors);
+  let entries: IsoEntry[];
+  try {
+    entries = (await listIso(source)).entries;
+  } catch (err) {
+    throw new JsdosBuildError(`could not read ${disc.file.name} for build.copyFromDisc (${String(err)})`);
+  }
+
+  const dirs = new Set<string>();
+  for (const entry of planned) {
+    if (entry.directory) dirs.add(entry.name.slice(0, -1));
+  }
+  const seenTargets = new Set<string>();
+  const plans: PlannedDiscCopy[] = [];
+  for (let index = 0; index < copies.length; index += 1) {
+    const one = copies[index]!;
+    const from = one.from.replace(/\/+$/, '');
+    const to = one.to.replace(/\/+$/, '');
+    const sourceDirectory = entries.find(
+      (entry) => entry.dir && entry.path.toLowerCase() === from.toLowerCase(),
+    );
+    if (sourceDirectory === undefined) {
+      throw new JsdosBuildError(
+        `build.copyFromDisc[${index}] source directory ${JSON.stringify(from)} was not found on ${disc.file.name}`,
+      );
+    }
+    const prefix = `${from.toLowerCase()}/`;
+    const children = entries.filter((entry) => {
+      if (entry.dir || !entry.path.toLowerCase().startsWith(prefix)) return false;
+      return !entry.path.slice(prefix.length).includes('/');
+    });
+    const parts = to.split('/');
+    // A trailing slash makes folderEntries record the destination itself as
+    // well as its parents, including for an empty source directory.
+    planned.push(...folderEntries(parts[0]!, `${parts.slice(1).join('/')}/`, dirs));
+    for (const entry of children) {
+      const name = entry.path.slice(prefix.length).toUpperCase();
+      const target = `${to}/${name}`;
+      if (safeEntryPath(name) !== name || !SAFE_BUNDLE_PATH.test(target)) {
+        throw new JsdosBuildError(`build.copyFromDisc[${index}] has an unsafe disc file name ${JSON.stringify(entry.path)}`);
+      }
+      const key = target.toLowerCase();
+      if (seenTargets.has(key)) {
+        throw new JsdosBuildError(`build.copyFromDisc has duplicate destination ${target}`);
+      }
+      seenTargets.add(key);
+      plans.push({ target, entry });
+    }
+  }
+
+  const total = plans.reduce((sum, plan) => sum + plan.entry.size, 0);
+  let done = 0;
+  for (const plan of plans) {
+    const crc = new Crc32();
+    let fileDone = 0;
+    for await (const chunk of openIsoFile(source, plan.entry)) {
+      crc.update(chunk);
+      fileDone += chunk.length;
+      done += chunk.length;
+      report(total === 0 ? 1 : Math.min(1, done / total));
+    }
+    if (fileDone !== plan.entry.size) {
+      throw new JsdosBuildError(
+        `${disc.file.name}/${plan.entry.path}: read ${fileDone} of ${plan.entry.size} bytes`,
+      );
+    }
+    // Like `files` and `writes`, an explicitly requested copy replaces an
+    // existing packed file at the same case-insensitive bundle path.
+    for (let index = planned.length - 1; index >= 0; index -= 1) {
+      if (planned[index]!.name.toLowerCase() === plan.target.toLowerCase()) planned.splice(index, 1);
+    }
+    planned.push({
+      name: plan.target,
+      method: 0,
+      crc: crc.value,
+      compressedSize: fileDone,
+      uncompressedSize: fileDone,
+      discFile: { source, entry: plan.entry },
+    });
+  }
+}
+
 /** The URL js-dos loads and persists under (its persistence key, ADR 0001). */
 export function bundleUrlFor(gameId: string): string {
   return `${BUNDLE_URL_PREFIX}games/${gameId}/${BUNDLE_FILE}`;
@@ -1994,6 +2160,7 @@ export async function resolveBuildSpec(gameId: string, recipe: Recipe): Promise<
     spec.writes === undefined &&
     spec.patches === undefined &&
     spec.files === undefined &&
+    spec.copyFromDisc === undefined &&
     spec.mounts.every((mount) => mount.as === undefined && mount.label === undefined && mount.isoFrom === undefined)
   ) {
     const probe = spec.mounts[0]!;
@@ -2025,6 +2192,7 @@ async function build(
   const sizeOf = (name: string): number => recipe.sources.find((source) => source.name === name)?.size ?? 0;
 
   const planned: PendingEntry[] = [];
+  const discSources: RawDiscSource[] = [];
   // Two mounts can share one download: a CD game's folder mount (C:) and its
   // image mount (D:) both come from the same zip, and copying 371 MB twice into
   // one bundle is how you get a 742 MB bundle that takes four minutes to boot.
@@ -2042,6 +2210,9 @@ async function build(
     .reduce((sum, mount) => sum + sizeOf(mount.source), 0);
   let doneBytes = 0;
   let mountIndex = 0;
+  // Reserve the last part of the planning phase for the second read of a disc
+  // when copyFromDisc asks for it; otherwise retain the existing progress scale.
+  const mountProgressMax = spec.copyFromDisc?.length ? 0.80 : 0.95;
   for (const mount of spec.mounts) {
     if (!packsOwnSource(mount)) continue; // an image inside another mount
     if (packedFrom.has(mount.source) && planned.some((entry) => entry.name.startsWith(`${mount.drive}/`))) {
@@ -2054,7 +2225,7 @@ async function build(
     const fileSize = sizeOf(mount.source);
     const report = (done: number): void => {
       const fraction = packBytes > 0 ? (base + done) / packBytes : 1;
-      onProgress?.(Math.min(0.95, fraction * 0.95), label);
+      onProgress?.(Math.min(mountProgressMax, fraction * mountProgressMax), label);
     };
     let file: File;
     try {
@@ -2074,11 +2245,19 @@ async function build(
         // mouse acceleration is the one thing that breaks the mickey→pixel
         // arithmetic; `win31MouseNoAccel: false` opts out (ADR 0018).
         spec.win31MouseNoAccel ?? spec.pointerForward === 'relative',
+        (raw) => discSources.push(raw),
       )),
     );
     doneBytes += fileSize;
   }
   if (planned.length === 0) throw new JsdosBuildError('nothing to pack: every mount is an image inside another mount');
+
+  if (spec.copyFromDisc?.length) {
+    await planDiscCopies(spec.copyFromDisc, discSources, planned, (fraction) => {
+      onProgress?.(Math.min(0.95, 0.80 + fraction * 0.15), 'copying files from disc');
+    });
+    onProgress?.(0.95, 'copying files from disc');
+  }
 
   // App-served binaries (`files`): a recipe source — same fetch, same digest
   // check as a game disc — copied verbatim to a named guest-tree path instead
