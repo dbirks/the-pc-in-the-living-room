@@ -1,7 +1,45 @@
 # Completion report: Living Room PC (formerly Retro Learning)
 
-Latest round first (round 5, 2026-12-19, on `main`, deployed). The sections after it are the 2026-12-08 report, kept as written. No media is committed.
+Latest round first (round 6, 2026-12-20, on `main`, deployed). The sections after it are the 2026-12-08 report, kept as written. No media is committed.
 Originally dated 2026-12-08. Written to the format in `docs/retro-learning/05-coding-agent-runbook.md`.
+
+## Round 6, 2026-12-20: Windows 98 — MSB Volcano Adventure installs from Add games and plays from the shelf
+
+Everything below is on `main`: `760b554` (the Windows 98 route), `443a6e0` (Volcano at C4, ADR 0040), `74275a4` (After Dark on Windows 98, ADR 0041), `292bc01` (the Windows 95 re-check) and `6150792` (the e2e update). Deploy `ec01f389`; the live bundle `index-UlXfuJyU.js` matched the build.
+
+### Windows 98
+
+- **Source.** Archive.org's `windows-98-in-dosbox-x`, `WinBox 98 SE.zip` (701,683,555 B, sha1 `beec94f0…`), is fetched at install and never committed. Its drive is a 4.3 GB FAT32 image stored with Deflate64, which neither the browser nor the earlier zip reader could open.
+- **Method (ADR 0040).** The app streams the member through a new Deflate64 decoder (`src/runtime/inflate64.ts`, about 170 MB/s; it matched a reference decoder on the real 4.29 GB member). A FAT32 compactor (`src/runtime/fat32compact.ts`) keeps only the 75,100 used clusters plus 192 MiB of free space, giving a 518 MB C: whose sha256 matched a Python reference. From there it is the Windows 95 pipeline (ADR 0033): a FAT16 D: from the disc, a hidden prepare session, and the drive read back. `build.win98` sits beside `build.win95`; DOSBox-X gets 128 MB, an SB16 and the image's own geometry. Sockdrive was looked at and ruled out: 32-bit offsets, no cache eviction, fixed template sizes.
+- **Walls, each in ADR 0040.** Welcome must be closed before `welcome.exe` can be deleted. InstallShield pages need 8 s quiet spells between Enters, or the Enters run ahead. The registration question needs a new `repeat` step (press until the picture changes), because a wait-for-change step timed out when the question was already up.
+- **MSB Volcano Adventure: C4, "Worth a try".** Fresh profile, local build: Add games ▸ Install (1.1 GB: Windows 98 plus the 443 MB disc), "Unpacking Windows 98" in about 40 s, then the hidden prepare. The library shows 2,012 MB. From the kids' shelf: a clean desktop, the game starts by itself, then the intro, the Name screen, the Lava License and the bus with Ms. Frizzle (`docs/screenshots/win98-volcano/`). Page heap about 1,070 MB. Nothing is kept between sessions; audible sound was not checked (headless harness).
+
+### Try it: a Windows 98 class
+
+- A "Windows 98 CD" template sits beside "Windows 95 CD" for Windows CD items (`src/catalog/classify.ts`, `tryIt.ts`, `TryItPanel.tsx`), with its own hint and its own download line ("including Windows 98 from Archive.org").
+- **After Dark Games 1998 on it (ADR 0041): stays out, C1.** Setup now walks its pages and starts copying, which it did not do on Windows 95, then fails `-113` on `D:\Mowin' Maniac.adz`. Windows 98 drops that long name just as Windows 95 did (ADR 0039), so nothing installs. Next step: give such names a Windows-style short name on D:, then retry (`research/compatibility/after-dark-games-1998.json`, `docs/screenshots/after-dark-win98/`).
+
+### Windows 95 kept working
+
+DK My Amazing Human Body and Puzzle Bobble 2X were fresh-installed from Add games on the Windows 98 build and played from the shelf. DK got past its title to the skeleton chef. Puzzle Bobble 2X went from its title through Game Select to Difficulty Select (`docs/screenshots/win95-after-win98/`). Both stay C4, "Worth a try". The Windows 95 DOSBox-X conf is unchanged and pinned by unit tests.
+
+### Checks (one run, on `6150792`)
+
+typecheck ok, lint ok, build ok, the full Playwright suite 14 of 14 passed. Unit: 797 of 799 passed. The 2 failures (`pa-shell` first-run password, `settings` wrong password) were timeouts in password hashing while another project's test suite held the machine at a load average of 26. Both files passed when run alone (17 of 17). An earlier full run of the same tree had all 799 unit tests passing, and its one e2e failure was the Try it test expecting only "Windows 95 CD"; that test was updated in `6150792`.
+
+### Workers
+
+- Mistral 5 Nano: the sockdrive research, the FAT32 compactor and the Try it class.
+- Qwen4: the Deflate64 decoder.
+- Muse: the ADR 0040 draft.
+
+I reviewed each piece, measured it against a reference, and committed it.
+
+### Gaps
+
+- A stalled Archive.org download (DK at 3% for half an hour) did not recover by itself; Pause then Resume restarted it at once. Worth an automatic retry.
+- The first Windows 98 install takes about half an hour end to end, and the Windows 98 OS download is not shared between games yet.
+- No saves on Windows 98 (as on Windows 95), so nothing is C5.
 
 ## Round 5, 2026-12-19/20: Windows 95 sound fixed — DK past its name prompt, Puzzle Bobble 2X with sound; fewer Trouble screens for a trapping emulator
 
